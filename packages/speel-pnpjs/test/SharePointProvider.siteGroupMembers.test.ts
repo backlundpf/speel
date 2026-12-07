@@ -35,6 +35,30 @@ const read = (p: SharePointProvider, options?: IGetItemsOptions) =>
   p.getItemsPagedAsync(members, ROW, 100, undefined, options);
 
 describe("SharePointProvider — the siteGroupMembers source", () => {
+  it("refuses an expand or a skip rather than ignore it, paged and batched", async () => {
+    const { provider, queries } = make();
+    for (const extra of [
+      { expand: [{ navColumn: "User", selectFields: ["Id"] }] },
+      { skip: 1 },
+    ]) {
+      const options = { ...eq("GroupId", 12), ...extra };
+      await expect(read(provider, options)).rejects.toThrow(/GroupId/);
+      await expect(
+        provider.executeReadBatchAsync([
+          {
+            kind: "items",
+            source: members,
+            fields: ROW,
+            pageSize: 100,
+            options,
+            clientToken: "m",
+          },
+        ]),
+      ).rejects.toThrow(/GroupId/);
+    }
+    expect(queries).toEqual([]);
+  });
+
   it("reads each group's users in one batch, select Id only", async () => {
     const { provider, queries, batches } = make();
     const page = await read(provider, inIds([12, 13]));

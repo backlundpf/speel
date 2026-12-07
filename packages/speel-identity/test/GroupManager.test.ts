@@ -135,7 +135,7 @@ describe("GroupManager", () => {
     ]);
   });
 
-  it("lists every group with its members in one provider call", async () => {
+  it("lists every group with its members through one include", async () => {
     const h = withAuditors();
     seedUser(h, { Id: 8, Title: "Grace", LoginName: "grace" });
     seedMembership(h, 4, 8);
@@ -228,5 +228,100 @@ describe("GroupManager", () => {
     const associated = await h.identity.groups.associated();
 
     expect(associated).toEqual({ owners: null, members: null, visitors: null });
+  });
+});
+
+describe("GroupManager — owner and membership flag come from siteGroups", () => {
+  it("groupsFor carries OwnerId and CanCurrentUserViewMembership", async () => {
+    const h = build();
+    seedUser(h, { Id: 7, Title: "Ada", LoginName: "ada" });
+    seedGroup(h, { Id: 3, Title: "Auditors", OwnerId: 7 });
+    seedGroup(h, {
+      Id: 5,
+      Title: "Board",
+      OwnerId: 5,
+      CanCurrentUserViewMembership: false,
+    });
+    seedMembership(h, 3, 7);
+    seedMembership(h, 5, 7);
+
+    const groups = await h.identity.groups.groupsFor(7);
+
+    expect(
+      groups.map((g) => [g.Id, g.OwnerId, g.CanCurrentUserViewMembership]),
+    ).toEqual([
+      [3, 7, true],
+      [5, 5, false],
+    ]);
+    expect(groups[0]).toBeInstanceOf(SiteGroup);
+  });
+
+  it("groupsFor keeps a group the siteGroups read did not return, as the provider gave it", async () => {
+    const h = build();
+    seedUser(h, { Id: 7, Title: "Ada", LoginName: "ada" });
+    seedGroup(h, { Id: 3, Title: "Auditors" });
+    h.ids.seedGroup({ Id: 9, Title: "Just Deleted" }); // identity's side only
+    seedMembership(h, 3, 7);
+    h.ids.seedMembership(9, 7);
+
+    const groups = await h.identity.groups.groupsFor(7);
+
+    expect(groups.map((g) => g.Title)).toEqual(["Auditors", "Just Deleted"]);
+    expect(groups[1]!.CanCurrentUserViewMembership).toBeUndefined();
+  });
+
+  it("groupsFor reads siteGroups in chunks a query string can hold", async () => {
+    const h = build();
+    seedUser(h, { Id: 7, Title: "Ada", LoginName: "ada" });
+    for (let id = 100; id < 220; id++) {
+      seedGroup(h, { Id: id, Title: `g${id}`, OwnerId: 7 });
+      seedMembership(h, id, 7);
+    }
+    const sizes: number[] = [];
+    const paged = h.sp.getItemsPagedAsync.bind(h.sp);
+    h.sp.getItemsPagedAsync = (source, fields, pageSize, cursor, options) => {
+      const f = options?.filter;
+      if (f?.kind === "in") sizes.push(f.values.length);
+      return paged(source, fields, pageSize, cursor, options);
+    };
+
+    const groups = await h.identity.groups.groupsFor(7);
+
+    expect(groups).toHaveLength(120);
+    expect(groups.every((g) => g.OwnerId === 7)).toBe(true);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(50);
+  });
+
+  it("isMember answers from the user's groups alone, without reading siteGroups", async () => {
+    const h = withAuditors();
+    const fail = () => Promise.reject(new Error("siteGroups read"));
+    h.sp.getItemsPagedAsync = fail;
+    h.sp.getItemsByIdsAsync = fail;
+
+    expect(await h.identity.groups.isMember(3, 7)).toBe(true);
+    expect(await h.identity.groups.isMember(4, 7)).toBe(false);
+  });
+
+  it("associated carries the membership flag on the groups the web has", async () => {
+    const h = build();
+    seedGroup(h, { Id: 3, Title: "Site Owners", OwnerId: 3 });
+    h.ids.seedAssociatedGroups({ owners: { Id: 3, Title: "Site Owners" } });
+
+    const associated = await h.identity.groups.associated();
+
+    expect(associated.owners?.OwnerId).toBe(3);
+    expect(associated.owners?.CanCurrentUserViewMembership).toBe(true);
+    expect(associated.members).toBeNull();
+  });
+
+  it("create returns the created group even when the follow-up read fails", async () => {
+    const h = build();
+    h.sp.getItemsPagedAsync = () => Promise.reject(new Error("transient"));
+    h.sp.getItemsByIdsAsync = () => Promise.reject(new Error("transient"));
+
+    const created = await h.identity.groups.create("New Auditors");
+
+    expect(created.Title).toBe("New Auditors");
+    expect(h.ids.calls).toContain("createGroup:New Auditors");
   });
 });

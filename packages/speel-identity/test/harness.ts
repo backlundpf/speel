@@ -56,6 +56,8 @@ export function seedGroup(
     Description?: string;
     /** false = the current user may not see who is in it. Defaults to true. */
     CanCurrentUserViewMembership?: boolean;
+    /** The owning principal's id (storage side only, as SharePoint serves it). */
+    OwnerId?: number;
   },
 ): void {
   h.sp.seedPrincipal({
@@ -66,9 +68,17 @@ export function seedGroup(
       ? { Description: group.Description }
       : {}),
     CanCurrentUserViewMembership: group.CanCurrentUserViewMembership ?? true,
+    ...(group.OwnerId !== undefined ? { OwnerId: group.OwnerId } : {}),
     PrincipalType: 8,
   });
-  h.ids.seedGroup(group);
+  // Identity's provider holds the endpoint's own group record: no owner, no flag.
+  h.ids.seedGroup({
+    Id: group.Id,
+    ...(group.Title !== undefined ? { Title: group.Title } : {}),
+    ...(group.Description !== undefined
+      ? { Description: group.Description }
+      : {}),
+  });
 }
 
 /**

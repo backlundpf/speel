@@ -472,6 +472,11 @@ export class SharePointProvider
   private groupMemberIds(options: IGetItemsOptions | undefined): number[] {
     if (options?.orderBy?.length)
       throw groupMembersUnsupported("It cannot be ordered.");
+    // Refused, not ignored: an ignored skip or expand would be a silently wrong answer.
+    if (options?.expand?.length)
+      throw groupMembersUnsupported("It cannot be expanded.");
+    if (options?.skip !== undefined && options.skip > 0)
+      throw groupMembersUnsupported("It cannot be skipped into.");
     return [...new Set(groupIdsOf(options?.filter))];
   }
 

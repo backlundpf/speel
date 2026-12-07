@@ -500,6 +500,13 @@ export class FakeStorageProvider
     if (options?.orderBy?.length) {
       throw new Error(`${GROUP_ID_ONLY} It cannot be ordered.`);
     }
+    // Refused, not ignored: an ignored skip or expand would be a silently wrong answer.
+    if (options?.expand?.length) {
+      throw new Error(`${GROUP_ID_ONLY} It cannot be expanded.`);
+    }
+    if (options?.skip !== undefined && options.skip > 0) {
+      throw new Error(`${GROUP_ID_ONLY} It cannot be skipped into.`);
+    }
     const ids = [...new Set(groupIdsOf(options?.filter))].sort((a, b) => a - b);
     const rows: Record<string, unknown>[] = [];
     for (const groupId of ids) {

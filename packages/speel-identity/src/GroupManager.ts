@@ -55,7 +55,7 @@ export class GroupManager {
 
   /**
    * Every group with its membership, read as one include: the groups, then each group's
-   * members in one batch. `all()` plus `members()` per group answers the same question in
+   * members, batched. `all()` plus `members()` per group answers the same question in
    * N+1; this is the shape a permissions screen actually wants.
    *
    * A group whose membership the current user may not see comes back with `members: []`
@@ -80,14 +80,17 @@ export class GroupManager {
    */
   async associated(): Promise<AssociatedGroups> {
     const rec = await this.provider.getAssociatedGroupsAsync();
-    const map = (
-      r: Record<string, unknown> | null | undefined,
-    ): SiteGroup | null =>
-      r === null || r === undefined ? null : toSiteGroup(r);
+    const found = [rec.owners, rec.members, rec.visitors];
+    const present = found.filter(
+      (r): r is Record<string, unknown> => r !== null && r !== undefined,
+    );
+    const groups = await this.fromSiteGroups(present);
+    const map = (r: Record<string, unknown> | null | undefined) =>
+      r === null || r === undefined ? null : groups[present.indexOf(r)]!;
     return {
-      owners: map(rec.owners),
-      members: map(rec.members),
-      visitors: map(rec.visitors),
+      owners: map(found[0]),
+      members: map(found[1]),
+      visitors: map(found[2]),
     };
   }
 
@@ -106,9 +109,14 @@ export class GroupManager {
     title: string,
     opts?: { description?: string },
   ): Promise<SiteGroup> {
-    return toSiteGroup(
-      await this.provider.createGroupAsync(title, opts?.description),
-    );
+    const rec = await this.provider.createGroupAsync(title, opts?.description);
+    // The group exists from here on: a failed follow-up read must not report the create
+    // as failed (a retry would hit "name taken"), so it falls back to the record as made.
+    try {
+      return (await this.fromSiteGroups([rec]))[0]!;
+    } catch {
+      return toSiteGroup(rec);
+    }
   }
 
   async get(ref: GroupRef): Promise<SiteGroup | null> {
@@ -142,7 +150,7 @@ export class GroupManager {
   /** Defaults to the current user, which is the question that actually gets asked. */
   async groupsFor(user?: UserRef): Promise<SiteGroup[]> {
     const userId = await this.resolver.userId(user);
-    return (await this.provider.getUserGroupsAsync(userId)).map(toSiteGroup);
+    return this.fromSiteGroups(await this.provider.getUserGroupsAsync(userId));
   }
 
   /**
@@ -150,11 +158,38 @@ export class GroupManager {
    * of groups, while a group can hold thousands of people.
    */
   async isMember(group: GroupRef, user?: UserRef): Promise<boolean> {
+    // The ids are all it needs, so it skips groupsFor's siteGroups read: one request.
     const [groupId, groups] = await Promise.all([
       this.resolver.groupId(group),
-      this.groupsFor(user),
+      this.resolver
+        .userId(user)
+        .then((id) => this.provider.getUserGroupsAsync(id)),
     ]);
     return groups.some((g) => g.Id === groupId);
+  }
+
+  /**
+   * Identity's provider hands back the endpoint's own group records; the same groups read
+   * through the `siteGroups` set carry `OwnerId` and `CanCurrentUserViewMembership` too.
+   * One `Id in (…)` read, in the provider's order; a group that read does not return
+   * (deleted in between) keeps the provider's record rather than vanishing.
+   */
+  private async fromSiteGroups(
+    records: readonly Record<string, unknown>[],
+  ): Promise<SiteGroup[]> {
+    const ids = [...new Set(records.map((r) => r.Id as number))];
+    const byId = new Map<number | undefined, SiteGroup>();
+    // An `in` on a principal source goes out as `Id eq a or Id eq b …` in the URL:
+    // chunked so a user in hundreds of groups stays under the query-string limit.
+    for (let i = 0; i < ids.length; i += SITE_GROUP_ID_CHUNK) {
+      const chunk = ids.slice(i, i + SITE_GROUP_ID_CHUNK);
+      const read = await this.db.siteGroups
+        .asNoTracking()
+        .where((g) => g.Id.in(chunk))
+        .toArrayAsync();
+      for (const g of read) byId.set(g.Id, g);
+    }
+    return records.map((r) => byId.get(r.Id as number) ?? toSiteGroup(r));
   }
 
   /**
@@ -170,6 +205,9 @@ export class GroupManager {
     this.queue.add({ op: "removeGroupMember", group, user });
   }
 }
+
+/** Ids per siteGroups `Id in (…)` read: 50 × `Id eq 1234567 or ` is well under 2048. */
+const SITE_GROUP_ID_CHUNK = 50;
 
 /** A loaded group's member users, in membership-row order. */
 function usersOf(group: SiteGroup): SiteUser[] {

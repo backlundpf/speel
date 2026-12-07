@@ -166,7 +166,12 @@ function buildHarness(): IProviderConformanceHarness & {
     folderPath: "SpeelE2E/Conformance",
     library: { kind: "title", value: "ProjectArtifacts" },
     principals: async () => ({ user: USER, secondUser: USER2, group: GROUP }),
-    groupMembership: async () => ({ groupId: GROUP.Id, userIds: [USER.Id] }),
+    // Group 13 is seeded with no members: the empty-group case.
+    groupMembership: async () => ({
+      groupId: GROUP.Id,
+      userIds: [USER.Id],
+      emptyGroupId: 13,
+    }),
     readBack: async (list, id, columns) => {
       const row = await fake.getItemByIdAsync(list, id, columns);
       if (!row) throw new Error(`readBack: no item ${id} in ${list.value}`);

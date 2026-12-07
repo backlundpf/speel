@@ -118,8 +118,8 @@ export interface IIdentityProvider {
   /**
    * The groups a user belongs to. Group membership in the other direction — a group's
    * members — is not here: it reads through the storage provider's `siteGroupMembers`
-   * source. Each record carries `OwnerId` and `CanCurrentUserViewMembership`, like a
-   * `siteGroups` read.
+   * source. The records are the endpoint's own; `GroupManager` reads the same groups
+   * through the `siteGroups` set for `OwnerId` and `CanCurrentUserViewMembership`.
    */
   getUserGroupsAsync(userId: number): Promise<Record<string, unknown>[]>;
 

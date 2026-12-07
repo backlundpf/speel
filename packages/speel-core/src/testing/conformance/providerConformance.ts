@@ -76,9 +76,14 @@ export interface IProviderConformanceHarness {
   /**
    * One SharePoint group with at least one member, visible to the account the suite
    * runs as, and its members' ids — found WITHOUT the provider under test (raw REST
-   * live, the seeds in a unit run).
+   * live, the seeds in a unit run). `emptyGroupId`, when the site has one, is a visible
+   * group with no members; the empty-group case passes vacuously without it.
    */
-  groupMembership(): Promise<{ groupId: number; userIds: readonly number[] }>;
+  groupMembership(): Promise<{
+    groupId: number;
+    userIds: readonly number[];
+    emptyGroupId?: number;
+  }>;
   /** One stored row, by a route independent of the provider (REST live, the store in a unit run). */
   readBack(
     list: IListHandle,
@@ -1292,6 +1297,42 @@ export function providerConformanceCases(
             `${what}: error does not name GroupId: ${err.message}`,
           );
         }
+      },
+    },
+    {
+      name: "siteGroupMembers refuses expand and skip rather than ignore them",
+      async run() {
+        const { groupId } = await h.groupMembership();
+        for (const [what, extra] of [
+          [
+            "an expand",
+            { expand: [{ navColumn: "User", selectFields: ["Id"] }] },
+          ],
+          ["a skip", { skip: 1 }],
+        ] as const) {
+          await assertRejects(
+            () =>
+              drain(SITE_GROUP_MEMBERS, MEMBER_FIELDS, {
+                ...eq("GroupId", groupId),
+                ...extra,
+              }),
+            undefined,
+            what,
+          );
+        }
+      },
+    },
+    {
+      name: "siteGroupMembers for a group with no members yields no rows",
+      async run() {
+        const { emptyGroupId } = await h.groupMembership();
+        if (emptyGroupId === undefined) return; // the site has no empty visible group
+        const rows = await drain(
+          SITE_GROUP_MEMBERS,
+          MEMBER_FIELDS,
+          eq("GroupId", emptyGroupId),
+        );
+        assertEqual(rows.length, 0, "rows for the empty group");
       },
     },
     {

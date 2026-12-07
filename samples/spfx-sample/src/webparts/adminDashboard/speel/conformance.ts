@@ -165,22 +165,26 @@ export function buildConformance(
                   ? input.href
                   : (input?.url ?? "");
             const body = typeof args[1]?.body === "string" ? args[1].body : "";
-            let text = url + body;
-            try {
-              text = decodeURIComponent(text);
-            } catch {
-              /* a stray % — match the raw text */
-            }
+            const text = url + body;
             // By id (items(6)) or by a by-ids filtered read (items?…$filter=Id eq 6 or Id eq 7).
+            // Each $filter value is decoded on its own, so a stray % elsewhere in a batch
+            // body cannot leave it encoded and uncounted.
             const byId = /siteuserinfolist\/items\((\d+)\)/gi;
             const byFilter =
-              /siteuserinfolist\/items\?[^\r\n"]*?\$filter=([^&\r\n"]*)/gi;
+              /siteuserinfolist\/items\?[^\r\n" ]*?(?:\$|%24)filter=([^&\r\n" ]*)/gi;
             let m: RegExpExecArray | null;
             while ((m = byId.exec(text)) !== null)
               if (watched.has(Number(m[1]))) count += 1;
-            while ((m = byFilter.exec(text)) !== null)
-              for (const idm of m[1]!.matchAll(/Id eq (\d+)/g))
+            while ((m = byFilter.exec(text)) !== null) {
+              let filter = m[1]!;
+              try {
+                filter = decodeURIComponent(filter.replace(/\+/g, " "));
+              } catch {
+                /* not URL-encoded after all — match it as is */
+              }
+              for (const idm of filter.matchAll(/Id eq (\d+)/g))
                 if (watched.has(Number(idm[1]))) count += 1;
+            }
           } catch {
             /* instrumentation must never break the run */
           }

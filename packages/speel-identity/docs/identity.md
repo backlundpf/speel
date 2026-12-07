@@ -105,7 +105,9 @@ and have a tenant admin approve it under API access in the SharePoint admin cent
 then the Graph call fails and search quietly falls back to the picker.
 
 **Groups.** `groups.getByName(title)` and `all()` read the `siteGroups` set — the one place a
-group's `Description` and `OwnerTitle` come from.
+group's `Description` and `OwnerTitle` come from. `groupsFor`, `associated` and `create` read
+their groups back through the same set, so every `SiteGroup` here carries `OwnerId` and
+`CanCurrentUserViewMembership`; `isMember` needs only ids and skips that read.
 
 **Group membership, both directions.** `groups.members(group)` lists who is in a group;
 `groups.groupsFor(user?)` lists what a user belongs to. `groups.isMember(group, user?)` asks
@@ -114,7 +116,7 @@ a person belongs to a handful of groups, while a group can hold thousands of peo
 
 Membership reads through the context — the same `include((g) => g.Members).thenInclude((m) =>
 m.User)` any query can write. `groups.allWithMembers()` answers "every group and everyone in it"
-as one include (the groups, then every group's members in one batch), which is the shape an
+as one include (the groups, then every group's members, batched), which is the shape an
 administration screen wants. A group whose membership the current user may not see comes back
 with `members: []` and `group.CanCurrentUserViewMembership === false` — it never fails the
 others. `groups.members(group)` has no group to carry that flag, so it **throws** for a hidden
