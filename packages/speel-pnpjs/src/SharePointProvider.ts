@@ -68,8 +68,17 @@ import {
   translateOrderBy,
   inboundRecord,
   personExpandColumn,
+  expandsFor,
   type PrincipalSourceKey,
 } from "./principalSources.js";
+import {
+  groupIdsOf,
+  groupMembersUnsupported,
+  isGroupMembersSource,
+  isUnreadableGroup,
+  memberRow,
+  projectMemberRow,
+} from "./groupMemberSource.js";
 import { SharePointFileSystem } from "./SharePointFileSystem.js";
 import { SharePointChangeFeed } from "./SharePointChangeFeed.js";
 // Re-exported so the upload tests keep importing the threshold from this module.
@@ -87,6 +96,7 @@ type ItemPageIter = AsyncIterator<Record<string, unknown>[]>;
  */
 interface IPrincipalCollection {
   select(...fields: string[]): IPrincipalCollection;
+  expand(...fields: string[]): IPrincipalCollection;
   filter(f: string): IPrincipalCollection;
   top(n: number): IPrincipalCollection;
   skip(n: number): IPrincipalCollection;
@@ -95,6 +105,13 @@ interface IPrincipalCollection {
   getById(id: number): ISPQueryable;
   (): Promise<Record<string, unknown>[]>;
   [Symbol.asyncIterator]?(): ItemPageIter;
+}
+
+/** Apply `$expand`s to a principal by-id queryable (only siteGroups' `Owner` today). */
+function withExpands(q: unknown, expands: readonly string[]): unknown {
+  return expands.length
+    ? (q as { expand(...f: string[]): unknown }).expand(...expands)
+    : q;
 }
 
 /** One queued sub-request of a read batch, plus whether it saw the whole result set. */
@@ -286,6 +303,8 @@ export class SharePointProvider
   ): {
     key: PrincipalSourceKey;
     selects: string[];
+    /** `Owner` when a siteGroups read asks for OwnerId; otherwise empty. */
+    expands: string[];
     odata: string | undefined;
     order: IOrderKey[];
     finish: (rows: Record<string, unknown>[]) => Record<string, unknown>[];
@@ -302,6 +321,7 @@ export class SharePointProvider
     return {
       key,
       selects: selectFor(key, fields),
+      expands: expandsFor(key, fields),
       odata,
       order: translateOrderBy(key, options?.orderBy ?? []),
       finish: (rows) => {
@@ -403,6 +423,8 @@ export class SharePointProvider
       properties?: readonly Property[];
     },
   ): Promise<readonly (Record<string, unknown> | null)[]> {
+    if (isGroupMembersSource(source))
+      throw groupMembersUnsupported("It cannot be read by id.");
     if (source.kind === "provider")
       return this.principalsByIdsAsync(source, ids, fields, opts);
     const list = source;
@@ -446,6 +468,74 @@ export class SharePointProvider
     return out;
   }
 
+  /** The group ids a siteGroupMembers read names, refusing what the source cannot answer. */
+  private groupMemberIds(options: IGetItemsOptions | undefined): number[] {
+    if (options?.orderBy?.length)
+      throw groupMembersUnsupported("It cannot be ordered.");
+    return [...new Set(groupIdsOf(options?.filter))];
+  }
+
+  /** One group's users as membership rows: none when the group is hidden or no group (403/404). */
+  private groupUsersRead(
+    sp: SPFI,
+    groupId: number,
+    fields: readonly string[],
+  ): Promise<Record<string, unknown>[]> {
+    const users = (
+      sp.web.siteGroups.getById(groupId) as unknown as {
+        users: IPrincipalCollection;
+      }
+    ).users.select("Id");
+    return users()
+      .then((rows) =>
+        rows.map((u) =>
+          projectMemberRow(memberRow(groupId, Number(u.Id)), fields),
+        ),
+      )
+      .catch((err: unknown) => {
+        if (isUnreadableGroup(err)) return [];
+        throw err;
+      });
+  }
+
+  /**
+   * The siteGroupMembers source: one batched `sitegroups(n)/users` read per group,
+   * BATCH_REQUEST_LIMIT groups per batch. A hidden group's entry 403s alone and
+   * yields no rows; SharePoint keeps processing the rest of the batch.
+   */
+  private async groupMembersAsync(
+    fields: readonly string[],
+    options: IGetItemsOptions | undefined,
+  ): Promise<Record<string, unknown>[]> {
+    const ids = this.groupMemberIds(options);
+    const out: Record<string, unknown>[] = [];
+    for (let i = 0; i < ids.length; i += BATCH_REQUEST_LIMIT) {
+      const chunk = ids.slice(i, i + BATCH_REQUEST_LIMIT);
+      const [sp2, execute] = this.sp.batched({
+        maxRequests: BATCH_REQUEST_LIMIT,
+      });
+      const promises = chunk.map((id) => this.groupUsersRead(sp2, id, fields));
+      // A failed $batch never settles its queued promises: let execute() throw first.
+      await execute();
+      for (const rows of await Promise.all(promises)) out.push(...rows);
+    }
+    return out;
+  }
+
+  /** The batched-read form of groupMembersAsync: one queued read per group, under the op's token. */
+  private prepareGroupMembersRead(
+    op: Extract<IReadOperation, { kind: "items" }>,
+  ): IQueuedRead[] {
+    return this.groupMemberIds(op.options).map((id) => ({
+      clientToken: op.clientToken,
+      send: (sp2: SPFI) =>
+        this.groupUsersRead(sp2, id, op.fields).then((items) => ({
+          items,
+          complete: true,
+        })),
+    }));
+  }
+
   private async principalsByIdsAsync(
     source: IProviderSource,
     ids: readonly number[],
@@ -455,7 +545,11 @@ export class SharePointProvider
       properties?: readonly Property[];
     },
   ): Promise<readonly (Record<string, unknown> | null)[]> {
-    const { key, selects, finish } = this.principalQuery(source, fields, opts);
+    const { key, selects, expands, finish } = this.principalQuery(
+      source,
+      fields,
+      opts,
+    );
     if (ids.length === 0) return [];
     const out: (Record<string, unknown> | null)[] = [];
     for (let i = 0; i < ids.length; i += BATCH_REQUEST_LIMIT) {
@@ -465,11 +559,12 @@ export class SharePointProvider
       });
       const promises = chunk.map((id) =>
         (
-          this.principalCollection(sp2, key)
-            .getById(id)
-            .select(...selects) as unknown as () => Promise<
-            Record<string, unknown>
-          >
+          withExpands(
+            this.principalCollection(sp2, key)
+              .getById(id)
+              .select(...selects),
+            expands,
+          ) as unknown as () => Promise<Record<string, unknown>>
         )()
           .then((r) => finish([r])[0]!)
           .catch((err: unknown) => {
@@ -490,6 +585,12 @@ export class SharePointProvider
     cursor?: string,
     options?: IGetItemsOptions,
   ): Promise<{ items: Record<string, unknown>[]; nextCursor: string | null }> {
+    if (isGroupMembersSource(source)) {
+      return {
+        items: await this.groupMembersAsync(fields, options),
+        nextCursor: null,
+      };
+    }
     if (source.kind === "provider")
       return this.principalsPagedAsync(
         source,
@@ -553,7 +654,7 @@ export class SharePointProvider
     cursor: string | undefined,
     options: IGetItemsOptions | undefined,
   ): Promise<{ items: Record<string, unknown>[]; nextCursor: string | null }> {
-    const { key, selects, odata, order, finish } = this.principalQuery(
+    const { key, selects, expands, odata, order, finish } = this.principalQuery(
       source,
       fields,
       options,
@@ -567,6 +668,7 @@ export class SharePointProvider
         this.pagedIterators.delete(cursor);
       } else {
         let q = this.principalCollection(this.sp, key).select(...selects);
+        if (expands.length) q = q.expand(...expands);
         if (odata) q = q.filter(odata);
         for (const k of order) q = q.orderBy(k.column, k.direction === "asc");
         if (options?.skip !== undefined && options.skip > 0)
@@ -594,6 +696,7 @@ export class SharePointProvider
     let q = this.principalCollection(this.sp, key)
       .select(...selects)
       .top(pageSize);
+    if (expands.length) q = q.expand(...expands);
     if (offset > 0) q = q.skip(offset);
     if (odata) q = q.filter(odata);
     for (const k of order) q = q.orderBy(k.column, k.direction === "asc");
@@ -623,6 +726,14 @@ export class SharePointProvider
     source: ISourceHandle,
     options?: { filter?: FilterNode; includeContainers?: boolean },
   ): Promise<number> {
+    if (isGroupMembersSource(source)) {
+      return (
+        await this.groupMembersAsync(
+          ["Id"],
+          options?.filter ? { filter: options.filter } : undefined,
+        )
+      ).length;
+    }
     if (source.kind === "provider") {
       const { key, selects, odata } = this.principalQuery(
         source,
@@ -736,6 +847,11 @@ export class SharePointProvider
   private async prepareRead(op: IReadOperation): Promise<IQueuedRead[]> {
     // Settle the source here, never inside `send`: a throw there would leave the
     // open batch un-executed and slip past attributeReadError.
+    if (isGroupMembersSource(op.source)) {
+      if (op.kind === "itemsByIds")
+        throw groupMembersUnsupported("It cannot be read by id.");
+      return this.prepareGroupMembersRead(op);
+    }
     if (op.source.kind === "provider") {
       return this.preparePrincipalRead(
         op as typeof op & { source: IProviderSource },
@@ -815,7 +931,7 @@ export class SharePointProvider
     },
   ): IQueuedRead[] {
     if (op.kind === "itemsByIds") {
-      const { key, selects, finish } = this.principalQuery(
+      const { key, selects, expands, finish } = this.principalQuery(
         op.source,
         op.fields,
         { expand: op.expand, properties: op.properties },
@@ -824,11 +940,12 @@ export class SharePointProvider
         clientToken: op.clientToken,
         send: (sp2: SPFI) =>
           (
-            this.principalCollection(sp2, key)
-              .getById(id)
-              .select(...selects) as unknown as () => Promise<
-              Record<string, unknown>
-            >
+            withExpands(
+              this.principalCollection(sp2, key)
+                .getById(id)
+                .select(...selects),
+              expands,
+            ) as unknown as () => Promise<Record<string, unknown>>
           )()
             .then((r) => ({ items: finish([r]), complete: true }))
             .catch((err: unknown) => {
@@ -837,7 +954,7 @@ export class SharePointProvider
             }),
       }));
     }
-    const { key, selects, odata, order, finish } = this.principalQuery(
+    const { key, selects, expands, odata, order, finish } = this.principalQuery(
       op.source,
       op.fields,
       op.options,
@@ -847,6 +964,7 @@ export class SharePointProvider
         clientToken: op.clientToken,
         send: (sp2: SPFI) => {
           let q = this.principalCollection(sp2, key).select(...selects);
+          if (expands.length) q = q.expand(...expands);
           if (odata) q = q.filter(odata);
           for (const k of order) q = q.orderBy(k.column, k.direction === "asc");
           if (op.options?.skip !== undefined && op.options.skip > 0)

@@ -52,6 +52,17 @@ function makeFakeSp() {
             calls.push(`groupUsers:${id}`);
             return [{ Id: 7, Title: "Ada" }];
           }, groupUsers(id)),
+          // The owner/flag read every group record gets (select … expand Owner).
+          select: () => ({
+            expand: () => async () => {
+              calls.push(`groupOwner:${id}`);
+              return {
+                Id: id,
+                CanCurrentUserViewMembership: true,
+                Owner: { Id: 1 },
+              };
+            },
+          }),
         }),
       },
     },
@@ -87,6 +98,7 @@ function makeFakeSp() {
     },
   };
 
+  (sp as Record<string, unknown>).batched = () => [sp, async () => {}];
   return { sp, calls };
 }
 
@@ -129,7 +141,7 @@ describe("SharePointIdentityProvider", () => {
     expect((await provider.getUserGroupsAsync(7)).map((g) => g.Id)).toEqual([
       3,
     ]);
-    expect(calls).toEqual(["userGroups:7"]);
+    expect(calls).toEqual(["userGroups:7", "groupOwner:3"]);
   });
 
   // Membership mutations now travel only through executeBatchAsync — covered by

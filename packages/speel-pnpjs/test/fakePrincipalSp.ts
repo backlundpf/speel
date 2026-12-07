@@ -7,7 +7,13 @@
 // so a typed-read test seeds wire shapes (ISO strings, 0/1) and asserts what the
 // provider makes of them.
 export interface IRecordedQuery {
-  path: "siteUserInfoList" | "siteUsers" | "siteGroups" | "list";
+  path:
+    | "siteUserInfoList"
+    | "siteUsers"
+    | "siteGroups"
+    /** `siteGroups.getById(id).users` — `id` is the group's. */
+    | "siteGroupUsers"
+    | "list";
   /** The list title, when `path` is "list". */
   list?: string;
   id?: number;
@@ -24,6 +30,10 @@ export interface IFakePrincipalData {
   uil: Record<string, unknown>[];
   siteUsers: Record<string, unknown>[];
   siteGroups: Record<string, unknown>[];
+  /** Users per group id, served by `siteGroups.getById(id).users`. */
+  groupUsers?: Record<number, Record<string, unknown>[]>;
+  /** A status per group id that `siteGroups.getById(id).users` rejects with (403 = hidden). */
+  groupUserErrors?: Record<number, number>;
   /** Canned rows per list title, served by the list read surface. */
   lists?: Record<string, Record<string, unknown>[]>;
   /** What `getListItemChangesSinceToken` answers; defaults to a feed with one token. */
@@ -49,6 +59,25 @@ export interface IRecordedWrite {
 export function fakePrincipalSp(data: IFakePrincipalData) {
   const queries: IRecordedQuery[] = [];
   const writes: IRecordedWrite[] = [];
+  /** How many `sp.batched()` calls were opened. */
+  const batches = { count: 0 };
+  const groupUsers = (groupId: number) => {
+    const build = (state: IRecordedQuery): any => {
+      const q: any = () => {
+        queries.push(state);
+        const status = data.groupUserErrors?.[groupId];
+        if (status !== undefined) return Promise.reject({ status });
+        if (!data.siteGroups.some((g) => g.Id === groupId))
+          return Promise.reject({ status: 404 });
+        return Promise.resolve(
+          (data.groupUsers?.[groupId] ?? []).map((r) => ({ ...r })),
+        );
+      };
+      q.select = (...f: string[]) => build({ ...state, select: f });
+      return q;
+    };
+    return build({ path: "siteGroupUsers", id: groupId });
+  };
   const makeCollection = (
     path: IRecordedQuery["path"],
     rows: Record<string, unknown>[],
@@ -75,7 +104,11 @@ export function fakePrincipalSp(data: IFakePrincipalData) {
       q.orderBy = (c: string, asc = true) =>
         build({ ...state, orderBy: [...(state.orderBy ?? []), [c, asc]] });
       q.using = () => build({ ...state, envelope: true });
+      q.expand = (...e: string[]) => build({ ...state, expand: e });
       q.getById = (id: number) => build({ ...state, id });
+      if (path === "siteGroups" && state.id !== undefined) {
+        q.users = groupUsers(state.id);
+      }
       if (path === "siteUserInfoList") {
         q[Symbol.asyncIterator] = async function* () {
           const top = state.top ?? rows.length;
@@ -203,8 +236,11 @@ export function fakePrincipalSp(data: IFakePrincipalData) {
     }),
   });
   const sp: any = { web: makeWeb() };
-  sp.batched = () => [{ web: makeWeb() }, async () => {}];
-  return { sp, queries, writes };
+  sp.batched = () => {
+    batches.count += 1;
+    return [{ web: makeWeb() }, async () => {}];
+  };
+  return { sp, queries, writes, batches };
 }
 
 export const UIL_ADA = {

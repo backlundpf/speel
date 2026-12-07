@@ -114,7 +114,48 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   }
 
   async getUserGroupsAsync(userId: number): Promise<Rec[]> {
-    return await this.sp.web.getUserById(userId).groups();
+    return this.#withGroupOwners(
+      (await this.sp.web.getUserById(userId).groups()) as Rec[],
+    );
+  }
+
+  /**
+   * Every group record identity hands back carries `OwnerId` and
+   * `CanCurrentUserViewMembership`, as `siteGroups` reads do. They come from one batched
+   * `siteGroups.getById(n)` read expanding `Owner` — the shape verified live — rather
+   * than from expanding inside each caller's own request.
+   */
+  async #withGroupOwners(groups: Rec[]): Promise<Rec[]> {
+    if (groups.length === 0) return groups;
+    const out: Rec[] = [];
+    for (let i = 0; i < groups.length; i += BATCH_REQUEST_LIMIT) {
+      const chunk = groups.slice(i, i + BATCH_REQUEST_LIMIT);
+      const [sp2, execute] = this.sp.batched({
+        maxRequests: BATCH_REQUEST_LIMIT,
+      });
+      const reads = chunk.map(
+        (g) =>
+          sp2.web.siteGroups
+            .getById(g.Id as number)
+            .select("Id", "CanCurrentUserViewMembership", "Owner/Id")
+            .expand("Owner")() as Promise<Rec>,
+      );
+      // A failed $batch never settles its queued promises: let execute() throw first.
+      await execute();
+      const owners = await Promise.all(reads);
+      chunk.forEach((g, n) => {
+        const o = owners[n]!;
+        const ownerId = (o.Owner as { Id?: unknown } | null | undefined)?.Id;
+        out.push({
+          ...g,
+          ...(ownerId !== undefined ? { OwnerId: ownerId } : {}),
+          ...(o.CanCurrentUserViewMembership !== undefined
+            ? { CanCurrentUserViewMembership: o.CanCurrentUserViewMembership }
+            : {}),
+        });
+      });
+    }
+    return out;
   }
 
   async getGroupsWithMembersAsync(): Promise<Rec[]> {
@@ -203,10 +244,19 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       AssociatedVisitorGroup?: Rec | null;
     };
 
+    const found = [
+      web.AssociatedOwnerGroup,
+      web.AssociatedMemberGroup,
+      web.AssociatedVisitorGroup,
+    ];
+    const present = found.filter((g): g is Rec => !!g);
+    const enriched = await this.#withGroupOwners(present);
+    const pick = (g: Rec | null | undefined): Rec | null =>
+      g ? enriched[present.indexOf(g)]! : null;
     return {
-      owners: web.AssociatedOwnerGroup ?? null,
-      members: web.AssociatedMemberGroup ?? null,
-      visitors: web.AssociatedVisitorGroup ?? null,
+      owners: pick(found[0]),
+      members: pick(found[1]),
+      visitors: pick(found[2]),
     };
   }
 
@@ -218,7 +268,8 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     // PnP types this as ISiteGroupInfo — an interface, which gets no implicit index
     // signature, so it is not assignable to Rec. Spreading yields an anonymous object
     // type, which does. A cast would work too and would hide a genuine shape change.
-    return { ...created };
+    const [rec] = await this.#withGroupOwners([{ ...created }]);
+    return rec!;
   }
 
   /**
