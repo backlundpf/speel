@@ -56,6 +56,14 @@ export interface IRecordedWrite {
   folder?: string;
 }
 
+/** The ids of a by-ids filter (`Id eq 6 or Id eq 15`), or undefined for any other filter. */
+export function idsOfFilter(
+  filter: string | undefined,
+): Set<number> | undefined {
+  if (!filter || !/^Id eq \d+( or Id eq \d+)*$/.test(filter)) return undefined;
+  return new Set([...filter.matchAll(/Id eq (\d+)/g)].map((m) => Number(m[1])));
+}
+
 export function fakePrincipalSp(data: IFakePrincipalData) {
   const queries: IRecordedQuery[] = [];
   const writes: IRecordedWrite[] = [];
@@ -92,6 +100,9 @@ export function fakePrincipalSp(data: IFakePrincipalData) {
             : Promise.reject({ status: 404 });
         }
         let out = rows.slice();
+        // The one filter shape applied: a by-ids read's `Id eq a or Id eq b …`.
+        const ids = idsOfFilter(state.filter);
+        if (ids) out = out.filter((r) => ids.has(Number(r.Id)));
         if (state.skip) out = out.slice(state.skip);
         if (state.top !== undefined) out = out.slice(0, state.top);
         const copies = out.map((r) => ({ ...r }));

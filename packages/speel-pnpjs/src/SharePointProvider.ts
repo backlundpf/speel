@@ -536,6 +536,46 @@ export class SharePointProvider
     }));
   }
 
+  /**
+   * Principal ids in chunks small enough for one `Id eq a or Id eq b …` read: the
+   * query-string budget (`maxInFilterValues`) decides, costed at the widest id, so a
+   * thousand-member group is a handful of filtered reads rather than one per id.
+   */
+  private principalIdChunks(
+    ids: readonly number[],
+    selects: readonly string[],
+    expands: readonly string[],
+  ): number[][] {
+    const unique = [...new Set(ids)];
+    const widest = unique.reduce((m, id) => Math.max(m, id), 0);
+    const size = Math.max(
+      1,
+      Math.floor(
+        inFilterBudget({ column: "Id", maxValue: widest, selects, expands }),
+      ),
+    );
+    const out: number[][] = [];
+    for (let i = 0; i < unique.length; i += size)
+      out.push(unique.slice(i, i + size));
+    return out;
+  }
+
+  /** One filtered read of a principal collection for a chunk of ids. */
+  private principalIdsRead(
+    sp: SPFI,
+    key: PrincipalSourceKey,
+    chunk: readonly number[],
+    selects: readonly string[],
+    expands: readonly string[],
+  ): Promise<Record<string, unknown>[]> {
+    let q = this.principalCollection(sp, key)
+      .select(...selects)
+      .filter(chunk.map((id) => `Id eq ${id}`).join(" or "))
+      .top(chunk.length);
+    if (expands.length) q = q.expand(...expands);
+    return q();
+  }
+
   private async principalsByIdsAsync(
     source: IProviderSource,
     ids: readonly number[],
@@ -551,31 +591,23 @@ export class SharePointProvider
       opts,
     );
     if (ids.length === 0) return [];
-    const out: (Record<string, unknown> | null)[] = [];
-    for (let i = 0; i < ids.length; i += BATCH_REQUEST_LIMIT) {
-      const chunk = ids.slice(i, i + BATCH_REQUEST_LIMIT);
+    const chunks = this.principalIdChunks(ids, selects, expands);
+    const byId = new Map<number, Record<string, unknown>>();
+    for (let i = 0; i < chunks.length; i += BATCH_REQUEST_LIMIT) {
       const [sp2, execute] = this.sp.batched({
         maxRequests: BATCH_REQUEST_LIMIT,
       });
-      const promises = chunk.map((id) =>
-        (
-          withExpands(
-            this.principalCollection(sp2, key)
-              .getById(id)
-              .select(...selects),
-            expands,
-          ) as unknown as () => Promise<Record<string, unknown>>
-        )()
-          .then((r) => finish([r])[0]!)
-          .catch((err: unknown) => {
-            if (isNotFound(err)) return null;
-            throw err;
-          }),
-      );
+      const promises = chunks
+        .slice(i, i + BATCH_REQUEST_LIMIT)
+        .map((chunk) =>
+          this.principalIdsRead(sp2, key, chunk, selects, expands),
+        );
+      // A failed $batch never settles its queued promises: let execute() throw first.
       await execute();
-      out.push(...(await Promise.all(promises)));
+      for (const rows of await Promise.all(promises))
+        for (const r of finish(rows)) byId.set(Number(r.Id), r);
     }
-    return out;
+    return ids.map((id) => byId.get(id) ?? null);
   }
 
   async getItemsPagedAsync(
@@ -936,22 +968,12 @@ export class SharePointProvider
         op.fields,
         { expand: op.expand, properties: op.properties },
       );
-      return op.ids.map((id) => ({
+      return this.principalIdChunks(op.ids, selects, expands).map((chunk) => ({
         clientToken: op.clientToken,
         send: (sp2: SPFI) =>
-          (
-            withExpands(
-              this.principalCollection(sp2, key)
-                .getById(id)
-                .select(...selects),
-              expands,
-            ) as unknown as () => Promise<Record<string, unknown>>
-          )()
-            .then((r) => ({ items: finish([r]), complete: true }))
-            .catch((err: unknown) => {
-              if (isNotFound(err)) return { items: [], complete: true };
-              throw err;
-            }),
+          this.principalIdsRead(sp2, key, chunk, selects, expands).then(
+            (rows) => ({ items: finish(rows), complete: true }),
+          ),
       }));
     }
     const { key, selects, expands, odata, order, finish } = this.principalQuery(

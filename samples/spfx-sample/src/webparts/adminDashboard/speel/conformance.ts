@@ -165,10 +165,22 @@ export function buildConformance(
                   ? input.href
                   : (input?.url ?? "");
             const body = typeof args[1]?.body === "string" ? args[1].body : "";
-            const re = /siteuserinfolist\/items\((\d+)\)/gi;
+            let text = url + body;
+            try {
+              text = decodeURIComponent(text);
+            } catch {
+              /* a stray % — match the raw text */
+            }
+            // By id (items(6)) or by a by-ids filtered read (items?…$filter=Id eq 6 or Id eq 7).
+            const byId = /siteuserinfolist\/items\((\d+)\)/gi;
+            const byFilter =
+              /siteuserinfolist\/items\?[^\r\n"]*?\$filter=([^&\r\n"]*)/gi;
             let m: RegExpExecArray | null;
-            while ((m = re.exec(url + body)) !== null)
+            while ((m = byId.exec(text)) !== null)
               if (watched.has(Number(m[1]))) count += 1;
+            while ((m = byFilter.exec(text)) !== null)
+              for (const idm of m[1]!.matchAll(/Id eq (\d+)/g))
+                if (watched.has(Number(idm[1]))) count += 1;
           } catch {
             /* instrumentation must never break the run */
           }
