@@ -115,15 +115,13 @@ export interface IIdentityProvider {
    * `Email`, `PrincipalType`). Immediate, not staged: the caller needs the id.
    */
   ensureUserAsync(loginName: string): Promise<Record<string, unknown>>;
-  getGroupMembersAsync(groupId: number): Promise<Record<string, unknown>[]>;
-  getUserGroupsAsync(userId: number): Promise<Record<string, unknown>[]>;
-
   /**
-   * Every site group with its members, in one round trip. SharePoint answers this as a single
-   * expanded read, and a permissions screen that would otherwise issue one call per group is
-   * exactly what it is for. Each record is a group record carrying a `Users` array.
+   * The groups a user belongs to. Group membership in the other direction — a group's
+   * members — is not here: it reads through the storage provider's `siteGroupMembers`
+   * source. Each record carries `OwnerId` and `CanCurrentUserViewMembership`, like a
+   * `siteGroups` read.
    */
-  getGroupsWithMembersAsync(): Promise<Record<string, unknown>[]>;
+  getUserGroupsAsync(userId: number): Promise<Record<string, unknown>[]>;
 
   /**
    * Create a site group and return its record. Immediate rather than staged: the caller needs

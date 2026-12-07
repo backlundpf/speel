@@ -50,7 +50,13 @@ export function seedUser(
 
 export function seedGroup(
   h: Harness,
-  group: { Id: number; Title?: string; Description?: string },
+  group: {
+    Id: number;
+    Title?: string;
+    Description?: string;
+    /** false = the current user may not see who is in it. Defaults to true. */
+    CanCurrentUserViewMembership?: boolean;
+  },
 ): void {
   h.sp.seedPrincipal({
     Id: group.Id,
@@ -59,7 +65,21 @@ export function seedGroup(
     ...(group.Description !== undefined
       ? { Description: group.Description }
       : {}),
+    CanCurrentUserViewMembership: group.CanCurrentUserViewMembership ?? true,
     PrincipalType: 8,
   });
   h.ids.seedGroup(group);
+}
+
+/**
+ * Seeds a membership into BOTH fakes: membership reads go through the context
+ * (siteGroupMembers), the user → groups direction through identity's provider.
+ */
+export function seedMembership(
+  h: Harness,
+  groupId: number,
+  userId: number,
+): void {
+  h.sp.seedGroupMember(groupId, userId);
+  h.ids.seedMembership(groupId, userId);
 }

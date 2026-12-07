@@ -91,15 +91,6 @@ export class FakeIdentityProvider implements IIdentityProvider {
     return Promise.resolve(created);
   }
 
-  getGroupMembersAsync(groupId: number): Promise<Rec[]> {
-    const ids = [...(this.#membership.get(groupId) ?? [])];
-    return Promise.resolve(
-      ids
-        .map((id) => this.#users.get(id))
-        .filter((u): u is Rec => u !== undefined),
-    );
-  }
-
   getUserGroupsAsync(userId: number): Promise<Rec[]> {
     const out: Rec[] = [];
     for (const [groupId, members] of this.#membership) {
@@ -107,17 +98,6 @@ export class FakeIdentityProvider implements IIdentityProvider {
       if (group !== undefined && members.has(userId)) out.push(group);
     }
     return Promise.resolve(out);
-  }
-
-  getGroupsWithMembersAsync(): Promise<Rec[]> {
-    return Promise.resolve(
-      [...this.#groups.values()].map((group) => ({
-        ...group,
-        Users: [...(this.#membership.get(group.Id as number) ?? [])]
-          .map((id) => this.#users.get(id))
-          .filter((u): u is Rec => u !== undefined),
-      })),
-    );
   }
 
   getAssociatedGroupsAsync(): Promise<{

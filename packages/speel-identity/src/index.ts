@@ -38,7 +38,7 @@ export type {
 } from "./reconcile.js";
 export { RoleDefinitionSet } from "./RoleDefinitionSet.js";
 // The principal shapes are core's canonical entities; identity declares the sets over them.
-export { Principal, SiteUser, SiteGroup } from "@speel/core";
+export { Principal, SiteUser, SiteGroup, SiteGroupMember } from "@speel/core";
 export { toPrincipal, toSiteGroup, toSiteUser } from "./mapPrincipal.js";
 export type { GroupRef, UserRef } from "./refs.js";
 export { initSpeelIdentity } from "./initSpeelIdentity.js";

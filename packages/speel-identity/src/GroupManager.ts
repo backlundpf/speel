@@ -1,10 +1,14 @@
 import type { IIdentityProvider } from "./IIdentityProvider.js";
 import type { IdentityDbContext } from "./IdentityDbContext.js";
-import type { SiteGroup, SiteUser } from "@speel/core";
+import {
+  InvalidOperationException,
+  type SiteGroup,
+  type SiteUser,
+} from "@speel/core";
 import type { GroupRef, UserRef } from "./refs.js";
 import type { PrincipalResolver } from "./PrincipalResolver.js";
 import type { IdentityChangeQueue } from "./IdentityChangeQueue.js";
-import { toSiteGroup, toSiteUser } from "./mapPrincipal.js";
+import { toSiteGroup } from "./mapPrincipal.js";
 
 /** A group and everyone in it, as `allWithMembers` returns them. */
 export interface GroupMembership {
@@ -25,8 +29,10 @@ export interface AssociatedGroups {
 /**
  * Group membership, in both directions.
  *
- * The group list itself comes from the context, whose site-group set already exists;
- * membership is the part SharePoint exposes and speel did not, so it goes through the seam.
+ * The group list and membership both read through the context — membership as the
+ * `siteGroupMembers` join, `include((g) => g.Members).thenInclude((m) => m.User)` — so a
+ * group whose membership the current user may not see loads with no members instead of
+ * failing the read. The user → groups direction still goes through the seam.
  */
 export class GroupManager {
   constructor(
@@ -48,17 +54,21 @@ export class GroupManager {
   }
 
   /**
-   * Every group with its membership, in one provider call. `all()` plus `members()` per group
-   * answers the same question in N+1; this is the shape a permissions screen actually wants.
+   * Every group with its membership, read as one include: the groups, then each group's
+   * members in one batch. `all()` plus `members()` per group answers the same question in
+   * N+1; this is the shape a permissions screen actually wants.
+   *
+   * A group whose membership the current user may not see comes back with `members: []`
+   * and `group.CanCurrentUserViewMembership === false` — check the flag before saying
+   * "no members". It never fails the others.
    */
   async allWithMembers(): Promise<GroupMembership[]> {
-    const records = await this.provider.getGroupsWithMembersAsync();
-    return records.map((rec) => ({
-      group: toSiteGroup(rec),
-      members: Array.isArray(rec.Users)
-        ? (rec.Users as Record<string, unknown>[]).map(toSiteUser)
-        : [],
-    }));
+    const groups = await this.db.siteGroups
+      .asNoTracking()
+      .include((g) => g.Members)
+      .thenInclude((m) => m.User)
+      .toArrayAsync();
+    return groups.map((group) => ({ group, members: usersOf(group) }));
   }
 
   /**
@@ -105,9 +115,28 @@ export class GroupManager {
     return this.db.siteGroups.findAsync(await this.resolver.groupId(ref));
   }
 
+  /**
+   * The group's members. Throws when the current user may not see them: a bare
+   * `SiteUser[]` has nowhere to carry the visibility flag, and `[]` would claim the group
+   * is empty.
+   */
   async members(group: GroupRef): Promise<SiteUser[]> {
     const groupId = await this.resolver.groupId(group);
-    return (await this.provider.getGroupMembersAsync(groupId)).map(toSiteUser);
+    const found = await this.db.siteGroups
+      .asNoTracking()
+      .where((b) => b.Id.eq(groupId))
+      .include((g) => g.Members)
+      .thenInclude((m) => m.User)
+      .firstOrDefaultAsync();
+    if (!found) {
+      throw new InvalidOperationException(`No site group with id ${groupId}.`);
+    }
+    if (found.CanCurrentUserViewMembership === false) {
+      throw new InvalidOperationException(
+        `Membership of '${found.Title}' is not visible to the current user.`,
+      );
+    }
+    return usersOf(found);
   }
 
   /** Defaults to the current user, which is the question that actually gets asked. */
@@ -140,4 +169,11 @@ export class GroupManager {
   removeMember(group: GroupRef, user?: UserRef): void {
     this.queue.add({ op: "removeGroupMember", group, user });
   }
+}
+
+/** A loaded group's member users, in membership-row order. */
+function usersOf(group: SiteGroup): SiteUser[] {
+  return (group.Members ?? [])
+    .map((m) => m.User)
+    .filter((u): u is SiteUser => u !== undefined && u !== null);
 }

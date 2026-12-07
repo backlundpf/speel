@@ -9,6 +9,8 @@ import {
   Principal,
   SiteUser,
   SiteGroup,
+  SiteGroupMember,
+  InvalidOperationException,
 } from "@speel/core";
 import { FakeStorageProvider } from "@speel/core/testing";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
@@ -74,6 +76,18 @@ describe("IdentityDbContext principal sets", () => {
         "Description",
         "OwnerTitle",
       ]),
+    );
+  });
+
+  it("declares siteGroupMembers over its provider source, read-only", () => {
+    const ctx = initSpeelDbContext(Ctx, (b) => b.useProvider(seeded()));
+    expect(ctx.siteGroupMembers).toBeDefined();
+    expect(ctx.model.findEntityType(SiteGroupMember)!.source).toEqual({
+      kind: "provider",
+      key: "siteGroupMembers",
+    });
+    expect(() => ctx.siteGroupMembers.add(new SiteGroupMember())).toThrow(
+      InvalidOperationException,
     );
   });
 

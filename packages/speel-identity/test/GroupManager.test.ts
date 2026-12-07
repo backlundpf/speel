@@ -1,14 +1,20 @@
 import { describe, it, expect } from "vitest";
 import { InvalidOperationException } from "@speel/core";
 import { SiteGroup } from "@speel/core";
-import { build, seedGroup, seedUser, type Harness } from "./harness.js";
+import {
+  build,
+  seedGroup,
+  seedMembership,
+  seedUser,
+  type Harness,
+} from "./harness.js";
 
 function withAuditors(): Harness {
   const h = build();
   seedUser(h, { Id: 7, Title: "Ada", LoginName: "ada" });
   seedGroup(h, { Id: 3, Title: "Auditors" });
   seedGroup(h, { Id: 4, Title: "Owners" });
-  h.ids.seedMembership(3, 7);
+  seedMembership(h, 3, 7);
   return h;
 }
 
@@ -77,10 +83,62 @@ describe("GroupManager", () => {
     await expect(h.identity.groups.groupsFor("ghost")).rejects.toThrow(/ghost/);
   });
 
+  it("members() throws naming the group when its membership is hidden", async () => {
+    const h = withAuditors();
+    seedGroup(h, {
+      Id: 5,
+      Title: "Board",
+      CanCurrentUserViewMembership: false,
+    });
+    seedMembership(h, 5, 7);
+    await expect(h.identity.groups.members("Board")).rejects.toThrow(
+      InvalidOperationException,
+    );
+    await expect(h.identity.groups.members(5)).rejects.toThrow(
+      /Board.*not visible/,
+    );
+  });
+
+  it("allWithMembers() returns a hidden group with members [] and its flag false", async () => {
+    const h = build();
+    seedUser(h, { Id: 7, Title: "Ada", LoginName: "ada" });
+    seedGroup(h, {
+      Id: 5,
+      Title: "Board",
+      CanCurrentUserViewMembership: false,
+    });
+    seedMembership(h, 5, 7);
+
+    const [board] = await h.identity.groups.allWithMembers();
+
+    expect(board!.members).toEqual([]);
+    expect(board!.group.CanCurrentUserViewMembership).toBe(false);
+  });
+
+  it("allWithMembers() survives a hidden group among visible ones (#128)", async () => {
+    const h = withAuditors();
+    seedGroup(h, {
+      Id: 5,
+      Title: "Board",
+      CanCurrentUserViewMembership: false,
+    });
+    seedMembership(h, 5, 7);
+
+    const all = await h.identity.groups.allWithMembers();
+
+    expect(
+      all.map((m) => [m.group.Title, m.members.map((u) => u.Title)]),
+    ).toEqual([
+      ["Auditors", ["Ada"]],
+      ["Owners", []],
+      ["Board", []],
+    ]);
+  });
+
   it("lists every group with its members in one provider call", async () => {
     const h = withAuditors();
     seedUser(h, { Id: 8, Title: "Grace", LoginName: "grace" });
-    h.ids.seedMembership(4, 8);
+    seedMembership(h, 4, 8);
 
     const all = await h.identity.groups.allWithMembers();
 
