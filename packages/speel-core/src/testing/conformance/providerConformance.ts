@@ -73,6 +73,12 @@ export interface IProviderConformanceHarness {
     secondUser: IConformancePrincipal & { Email: string };
     group: IConformancePrincipal;
   }>;
+  /**
+   * One SharePoint group with at least one member, visible to the account the suite
+   * runs as, and its members' ids — found WITHOUT the provider under test (raw REST
+   * live, the seeds in a unit run).
+   */
+  groupMembership(): Promise<{ groupId: number; userIds: readonly number[] }>;
   /** One stored row, by a route independent of the provider (REST live, the store in a unit run). */
   readBack(
     list: IListHandle,
@@ -97,6 +103,11 @@ export interface IConformanceCase {
 const PRINCIPALS: IProviderSource = { kind: "provider", key: "principals" };
 const SITE_USERS: IProviderSource = { kind: "provider", key: "siteUsers" };
 const SITE_GROUPS: IProviderSource = { kind: "provider", key: "siteGroups" };
+const SITE_GROUP_MEMBERS: IProviderSource = {
+  kind: "provider",
+  key: "siteGroupMembers",
+};
+const MEMBER_FIELDS = ["Id", "GroupId", "UserId"];
 const PRINCIPAL_FIELDS = ["Id", "Title", "LoginName", "Email", "PrincipalType"];
 const GROUP_FIELDS = [...PRINCIPAL_FIELDS, "Description", "OwnerTitle"];
 /** An id no site has issued: the UIL is a list, and list ids are Int32. */
@@ -1213,6 +1224,120 @@ export function providerConformanceCases(
           items.items.map((r) => r.Id),
           [group.Id],
           "batched items with a filter",
+        );
+      },
+    },
+    {
+      name: "siteGroupMembers by GroupId returns the group's members, each row carrying GroupId and UserId",
+      async run() {
+        const { groupId, userIds } = await h.groupMembership();
+        const rows = await drain(
+          SITE_GROUP_MEMBERS,
+          MEMBER_FIELDS,
+          eq("GroupId", groupId),
+        );
+        assertEqual(
+          sortedNumbers(rows.map((r) => r.UserId as number)),
+          sortedNumbers([...userIds]),
+          "member user ids",
+        );
+        for (const r of rows) {
+          assertEqual(r.GroupId, groupId, `GroupId of ${JSON.stringify(r)}`);
+        }
+        assertEqual(
+          new Set(rows.map((r) => r.Id)).size,
+          rows.length,
+          "membership row ids are unique",
+        );
+      },
+    },
+    {
+      name: "siteGroupMembers GroupId in answers per group, and an id that is no group yields nothing",
+      async run() {
+        const { groupId } = await h.groupMembership();
+        const one = await drain(
+          SITE_GROUP_MEMBERS,
+          MEMBER_FIELDS,
+          eq("GroupId", groupId),
+        );
+        const both = await drain(SITE_GROUP_MEMBERS, MEMBER_FIELDS, {
+          filter: {
+            kind: "in",
+            column: "GroupId",
+            values: [groupId, NEVER_AN_ID],
+            negate: false,
+          },
+        });
+        assertEqual(
+          sortedNumbers(both.map((r) => r.Id as number)),
+          sortedNumbers(one.map((r) => r.Id as number)),
+          "in [group, never-an-id] equals eq group",
+        );
+      },
+    },
+    {
+      name: "siteGroupMembers refuses any filter but GroupId",
+      async run() {
+        for (const [what, options] of [
+          ["no filter", undefined],
+          ["a UserId filter", eq("UserId", 1)],
+        ] as const) {
+          const err = await assertRejects(
+            () => drain(SITE_GROUP_MEMBERS, MEMBER_FIELDS, options),
+            undefined,
+            what,
+          );
+          assertTrue(
+            err.message.includes("GroupId"),
+            `${what}: error does not name GroupId: ${err.message}`,
+          );
+        }
+      },
+    },
+    {
+      name: "siteGroups rows carry a numeric OwnerId and a boolean CanCurrentUserViewMembership",
+      async run() {
+        const { group } = await h.principals();
+        const [g] = await h.provider.getItemsByIdsAsync(
+          SITE_GROUPS,
+          [group.Id],
+          ["Id", "OwnerId", "CanCurrentUserViewMembership"],
+        );
+        assertTrue(!!g, "the harness group did not read back");
+        assertTrue(
+          typeof g!.OwnerId === "number",
+          `OwnerId: ${JSON.stringify(g)}`,
+        );
+        assertTrue(
+          typeof g!.CanCurrentUserViewMembership === "boolean",
+          `CanCurrentUserViewMembership: ${JSON.stringify(g)}`,
+        );
+      },
+    },
+    {
+      name: "executeReadBatchAsync serves items on siteGroupMembers",
+      async run() {
+        const { groupId } = await h.groupMembership();
+        const drained = await drain(
+          SITE_GROUP_MEMBERS,
+          MEMBER_FIELDS,
+          eq("GroupId", groupId),
+        );
+        const [res] = await h.provider.executeReadBatchAsync!([
+          {
+            kind: "items",
+            source: SITE_GROUP_MEMBERS,
+            fields: MEMBER_FIELDS,
+            pageSize: 100,
+            options: eq("GroupId", groupId),
+            clientToken: "members",
+          },
+        ]);
+        assertEqual(res?.clientToken, "members", "clientToken");
+        assertEqual(
+          sortedNumbers(res!.items.map((r) => r.Id as number)),
+          sortedNumbers(drained.map((r) => r.Id as number)),
+          "batched membership read",
         );
       },
     },

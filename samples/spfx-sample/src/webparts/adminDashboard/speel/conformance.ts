@@ -124,6 +124,26 @@ export function buildConformance(
           group,
         };
       },
+      async groupMembership() {
+        const groups = (
+          await json<{
+            value: { Id: number; CanCurrentUserViewMembership: boolean }[];
+          }>(
+            `${webAbsUrl}/_api/web/sitegroups?$select=Id,CanCurrentUserViewMembership`,
+          )
+        ).value;
+        for (const g of groups) {
+          if (!g.CanCurrentUserViewMembership) continue;
+          const users = (
+            await json<{ value: { Id: number }[] }>(
+              `${webAbsUrl}/_api/web/sitegroups/getById(${g.Id})/users?$select=Id`,
+            )
+          ).value;
+          if (users.length > 0)
+            return { groupId: g.Id, userIds: users.map((u) => u.Id) };
+        }
+        throw new Error("conformance: no visible group with members");
+      },
       async readBack(l, id, columns) {
         return json<Record<string, unknown>>(
           `${listApi(l)}/items(${id})?$select=${columns.join(",")}`,
