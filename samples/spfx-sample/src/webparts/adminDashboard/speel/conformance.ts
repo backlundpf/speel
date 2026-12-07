@@ -132,6 +132,8 @@ export function buildConformance(
             `${webAbsUrl}/_api/web/sitegroups?$select=Id,CanCurrentUserViewMembership`,
           )
         ).value;
+        let found: { groupId: number; userIds: number[] } | undefined;
+        let emptyGroupId: number | undefined;
         for (const g of groups) {
           if (!g.CanCurrentUserViewMembership) continue;
           const users = (
@@ -139,10 +141,14 @@ export function buildConformance(
               `${webAbsUrl}/_api/web/sitegroups/getById(${g.Id})/users?$select=Id`,
             )
           ).value;
-          if (users.length > 0)
-            return { groupId: g.Id, userIds: users.map((u) => u.Id) };
+          if (users.length === 0) emptyGroupId ??= g.Id;
+          else found ??= { groupId: g.Id, userIds: users.map((u) => u.Id) };
+          if (found && emptyGroupId !== undefined) break;
         }
-        throw new Error("conformance: no visible group with members");
+        if (!found)
+          throw new Error("conformance: no visible group with members");
+        // No empty visible group on the site: the empty-group case passes vacuously.
+        return { ...found, emptyGroupId };
       },
       async readBack(l, id, columns) {
         return json<Record<string, unknown>>(
