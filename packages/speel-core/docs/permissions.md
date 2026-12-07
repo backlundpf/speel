@@ -81,9 +81,9 @@ source**, `{ kind: "provider", key }`: something the provider serves that is not
 its list shorthand; the decorator mirrors them as `@Entity({ source })` and
 `@Entity({ list })`. Every read core issues for such an entity — a query on its set,
 `findAsync`, an `.include()` on a navigation that targets it — goes to the provider under
-that key, in the model's column spelling. `@speel/pnpjs` serves three: `principals` (the
-User Information List — every user and group the site has seen), `siteUsers` and
-`siteGroups` (see its [principals page](../../speel-pnpjs/docs/principals.md)).
+that key, in the model's column spelling. `@speel/pnpjs` serves four: `principals` (the
+User Information List — every user and group the site has seen), `siteUsers`,
+`siteGroups` and the membership join `siteGroupMembers` (see its [principals page](../../speel-pnpjs/docs/principals.md)).
 
 Through the entity API a provider source is **read-only**: `DbSet.add`/`remove` throw
 `InvalidOperationException` naming identity's operations (`identity.users.ensure`,
@@ -91,17 +91,28 @@ Through the entity API a provider source is **read-only**: `DbSet.add`/`remove` 
 skips it. Reads are exactly the query pipeline: `where` (the provider translates or refuses
 each column per key), `orderBy`, paging, `countAsync`.
 
-### The canonical shapes: `Principal`, `SiteUser`, `SiteGroup`
+### The canonical shapes: `Principal`, `SiteUser`, `SiteGroup`, `SiteGroupMember`
 
-Core ships the three as decorated entities — `Principal` (`Id`, `Title`, `LoginName`,
+Core ships them as decorated entities — `Principal` (`Id`, `Title`, `LoginName`,
 `Email`, `PrincipalType`) on `principals`, `SiteUser extends Principal` on `siteUsers`,
-`SiteGroup extends Principal` (adds `Description`, `OwnerTitle`) on `siteGroups` — and
+`SiteGroup extends Principal` (adds `Description`, `OwnerTitle`,
+`CanCurrentUserViewMembership`) on `siteGroups`, and `SiteGroupMember` on `siteGroupMembers` — and
 `@speel/identity` re-exports them, so either import path names the same class. `SiteUser`
 is what `SpeelEntity`'s `Author`/`Editor` and `SpeelDocument`'s `CheckedOutBy` target: a
 row's creator is a site user by definition, the include reads `web/siteusers` by id, and the
 row carries SharePoint's own `PrincipalType` (`1` = user, `4` = security group, `8` =
 SharePoint group). `Author`/`Editor` are typed `SiteUser` and `@speel/react`'s `peopleSearch`
 resolves `Principal[]` — concrete classes, no interface to satisfy.
+
+**Group members and owner are ordinary navigations.** Membership is a join row,
+`SiteGroupMember(GroupId, UserId)`, the way any database stores it; `SiteGroup.Members` is the
+inverse collection over it and `SiteGroupMember.User` a reference to `SiteUser`, so a group
+column's members load in one query:
+`include((t) => t.AccessGroup).thenInclude((g) => g.Members).thenInclude((m) => m.User)`.
+`SiteGroup.Owner` is a reference to `Principal` (a user or a group — `PrincipalType` says
+which) over a provider-filled `OwnerId`. A group whose membership the current user may not see
+loads `Members: []` with `CanCurrentUserViewMembership === false` — check the flag before
+saying "no members". The source answers by `GroupId` only.
 
 A navigation's `@Entity`-registered target **joins the model by reference**, transitively:
 `set(Project)` brings `Principal` and `SiteUser` along, and nothing needs `set()`-ing for a
