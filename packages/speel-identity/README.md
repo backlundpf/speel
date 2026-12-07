@@ -6,10 +6,10 @@ holds the authoritative directory, the groups, and the permissions; this package
 reachable from application code instead of leaving every app to hand-roll a REST call and a
 bit mask.
 
-| Package                          | Role                                                                                                                                                                                                                                                              |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@speel/identity`                | The principal sets over core's `Principal`/`SiteUser`/`SiteGroup` (re-exported here), the services (`users`, `groups`, `roles`, `permissions`, `authorization`), the `IIdentityProvider` contract, and the staged unit of work. No PnPjs, no React, no Node deps. |
-| [`@speel/pnpjs`](../speel-pnpjs) | The PnPjs-backed provider + `useSharePointIdentity(...)`, and every bit of mask arithmetic.                                                                                                                                                                       |
+| Package                          | Role                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@speel/identity`                | The principal sets over core's `Principal`/`SiteUser`/`SiteGroup`/`SiteGroupMember` (re-exported here; group members load through `include`), the services (`users`, `groups`, `roles`, `permissions`, `authorization`), the `IIdentityProvider` contract, and the staged unit of work. No PnPjs, no React, no Node deps. |
+| [`@speel/pnpjs`](../speel-pnpjs) | The PnPjs-backed provider + `useSharePointIdentity(...)`, and every bit of mask arithmetic.                                                                                                                                                                                                                               |
 
 **Scope:** the principal sets and services, the current user, user and group lookup,
 directory search, group membership in both directions, membership changes, the role-definition
