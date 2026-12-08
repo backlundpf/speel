@@ -53,11 +53,11 @@ feature can be traced back to the capabilities it uses.
 
 ## Users and access
 
-| Who | SharePoint group | Can |
-|---|---|---|
-| Team members | the site's Members group by default (configurable) | create and edit every project and all its records |
-| Report managers | a dedicated small group, "Report Managers" | everything team members can, plus finalise/reopen a month |
-| Customer users | one group per customer, created with the Customer | read their own projects, read-only |
+| Who             | SharePoint group                                   | Can                                                       |
+| --------------- | -------------------------------------------------- | --------------------------------------------------------- |
+| Team members    | the site's Members group by default (configurable) | create and edit every project and all its records         |
+| Report managers | a dedicated small group, "Report Managers"         | everything team members can, plus finalise/reopen a month |
+| Customer users  | one group per customer, created with the Customer  | read their own projects, read-only                        |
 
 **Customer users see:** their projects; a project's Overview, Milestones, Tasks (without
 comments), Files, and Status entries once submitted. **They never see:** My Work, Reports, the
@@ -73,7 +73,7 @@ which only the team can read. Internal-only lists (Risks, Mitigations, TaskComme
 MonthlyReports) never grant customer access. Customer groups also get Read on the app page.
 
 Draft statuses must not be visible to the customer even though they belong to a customer
-project. *Call:* a draft is created in the customer folder with its own unique permissions
+project. _Call:_ a draft is created in the customer folder with its own unique permissions
 (team only); submitting resets inheritance so it inherits the folder's customer Read. This
 avoids moving items, and is a natural use of the reconcile engine.
 
@@ -99,17 +99,18 @@ item-move API is needed.
 
 The pack management receives today, and where each section comes from:
 
-| # | Section | Source |
-|---|---|---|
-| 1 | Executive summary: active projects; on track / at risk / off track counts; open high risks; milestones completed | computed for the month, frozen on finalise |
-| 2 | Project summaries (open projects): Project, Owner, Status (G/Y/R), % Complete, Key Update | each project's status for the month |
-| 3 | Project detail, one page per open project: Objective, Progress This Month, Issues/Blockers, Next Steps | Project.Objective + the month's status |
-| 4 | Risk register: ID (R-01), Description, Likelihood (H/M/L), Impact (H/M/L), Rating, Owner, Trend | Risks, frozen on finalise |
-| 5 | Mitigation strategies (row per mitigation): Risk ID, Strategy, Action Plan, Owner, Due Date, Status | Mitigations, frozen on finalise |
-| 6 | Significant milestones: Milestone, Project, Planned Date, Actual/Forecast, Status | Milestones flagged significant, frozen |
-| 7 | Upcoming tasks | open tasks due in the following month on open projects, frozen |
+| #   | Section                                                                                                          | Source                                                         |
+| --- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 1   | Executive summary: active projects; on track / at risk / off track counts; open high risks; milestones completed | computed for the month, frozen on finalise                     |
+| 2   | Project summaries (open projects): Project, Owner, Status (G/Y/R), % Complete, Key Update                        | each project's status for the month                            |
+| 3   | Project detail, one page per open project: Objective, Progress This Month, Issues/Blockers, Next Steps           | Project.Objective + the month's status                         |
+| 4   | Risk register: ID (R-01), Description, Likelihood (H/M/L), Impact (H/M/L), Rating, Owner, Trend                  | Risks, frozen on finalise                                      |
+| 5   | Mitigation strategies (row per mitigation): Risk ID, Strategy, Action Plan, Owner, Due Date, Status              | Mitigations, frozen on finalise                                |
+| 6   | Significant milestones: Milestone, Project, Planned Date, Actual/Forecast, Status                                | Milestones flagged significant, frozen                         |
+| 7   | Upcoming tasks                                                                                                   | open tasks due in the following month on open projects, frozen |
 
 **Cycle.**
+
 1. During the month, each project owner opens the Status tab. The month's status form opens
    pre-filled with numbers (tasks done, milestones hit, a suggested % Complete) and the owner
    sets G/Y/R, Key Update, Progress This Month, Issues/Blockers, Next Steps. Draft → Submitted.
@@ -118,9 +119,9 @@ The pack management receives today, and where each section comes from:
    frozen snapshot (JSON) of **all seven sections** — including each project's Title, Owner
    and Objective as they stood — and locks that month's submitted statuses. Later edits to
    anything never change a finalised month; the finalised print layout renders only from the
-   snapshot. *Call:* finalising is allowed with projects missing a submitted status — the
+   snapshot. _Call:_ finalising is allowed with projects missing a submitted status — the
    Reports screen warns and lists them, and they appear in sections 2 and 3 as "No status
-   submitted". Drafts are not included and not locked. *Call:* the lock is app-enforced
+   submitted". Drafts are not included and not locked. _Call:_ the lock is app-enforced
    (statuses read-only in the app once locked); the team is trusted, so no permission change
    on finalise.
 4. The print layout renders the frozen report (or a live preview before finalising): one page
@@ -130,6 +131,7 @@ The pack management receives today, and where each section comes from:
    replaces the snapshot.
 
 **Rules (calls made in design, correctable):**
+
 - Risk Rating = Likelihood × Impact on a 3×3 grid (H=3, M=2, L=1): 6–9 High, 3–4 Medium, 1–2
   Low. "Open high risks" = open risks rated High.
 - Risk Trend (↑ ↓ →) compares each risk's rating with the previous finalised month's snapshot;
@@ -153,20 +155,20 @@ The pack management receives today, and where each section comes from:
 Existing entities stay and are extended; new ones are added through migrations (the existing
 `speel-migrations` workflow — each step a migration, snapshot committed).
 
-| Entity (list) | State | Key fields / relationships | Customer-visible |
-|---|---|---|---|
-| Customer (Customers) | extend | + Group (SiteGroup nav) | — |
-| Programs | keep | Customer, OwnedProjects | — |
-| Project (Projects) | extend | + Objective; + Customer (direct nav, optional — empty = internal project, read-only after create); entity validation: Program's customer must match | yes (folder) |
-| Tasks | extend | + AssignedTo (person); Status drives the board | yes (folder) |
-| TaskComment (TaskComments) | keep | Task | no |
-| ProjectArtifact (ProjectArtifacts, library) | keep | Project | yes (folder) |
-| Milestone (Milestones) | new | Project, PlannedDate, ForecastDate, ActualDate, Status, Significant | yes (folder) |
-| Risk (Risks) | new | Project, RiskId (R-nn), Description, Likelihood, Impact, Owner, IsOpen; Rating computed | no |
-| Mitigation (Mitigations) | new | Risk, Strategy, ActionPlan, Owner, DueDate, Status | no |
-| ProjectStatus (ProjectStatuses) | new | Project, Month, Rag, PercentComplete, KeyUpdate, Progress, Issues, NextSteps, State (Draft/Submitted/Locked) | yes, once submitted |
-| MonthlyReport (MonthlyReports) | new | Month, FinalisedBy/At, Snapshot (JSON shape) | no |
-| UserSetting, SharedTableView | via identity | table views and preferences | — |
+| Entity (list)                               | State        | Key fields / relationships                                                                                                                          | Customer-visible    |
+| ------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Customer (Customers)                        | extend       | + Group (SiteGroup nav)                                                                                                                             | —                   |
+| Programs                                    | keep         | Customer, OwnedProjects                                                                                                                             | —                   |
+| Project (Projects)                          | extend       | + Objective; + Customer (direct nav, optional — empty = internal project, read-only after create); entity validation: Program's customer must match | yes (folder)        |
+| Tasks                                       | extend       | + AssignedTo (person); Status drives the board                                                                                                      | yes (folder)        |
+| TaskComment (TaskComments)                  | keep         | Task                                                                                                                                                | no                  |
+| ProjectArtifact (ProjectArtifacts, library) | keep         | Project                                                                                                                                             | yes (folder)        |
+| Milestone (Milestones)                      | new          | Project, PlannedDate, ForecastDate, ActualDate, Status, Significant                                                                                 | yes (folder)        |
+| Risk (Risks)                                | new          | Project, RiskId (R-nn), Description, Likelihood, Impact, Owner, IsOpen; Rating computed                                                             | no                  |
+| Mitigation (Mitigations)                    | new          | Risk, Strategy, ActionPlan, Owner, DueDate, Status                                                                                                  | no                  |
+| ProjectStatus (ProjectStatuses)             | new          | Project, Month, Rag, PercentComplete, KeyUpdate, Progress, Issues, NextSteps, State (Draft/Submitted/Locked)                                        | yes, once submitted |
+| MonthlyReport (MonthlyReports)              | new          | Month, FinalisedBy/At, Snapshot (JSON shape)                                                                                                        | no                  |
+| UserSetting, SharedTableView                | via identity | table views and preferences                                                                                                                         | —                   |
 
 Decorators vs fluent: the sample already demonstrates both. New entities use decorators;
 Project stays fluent. Builder decides per entity, keeping both styles represented.
@@ -183,11 +185,11 @@ screens.
 
 Three web parts in the one SPFx solution:
 
-| Web part | Purpose | Ships standalone? |
-|---|---|---|
-| Project Tracker (replaces Project Dashboard) | the app | yes |
-| Admin | migrations manager, seed data, reference lists (Customers, Programs, Tags), customer folder/group provisioning, conformance | yes |
-| Lab | edge-case and regression demos that are not app features (today's FixWaveDemo, ModalSizingDemo, and similar); the live-test bed | no — removed with showcase |
+| Web part                                     | Purpose                                                                                                                         | Ships standalone?          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Project Tracker (replaces Project Dashboard) | the app                                                                                                                         | yes                        |
+| Admin                                        | migrations manager, seed data, reference lists (Customers, Programs, Tags), customer folder/group provisioning, conformance     | yes                        |
+| Lab                                          | edge-case and regression demos that are not app features (today's FixWaveDemo, ModalSizingDemo, and similar); the live-test bed | no — removed with showcase |
 
 ### Screens
 
@@ -199,7 +201,7 @@ Three web parts in the one SPFx solution:
 - **Project workspace**, tabs: Overview (the project form) · Tasks (board ⇄ list; drag a card
   to change status; task detail with comments) · Milestones · Risks (with mitigations) · Files
   (artifact library, folders) · Status (this month's form, past months) · Team.
-  *Call:* Team is read-only: the project's internal people (owner, reviewers, task
+  _Call:_ Team is read-only: the project's internal people (owner, reviewers, task
   assignees) and the customer group's members. Customer-group membership is managed on Admin's
   Customers screen by site owners; customer groups are owned by the site Owners group.
 - **Risks**: portfolio risk register across all projects. Hidden for customer users.
@@ -245,27 +247,27 @@ lint (builder's choice of mechanism).
 
 Each capability's real home. The Lab holds only what has none.
 
-| Capability | Where it lives |
-|---|---|
-| Modeling: fluent + decorators, every field type, codecs, conditional required/enabled, entity validation | Project, Tasks, new entities |
-| Querying, includes/thenInclude, paging | Projects, My Work, workspace tabs, report assembly |
-| Saving, change tracking, recycle | everywhere; board drag = tracked status change |
-| Relationships, fixup, inverse collections | Project ↔ tasks/milestones/risks; Risk ↔ mitigations |
-| Files & folders, `ensureFoldersAsync`, `inFolder` | Files tab; customer folders in every customer-visible list |
-| Entities: clone/serialize | New project from template |
-| Scopes | finalise month (snapshot + status locks commit as one scope, independent of other pending edits) |
-| JSON shapes | MonthlyReport.Snapshot |
-| Selection options, create-in-selection | Program/Tags on the project form; owners and assignees |
-| Caching (IndexedDB, change feed) | Projects and tasks load instantly on return |
-| Identity: current user, groups, create group, membership | My Work; Customer → group; Team tab; Admin provisioning |
-| Permissions: break/grant on folders, reconcile engine, policies, `AuthorizationService` | customer folder provisioning; "ReportManager" policy gating finalise; customer-user surface hiding |
-| User settings | per-user preferences (default landing screen, board vs list) and table views |
-| react: forms, sections, fields, document form | Overview, status form, task detail, upload |
-| react: tables, columns, filtering/search, grouping, export, print, views | Projects, Risks, report tables |
-| react: surfaces, feedback (toasts, tasks, confirm) | throughout |
-| react: URL state | app navigation |
-| react: skins | showcase layer only |
-| migrations + migrations UI | Admin |
+| Capability                                                                                               | Where it lives                                                                                     |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Modeling: fluent + decorators, every field type, codecs, conditional required/enabled, entity validation | Project, Tasks, new entities                                                                       |
+| Querying, includes/thenInclude, paging                                                                   | Projects, My Work, workspace tabs, report assembly                                                 |
+| Saving, change tracking, recycle                                                                         | everywhere; board drag = tracked status change                                                     |
+| Relationships, fixup, inverse collections                                                                | Project ↔ tasks/milestones/risks; Risk ↔ mitigations                                               |
+| Files & folders, `ensureFoldersAsync`, `inFolder`                                                        | Files tab; customer folders in every customer-visible list                                         |
+| Entities: clone/serialize                                                                                | New project from template                                                                          |
+| Scopes                                                                                                   | finalise month (snapshot + status locks commit as one scope, independent of other pending edits)   |
+| JSON shapes                                                                                              | MonthlyReport.Snapshot                                                                             |
+| Selection options, create-in-selection                                                                   | Program/Tags on the project form; owners and assignees                                             |
+| Caching (IndexedDB, change feed)                                                                         | Projects and tasks load instantly on return                                                        |
+| Identity: current user, groups, create group, membership                                                 | My Work; Customer → group; Team tab; Admin provisioning                                            |
+| Permissions: break/grant on folders, reconcile engine, policies, `AuthorizationService`                  | customer folder provisioning; "ReportManager" policy gating finalise; customer-user surface hiding |
+| User settings                                                                                            | per-user preferences (default landing screen, board vs list) and table views                       |
+| react: forms, sections, fields, document form                                                            | Overview, status form, task detail, upload                                                         |
+| react: tables, columns, filtering/search, grouping, export, print, views                                 | Projects, Risks, report tables                                                                     |
+| react: surfaces, feedback (toasts, tasks, confirm)                                                       | throughout                                                                                         |
+| react: URL state                                                                                         | app navigation                                                                                     |
+| react: skins                                                                                             | showcase layer only                                                                                |
+| migrations + migrations UI                                                                               | Admin                                                                                              |
 
 ## Delivery
 

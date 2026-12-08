@@ -71,11 +71,13 @@ samples/spfx-sample/
 ### Task 1: Lab web part takes the demo panels
 
 **Files:**
+
 - Create: `src/showcase/skins.ts`, `src/showcase/lab/LabWebPart.ts`, `src/showcase/lab/LabWebPart.manifest.json`, `src/showcase/lab/LabPage.tsx`, `src/showcase/lab/ProgramsSection.tsx`
 - Move (git mv): `src/webparts/projectDashboard/components/{FixWaveDemo,ModalSizingDemo,GroupedProjectsPanel,ArtifactsPanel}.tsx` → `src/showcase/lab/`
 - Modify: `config/config.json` (add `lab-web-part` bundle), `tests/helpers/env.ts` (`SitePage` gains `"lab"` → `"Lab.aspx"`), `tests/pages/projectDashboard.page.ts` (`open("lab")` waits for heading "Speel Lab"), `tests/fixWave.spec.ts`, `tests/modalSizing.spec.ts` (open `"lab"`), `tests/README.md`
 
 **Interfaces:**
+
 - Produces: `SKINS: Record<Skin, { label: string; adapter: SpeelUIAdapter; className?: string }>`, `type Skin = "fluent" | "shadcn"`, `isSkin(s: string | null): s is Skin` in `src/showcase/skins.ts` (shadcn entry has `className: "speel-shadcn"`; the module imports `../styles/speel-shadcn.css`).
 - Produces: `LabPage: React.FC<{ ctx: ProjectDashboardContext; peopleSearch?: PeopleSearch }>`.
 
@@ -92,12 +94,14 @@ samples/spfx-sample/
 ### Task 2: App host, route and shell
 
 **Files:**
+
 - Create: `src/app/host.tsx`, `src/app/route.ts`, `src/app/screens.tsx`, `src/app/AppShell.tsx`, `src/app/TrackerApp.tsx`
 - Create: `tests/unit/route.spec.ts`; `tests/app/harness.ts`, `tests/app/appFixture.tsx`, `tests/app/shell.spec.ts`
 - Modify: `playwright.config.ts` (unit `testMatch: /(helpers|unit)\/.*\.spec\.ts$/`; new project `app`, `testMatch: /app\/.*\.spec\.ts$/`, Desktop Chrome, 30s), `package.json` (`test:unit` → `playwright test --project=unit`; add `test:app`: `npm run tailwind:build && playwright test --project=app`), root `package.json` `verify` (append `&& npm --prefix samples/spfx-sample run test:app`), `tests/layout/harness.ts` (`bundle` passes `target: "es2022"` so standard decorators are lowered)
 - Modify: `src/webparts/projectDashboard/ProjectDashboardWebPart.ts` (also init identity: `initSpeelIdentity(ctx, b => b.useProvider(useSharePointIdentity(this.context)))`; render `TrackerApp`), its manifest title "Project Tracker"; delete `components/ProjectDashboard.tsx`'s `<h2>` wrapper (render `TrackerApp` inside `FluentWrapper`)
 
 **Interfaces:**
+
 - Produces: `type View = "projects"`; `interface AppRoute { view: View; project: number | undefined; tab: string | undefined }`; `parseRoute(raw: { view: string | null; project: number | null; tab: string | null }): AppRoute`; `useAppRoute(): [AppRoute, (next: Partial<AppRoute>) => void]` (url params `view`, `project`, `tab`; `view` equal to the default is written as absent).
 - Produces: `interface AppHostValue { ui: SpeelUIAdapter; className?: string }`, `AppHost` (React context, default `{ ui: fluentV8Adapter }`), `useAppHost()`.
 - Produces: `SCREENS: readonly { view: View; label: string; Component: React.FC }[]` — branch 1 has only `{ view: "projects", label: "Projects", Component: ProjectsScreen }` (Task 3 supplies it; until then a stub component).
@@ -120,11 +124,13 @@ samples/spfx-sample/
 ### Task 3: Projects portfolio
 
 **Files:**
+
 - Create: `src/app/projects/health.ts`, `src/app/projects/projectForm.ts`, `src/app/projects/ProjectsScreen.tsx`, `tests/unit/health.spec.ts`, `tests/app/projects.spec.ts`
 - Modify: `src/app/screens.tsx` (real `ProjectsScreen`), `src/speel/ProjectDashboardContext.ts` (`public sharedViews = this.set(SharedTableView)`), migration via `npm run migrations:add -- AddSharedViews` (commit the generated migration + snapshot files), `tests/app/appFixture.tsx` seeds as above
 - Delete: `src/webparts/projectDashboard/components/ProjectsDashboard.tsx` (its project create/edit/view/delete, upload-artifact row action, select column and `?project=` deep link move into `ProjectsScreen`; the select column is dropped — it demoed nothing a user acts on)
 
 **Interfaces:**
+
 - Produces: `type Health = "late" | "due-soon" | "on-track" | "done" | "none"`; `projectHealth(p: Pick<Project, "Status" | "DueDate">, today: Date): Health` — Complete → `done`; no DueDate → `none`; DueDate before today (date-only compare) → `late`; within 14 days → `due-soon`; else `on-track`. `HEALTH_LABEL: Record<Health, string>` = `{ late: "Late", "due-soon": "Due soon", "on-track": "On track", done: "Done", none: "—" }`.
 - Produces: `PROJECT_SECTIONS: FormSection[]` (today's `SECTIONS`).
 - Produces: `ProjectsScreen: React.FC` — reads the db via `useSpeelContext()`, identity via `useIdentity()` (both `@speel/react`), and the route via `useAppRoute()`.
@@ -152,16 +158,19 @@ samples/spfx-sample/
 ### Task 4: Showcase layer
 
 **Files:**
+
 - Create: `src/showcase/index.tsx`, `src/showcase/registry.ts`, `src/showcase/ShowcaseHost.tsx`, `src/showcase/Overlay.tsx`, `tests/unit/showcase.spec.ts`, `tests/app/showcase.spec.ts`
 - Modify: `src/webparts/projectDashboard/ProjectDashboardWebPart.ts` (one line: `withShowcase(...)` around the app element), `tests/app/appFixture.tsx` (render through `withShowcase`)
 
 **Interfaces:**
+
 - Consumes: `AppHost`, `AppHostValue` (Task 2); `SKINS`, `isSkin` (Task 1).
 - Produces: `withShowcase(app: React.ReactElement): React.ReactElement`.
 - Produces: `interface FeatureEntry { id: string; title: string; capabilities: readonly { pkg: "@speel/core" | "@speel/react" | "@speel/identity" | "@speel/pnpjs" | "@speel/migrations"; api: string }[]; docs: readonly string[] }` (docs = repo-relative paths such as `packages/speel-react/docs/table-views.md`); `FEATURES: readonly FeatureEntry[]`; `DOCS_BASE = "https://github.com/backlundpf/speel/blob/main/"`.
 - Registry entries for branch 1: `portfolio.table` (SpeelEntityTable, columns, filtering/search, grouping, export, print), `portfolio.views` (useTableViews, createEntitySharedViewStore, SharedTableView, UserSetting, AuthorizationService), `project.form` (showForm/SpeelForm sections, hasValidation, conditional isRequired, hasCodec, hasOptionsQueryAsync, createsByForm, createsByDisplayField, showDocumentForm), `app.navigation` (useUrlState) — mark the nav with `data-feature="app.navigation"` in `AppShell`.
 
 Behaviour:
+
 - On when URL `showcase=1` (`useUrlState({ showcase: urlBoolean(), skin: urlString() })`); `Ctrl+Shift+F2` toggles it (writes/clears the param).
 - Off: renders `app` unchanged, no wrapper element, no listeners beyond the shortcut.
 - On: provides `AppHost` with `SKINS[skin]` (default fluent) and renders `Overlay`. The overlay scans `[data-feature]` inside the app root (MutationObserver + resize), places a small numbered badge (`data-showcase="badge"`, `aria-label="How this is built: <title>"`) at each element's top-right, and clicking one opens a fixed side panel (`data-showcase="panel"`, `role="complementary"`, `aria-label="Showcase"`) listing the entry's capabilities grouped by package and its docs as links (`DOCS_BASE + path`, new tab). The panel also holds the skin select (label "Skin") and a close button. Unknown ids get a badge titled with the raw id (never crash).
@@ -187,6 +196,7 @@ Behaviour:
 ### Task 5: Documentation, smoke update, live check
 
 **Files:**
+
 - Modify: `samples/spfx-sample/README.md` (replace the template boilerplate: what the app is, the three web parts and their pages, running it, the showcase layer and how to turn it on, **Removing the showcase** — delete `src/showcase/`, remove the `withShowcase` line in `ProjectDashboardWebPart.ts`, remove the `lab-web-part` bundle from `config/config.json`, delete `tests/app/showcase.spec.ts` and the two showcase unit checks, drop the Lab page), `tests/README.md` (app project), `tests/pages/projectDashboard.page.ts` and `tests/smoke.spec.ts` if they reference removed demo text
 - Create: `.changeset/<name>.md` via `npx changeset --empty` only if the branch touched `packages/`
 
