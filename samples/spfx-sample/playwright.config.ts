@@ -35,13 +35,21 @@ export default defineConfig({
   projects: [
     // Pure-logic helper tests (env, totp). No browser, no tenant. `test:unit`
     // path-filters to tests/helpers so only this project's tests run.
-    { name: "unit", testMatch: /helpers\/.*\.spec\.ts$/ },
+    { name: "unit", testMatch: /(helpers|unit)\/.*\.spec\.ts$/ },
     {
       // Real-layout checks of the v8 table skin, against a fixture page bundled from the
       // sample's own @speel/react, React and Fluent. Offline — no tenant, no serve — so it
       // runs in `verify`. `test:layout` selects it.
       name: "layout",
       testMatch: /layout\/.*\.spec\.ts$/,
+      timeout: 30_000,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // The tracker app itself, offline: tests/app/appFixture.tsx renders the real app over
+      // in-memory providers at http://app.test/. No tenant, no serve. `test:app` selects it.
+      name: "app",
+      testMatch: /app\/.*\.spec\.ts$/,
       timeout: 30_000,
       use: { ...devices["Desktop Chrome"] },
     },

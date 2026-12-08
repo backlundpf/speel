@@ -2,18 +2,19 @@ import * as React from "react";
 import styles from "./ProjectDashboard.module.scss";
 import type { IProjectDashboardProps } from "./IProjectDashboardProps";
 import { FluentWrapper } from "./FluentWrapper";
-import { ProjectsDashboard } from "./ProjectsDashboard";
+import { TrackerApp } from "../../../app/TrackerApp";
 
+/** The web part's root: the tracker app once speel is connected. */
 export default class ProjectDashboard extends React.Component<IProjectDashboardProps> {
   public render(): React.ReactElement<IProjectDashboardProps> {
-    const { isDarkTheme, speelCtx, peopleSearch } = this.props;
+    const { isDarkTheme, speelCtx, identity, peopleSearch } = this.props;
     return (
       <section className={styles.projectDashboard}>
-        <h2>Project Tracker</h2>
-        {speelCtx ? (
+        {speelCtx && identity ? (
           <FluentWrapper isDark={isDarkTheme}>
-            <ProjectsDashboard
+            <TrackerApp
               ctx={speelCtx}
+              identity={identity}
               {...(peopleSearch ? { peopleSearch } : {})}
             />
           </FluentWrapper>

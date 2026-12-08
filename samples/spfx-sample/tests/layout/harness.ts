@@ -28,6 +28,8 @@ export async function bundle(entry: string): Promise<string> {
     bundle: true,
     write: false,
     format: "iife",
+    // Standard (TC39) decorators — the entities use them — are lowered: no browser runs them yet.
+    target: "es2022",
     platform: "browser",
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' },
