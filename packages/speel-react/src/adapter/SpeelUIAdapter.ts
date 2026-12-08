@@ -195,6 +195,9 @@ export interface ButtonProps {
   ariaHasPopup?: AriaAttributes["aria-haspopup"];
   /** The id of what this button opens (`aria-controls`); undefined while it is not on the page. */
   ariaControls?: string | undefined;
+  /** Marks this button as the current item of a set (`aria-current`) — the open screen in a
+   *  navigation bar, the selected step of a wizard. */
+  ariaCurrent?: AriaAttributes["aria-current"];
   /** Skin icon name (Fluent icon name in the v8 skin), rendered before the text. */
   iconName?: string;
   /**

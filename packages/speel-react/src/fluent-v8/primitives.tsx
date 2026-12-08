@@ -425,6 +425,9 @@ function V8FluentButton(p: ButtonProps & { tooltipId: string }): JSX.Element {
       {...(p.ariaControls !== undefined
         ? { "aria-controls": p.ariaControls }
         : {})}
+      {...(p.ariaCurrent !== undefined
+        ? { "aria-current": p.ariaCurrent }
+        : {})}
       {...(p.onClick ? { onClick: p.onClick } : {})}
       {...(p.tooltip !== undefined
         ? {

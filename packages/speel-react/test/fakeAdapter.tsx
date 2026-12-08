@@ -565,9 +565,11 @@ export const fakeAdapter: SpeelUIAdapter = {
     ariaExpanded,
     ariaHasPopup,
     ariaControls,
+    ariaCurrent,
   }) => (
     <button
       id={id}
+      aria-current={ariaCurrent}
       type={type ?? "button"}
       disabled={disabled}
       aria-label={ariaLabel}
