@@ -1,5 +1,6 @@
 import {
   ModelBuilder,
+  SharedTableView,
   searchesDisplayField,
   createsByDisplayField,
 } from "@speel/core";
@@ -50,6 +51,8 @@ export class ProjectDashboardContext extends IdentityDbContext {
   // Decorator-defined entity — no onModelCreating block needed.
   public tasks = this.set(Tasks);
   public taskComments = this.set(TaskComment);
+  // Table views published for everyone (the portfolio's "Shared views").
+  public sharedViews = this.set(SharedTableView);
 
   protected onModelCreating(builder: ModelBuilder): void {
     super.onModelCreating(builder); // registers the securable snapshot expand

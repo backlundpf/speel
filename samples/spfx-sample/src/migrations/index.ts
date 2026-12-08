@@ -5,5 +5,6 @@ import m3 from "./20260610T2335_AddProjectArtifacts.js";
 import m4 from "./20260630T1327_AddProjectTasks.js";
 import m5 from "./20260824T1503_AddProjectLabels.js";
 import m6 from "./20261006T1822_AddUserSettings.js";
+import m7 from "./20261208T1449_AddSharedViews.js";
 
-export const migrations = [m0, m1, m2, m3, m4, m5, m6];
+export const migrations = [m0, m1, m2, m3, m4, m5, m6, m7];

@@ -21,8 +21,8 @@ loadTheme(
 );
 
 const day = 24 * 60 * 60 * 1000;
-const inDays = (n: number): string =>
-  new Date(Date.now() + n * day).toISOString();
+// The fake provider stores TYPED records, so a date column holds a Date.
+const inDays = (n: number): Date => new Date(Date.now() + n * day);
 
 const provider = new FakeStorageProvider();
 const projects = { kind: "title", value: "Projects" } as const;
