@@ -92,6 +92,6 @@ describe("FakeIdentityProvider.executeBatchAsync", () => {
         clientToken: "t1",
       },
     ]);
-    expect((await p.getGroupMembersAsync(3)).map((u) => u.Id)).toEqual([7]);
+    expect((await p.getUserGroupsAsync(7)).map((g) => g.Id)).toEqual([3]);
   });
 });

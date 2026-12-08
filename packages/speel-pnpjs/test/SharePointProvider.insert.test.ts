@@ -17,6 +17,7 @@ import {
 import { SharePointProvider } from "../src/SharePointProvider.js";
 import {
   fakePrincipalSp,
+  idsOfFilter,
   UIL_ADA,
   UIL_GROUP,
   SU_ADA,
@@ -64,10 +65,15 @@ function make() {
   });
   return { provider: new SharePointProvider(sp as never), queries, writes };
 }
-const uilLookups = (queries: { path: string; id?: number }[]) =>
+// A UIL lookup is a by-id read (getById) or a by-ids filtered read (`Id eq a or …`).
+const uilLookups = (
+  queries: { path: string; id?: number; filter?: string }[],
+) =>
   queries
-    .filter((q) => q.path === "siteUserInfoList" && q.id !== undefined)
-    .map((q) => q.id);
+    .filter((q) => q.path === "siteUserInfoList")
+    .flatMap((q) =>
+      q.id !== undefined ? [q.id] : [...(idsOfFilter(q.filter) ?? [])],
+    );
 
 describe("SharePointProvider insert — root", () => {
   it("posts JSON through items.add, having checked its cold principals against the UIL once", async () => {

@@ -4,7 +4,7 @@
 
 SharePoint keeps users and groups behind three endpoints that disagree on what to
 call the same thing, and its two item-add APIs disagree on how a person column is
-written. `SharePointProvider` absorbs both: it serves the three endpoints as
+written. `SharePointProvider` absorbs both: it serves the three endpoints, and group membership, as
 `@speel/core` **provider sources** — `{ kind: "provider", key }` in place of a list
 handle on any read — in the model's column spelling, and it resolves a person
 column's ids to whatever the write API it picks needs. Those sources are what
@@ -86,15 +86,23 @@ paged read on `siteUsers`, and `.include()` on a person navigation is an
 
 ## Capabilities
 
-### The three keys
+### The keys
 
-| Key          | Endpoint              | Holds                                                | Carries                                                                                  |
-| ------------ | --------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `principals` | User Information List | every user and group the site has seen, one id space | `Id`, `Title`, `LoginName`, `Email`, `PrincipalType` (derived)                           |
-| `siteUsers`  | `web/siteusers`       | users plus claims security groups                    | `Id`, `Title`, `LoginName`, `Email`, `PrincipalType` (1 or 4, untouched)                 |
-| `siteGroups` | `web/sitegroups`      | SharePoint groups only                               | `Id`, `Title`, `LoginName`, `Description`, `OwnerTitle`, `PrincipalType` (synthesised 8) |
+| Key                | Endpoint              | Holds                                                | Carries                                                                                  |
+| ------------------ | --------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `principals`       | User Information List | every user and group the site has seen, one id space | `Id`, `Title`, `LoginName`, `Email`, `PrincipalType` (derived)                           |
+| `siteUsers`        | `web/siteusers`       | users plus claims security groups                    | `Id`, `Title`, `LoginName`, `Email`, `PrincipalType` (1 or 4, untouched)                 |
+| `siteGroups`       | `web/sitegroups`      | SharePoint groups only                               | `Id`, `Title`, `LoginName`, `Description`, `OwnerTitle`, `PrincipalType` (synthesised 8) |
+| `siteGroupMembers` | `sitegroups(n)/users` | one row per (group, user)                            | `Id` (packed), `GroupId`, `UserId`                                                       |
 
-An unknown key throws, naming the three served. The same principal reads
+`siteGroups` also carries `CanCurrentUserViewMembership`, and `OwnerId`, projected from
+`$expand=Owner&$select=Owner/Id` — selectable, refused in a filter or order. `siteGroupMembers`
+is read by `GroupId` only (`eq`, `in`, an `or` of `eq`s): one `$batch` entry per group, where a
+group whose membership is hidden answers 403 alone and yields no rows, never failing the
+others. By-id reads on every principal key are chunked `Id eq … or …` filters sized by the
+query-string budget, not one request per id.
+
+An unknown key throws, naming the keys served. The same principal reads
 identically from every key that carries it — the conformance suite pins that.
 The Carries column lists what is translated or refused; any other endpoint column
 (`IsSiteAdmin`, `UserPrincipalName`, …) passes through untranslated — the endpoint

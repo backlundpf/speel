@@ -50,7 +50,15 @@ export function seedUser(
 
 export function seedGroup(
   h: Harness,
-  group: { Id: number; Title?: string; Description?: string },
+  group: {
+    Id: number;
+    Title?: string;
+    Description?: string;
+    /** false = the current user may not see who is in it. Defaults to true. */
+    CanCurrentUserViewMembership?: boolean;
+    /** The owning principal's id (storage side only, as SharePoint serves it). */
+    OwnerId?: number;
+  },
 ): void {
   h.sp.seedPrincipal({
     Id: group.Id,
@@ -59,7 +67,29 @@ export function seedGroup(
     ...(group.Description !== undefined
       ? { Description: group.Description }
       : {}),
+    CanCurrentUserViewMembership: group.CanCurrentUserViewMembership ?? true,
+    ...(group.OwnerId !== undefined ? { OwnerId: group.OwnerId } : {}),
     PrincipalType: 8,
   });
-  h.ids.seedGroup(group);
+  // Identity's provider holds the endpoint's own group record: no owner, no flag.
+  h.ids.seedGroup({
+    Id: group.Id,
+    ...(group.Title !== undefined ? { Title: group.Title } : {}),
+    ...(group.Description !== undefined
+      ? { Description: group.Description }
+      : {}),
+  });
+}
+
+/**
+ * Seeds a membership into BOTH fakes: membership reads go through the context
+ * (siteGroupMembers), the user → groups direction through identity's provider.
+ */
+export function seedMembership(
+  h: Harness,
+  groupId: number,
+  userId: number,
+): void {
+  h.sp.seedGroupMember(groupId, userId);
+  h.ids.seedMembership(groupId, userId);
 }

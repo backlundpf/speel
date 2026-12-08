@@ -20,9 +20,9 @@ describe("saveChangesAsync", () => {
     expect(result.applied).toBe(1);
     expect(h.ids.calls).toEqual(["addGroupMember:3:ada"]);
     expect(h.identity.hasChanges).toBe(false);
-    expect(
-      (await h.identity.groups.members("Auditors")).map((u) => u.Id),
-    ).toEqual([7]);
+    // The write lands on identity's provider; membership READS go through the context,
+    // which the fakes do not share — so check it the way the write is visible here.
+    expect(await h.identity.groups.isMember("Auditors", 7)).toBe(true);
   });
 
   it("removes by id even when the caller passed a login", async () => {

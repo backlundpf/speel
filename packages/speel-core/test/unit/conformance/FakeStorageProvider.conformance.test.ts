@@ -120,7 +120,10 @@ function buildHarness(): IProviderConformanceHarness & {
     Email: "held-but-not-a-siteGroups-column@contoso.test",
     Description: "Auditors",
     OwnerTitle: USER.Title,
+    OwnerId: USER.Id,
+    CanCurrentUserViewMembership: true,
   });
+  fake.seedGroupMember(GROUP.Id, USER.Id);
   // A second group, so a Title filter on siteGroups that was silently dropped
   // would return more than the one group the cases expect.
   fake.seedPrincipal({
@@ -163,6 +166,12 @@ function buildHarness(): IProviderConformanceHarness & {
     folderPath: "SpeelE2E/Conformance",
     library: { kind: "title", value: "ProjectArtifacts" },
     principals: async () => ({ user: USER, secondUser: USER2, group: GROUP }),
+    // Group 13 is seeded with no members: the empty-group case.
+    groupMembership: async () => ({
+      groupId: GROUP.Id,
+      userIds: [USER.Id],
+      emptyGroupId: 13,
+    }),
     readBack: async (list, id, columns) => {
       const row = await fake.getItemByIdAsync(list, id, columns);
       if (!row) throw new Error(`readBack: no item ${id} in ${list.value}`);

@@ -279,13 +279,16 @@ describe("SharePointProvider.executeReadBatchAsync", () => {
 
   it("tags a failure with the operation that caused it", async () => {
     const { sp } = fakeSpfi({ collections: {}, records: {} });
-    sp.web.siteUserInfoList.items.getById = () => {
-      const q: any = async () => {
-        throw new Error("boom");
-      };
-      q.select = () => q;
-      return q;
+    // A by-ids principal read is a filtered collection read; make that one fail.
+    const failing: any = async () => {
+      throw new Error("boom");
     };
+    failing.select =
+      failing.filter =
+      failing.top =
+      failing.expand =
+        () => failing;
+    sp.web.siteUserInfoList.items = failing;
     const provider = new SharePointProvider(sp);
 
     await expect(

@@ -24,13 +24,12 @@ describe("FakeIdentityProvider", () => {
         clientToken: "t1",
       },
     ]);
-    expect((await p.getGroupMembersAsync(3)).map((u) => u.Id)).toEqual([7]);
     expect((await p.getUserGroupsAsync(7)).map((g) => g.Id)).toEqual([3]);
     expect(p.calls).toContain("addGroupMember:3:ada");
     await p.executeBatchAsync([
       { kind: "removeGroupMember", groupId: 3, userId: 7, clientToken: "t2" },
     ]);
-    expect(await p.getGroupMembersAsync(3)).toEqual([]);
+    expect(await p.getUserGroupsAsync(7)).toEqual([]);
   });
 
   it("answers an unknown login with a failure result", async () => {

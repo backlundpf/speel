@@ -3,6 +3,7 @@ import {
   type ModelBuilder,
   Principal,
   SiteGroup,
+  SiteGroupMember,
   SiteUser,
 } from "@speel/core";
 import { securableExpand } from "./securableExpand.js";
@@ -17,8 +18,10 @@ import { UserSetting } from "./UserSetting.js";
  * snapshot — no builder runs, so anything a builder had registered would be missing and the
  * next generated migration would drop the list. A field initializer runs either way.
  *
- * The three principal sets read the provider's `principals` / `siteUsers` / `siteGroups`
- * collections and are read-only through the entity API — `identity.users.ensure` and
+ * The principal sets read the provider's `principals` / `siteUsers` / `siteGroups`
+ * collections, and `siteGroupMembers` the membership join (one row per group and user,
+ * read by GroupId — `include((g) => g.Members)` is the usual way in). All are read-only
+ * through the entity API — `identity.users.ensure` and
  * `identity.groups.create` are the writes. The shapes are core's (`SpeelEntity`'s
  * `Author` / `Editor` target `SiteUser` on any context); declaring the sets here is what
  * makes them queryable.
@@ -31,6 +34,7 @@ export abstract class IdentityDbContext extends DbContext {
   public principals = this.set(Principal);
   public siteUsers = this.set(SiteUser);
   public siteGroups = this.set(SiteGroup);
+  public siteGroupMembers = this.set(SiteGroupMember);
   public userSettings = this.set(UserSetting);
 
   /**

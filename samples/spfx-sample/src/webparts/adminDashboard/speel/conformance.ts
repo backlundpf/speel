@@ -124,6 +124,32 @@ export function buildConformance(
           group,
         };
       },
+      async groupMembership() {
+        const groups = (
+          await json<{
+            value: { Id: number; CanCurrentUserViewMembership: boolean }[];
+          }>(
+            `${webAbsUrl}/_api/web/sitegroups?$select=Id,CanCurrentUserViewMembership`,
+          )
+        ).value;
+        let found: { groupId: number; userIds: number[] } | undefined;
+        let emptyGroupId: number | undefined;
+        for (const g of groups) {
+          if (!g.CanCurrentUserViewMembership) continue;
+          const users = (
+            await json<{ value: { Id: number }[] }>(
+              `${webAbsUrl}/_api/web/sitegroups/getById(${g.Id})/users?$select=Id`,
+            )
+          ).value;
+          if (users.length === 0) emptyGroupId ??= g.Id;
+          else found ??= { groupId: g.Id, userIds: users.map((u) => u.Id) };
+          if (found && emptyGroupId !== undefined) break;
+        }
+        if (!found)
+          throw new Error("conformance: no visible group with members");
+        // No empty visible group on the site: the empty-group case passes vacuously.
+        return { ...found, emptyGroupId };
+      },
       async readBack(l, id, columns) {
         return json<Record<string, unknown>>(
           `${listApi(l)}/items(${id})?$select=${columns.join(",")}`,
@@ -145,10 +171,26 @@ export function buildConformance(
                   ? input.href
                   : (input?.url ?? "");
             const body = typeof args[1]?.body === "string" ? args[1].body : "";
-            const re = /siteuserinfolist\/items\((\d+)\)/gi;
+            const text = url + body;
+            // By id (items(6)) or by a by-ids filtered read (items?…$filter=Id eq 6 or Id eq 7).
+            // Each $filter value is decoded on its own, so a stray % elsewhere in a batch
+            // body cannot leave it encoded and uncounted.
+            const byId = /siteuserinfolist\/items\((\d+)\)/gi;
+            const byFilter =
+              /siteuserinfolist\/items\?[^\r\n" ]*?(?:\$|%24)filter=([^&\r\n" ]*)/gi;
             let m: RegExpExecArray | null;
-            while ((m = re.exec(url + body)) !== null)
+            while ((m = byId.exec(text)) !== null)
               if (watched.has(Number(m[1]))) count += 1;
+            while ((m = byFilter.exec(text)) !== null) {
+              let filter = m[1]!;
+              try {
+                filter = decodeURIComponent(filter.replace(/\+/g, " "));
+              } catch {
+                /* not URL-encoded after all — match it as is */
+              }
+              for (const idm of filter.matchAll(/Id eq (\d+)/g))
+                if (watched.has(Number(idm[1]))) count += 1;
+            }
           } catch {
             /* instrumentation must never break the run */
           }

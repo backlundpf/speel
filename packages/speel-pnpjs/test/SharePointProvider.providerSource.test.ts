@@ -234,3 +234,83 @@ describe("SharePointProvider provider sources — read batch", () => {
     ]);
   });
 });
+
+describe("SharePointProvider provider sources — by-ids as filtered reads", () => {
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      Id: i + 1,
+      Title: `u${i + 1}`,
+      LoginName: `i:0#.f|membership|u${i + 1}@x`,
+      PrincipalType: 1,
+    }));
+
+  it("by-ids on a principal source is one filtered collection read, not one getById per id", async () => {
+    const { sp, queries } = fakePrincipalSp({
+      uil: [],
+      siteUsers: [SU_ADA, SU_EVERYONE],
+      siteGroups: [],
+    });
+    const provider = new SharePointProvider(sp as never);
+    await provider.getItemsByIdsAsync(siteUsers, [6, 15], ["Title"]);
+    expect(queries).toHaveLength(1);
+    expect(queries[0]!.id).toBeUndefined();
+    expect(queries[0]!.filter).toBe("Id eq 6 or Id eq 15");
+  });
+
+  it("by-ids stays aligned to the ids asked for, null for misses", async () => {
+    const { sp } = fakePrincipalSp({
+      uil: [],
+      siteUsers: [SU_ADA, SU_EVERYONE],
+      siteGroups: [],
+    });
+    const provider = new SharePointProvider(sp as never);
+    const res = await provider.getItemsByIdsAsync(
+      siteUsers,
+      [15, 999, 6],
+      ["Id"],
+    );
+    expect(res).toEqual([{ Id: 15 }, null, { Id: 6 }]);
+  });
+
+  it("by-ids chunks by the query-string budget", async () => {
+    const rows = many(400);
+    const { sp, queries } = fakePrincipalSp({
+      uil: [],
+      siteUsers: rows,
+      siteGroups: [],
+    });
+    const provider = new SharePointProvider(sp as never);
+    const res = await provider.getItemsByIdsAsync(
+      siteUsers,
+      rows.map((r) => r.Id),
+      ["Id"],
+    );
+    expect(queries.length).toBeGreaterThan(1);
+    expect(queries.length).toBeLessThan(400);
+    expect(queries.every((q) => q.filter?.startsWith("Id eq "))).toBe(true);
+    expect(res.every((r, i) => r?.Id === i + 1)).toBe(true);
+  });
+
+  it("a batched itemsByIds op on a principal source sends filtered reads", async () => {
+    const { sp, queries } = fakePrincipalSp({
+      uil: [],
+      siteUsers: [SU_ADA, SU_EVERYONE],
+      siteGroups: [],
+    });
+    const provider = new SharePointProvider(sp as never);
+    const [res] = await provider.executeReadBatchAsync([
+      {
+        kind: "itemsByIds",
+        source: siteUsers,
+        ids: [6, 15],
+        fields: ["Id"],
+        clientToken: "t",
+      },
+    ]);
+    expect(
+      res!.items.map((r) => r.Id).sort((a, b) => Number(a) - Number(b)),
+    ).toEqual([6, 15]);
+    expect(queries.every((q) => q.id === undefined)).toBe(true);
+    expect(queries[0]!.filter).toBe("Id eq 6 or Id eq 15");
+  });
+});

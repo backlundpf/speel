@@ -60,11 +60,12 @@ lookup is evicted rather than cached, so one transient error does not poison eve
 
 **The principal types.** `Principal` (`Id`, `Title`, `LoginName`, `Email`, `PrincipalType`),
 `SiteUser extends Principal` and `SiteGroup extends Principal` (adds `Description`,
-`OwnerTitle`) are `@speel/core`'s decorated entities against the provider's `principals`,
-`siteUsers` and `siteGroups` sources; a person navigation targets one (`@ManyToOne(() =>
+`OwnerTitle`, `CanCurrentUserViewMembership`, and the `Members`/`Owner` navigations) are
+`@speel/core`'s decorated entities against the provider's `principals`, `siteUsers` and
+`siteGroups` sources; a person navigation targets one (`@ManyToOne(() =>
 SiteUser)`) and it joins any model by reference, and `SpeelEntity`'s `Author`/`Editor` target
 `SiteUser` on every context, identity or not. What `IdentityDbContext` adds is the **sets** —
-`ctx.principals`, `ctx.siteUsers`, `ctx.siteGroups` — beside `userSettings`, so the directory is
+`ctx.principals`, `ctx.siteUsers`, `ctx.siteGroups`, `ctx.siteGroupMembers` — beside `userSettings`, so the directory is
 queryable like any entity (`ctx.siteGroups.where((g) => g.Title.startsWith("Audit"))`). They are
 read-only through the entity API; `users.ensure` and `groups.create` are the writes. An app that
 wants its own principal type subclasses a shape on the same source (`Employee extends SiteUser`)
@@ -104,16 +105,22 @@ and have a tenant admin approve it under API access in the SharePoint admin cent
 then the Graph call fails and search quietly falls back to the picker.
 
 **Groups.** `groups.getByName(title)` and `all()` read the `siteGroups` set — the one place a
-group's `Description` and `OwnerTitle` come from.
+group's `Description` and `OwnerTitle` come from. `groupsFor`, `associated` and `create` read
+their groups back through the same set, so every `SiteGroup` here carries `OwnerId` and
+`CanCurrentUserViewMembership`; `isMember` needs only ids and skips that read.
 
 **Group membership, both directions.** `groups.members(group)` lists who is in a group;
 `groups.groupsFor(user?)` lists what a user belongs to. `groups.isMember(group, user?)` asks
 the question directly, and asks it via the _user's_ groups rather than the group's members —
 a person belongs to a handful of groups, while a group can hold thousands of people.
 
-`groups.allWithMembers()` answers "every group and everyone in it" in a single round trip, which
-is the shape an administration screen wants — `all()` followed by `members()` per group asks the
-same question in N+1.
+Membership reads through the context — the same `include((g) => g.Members).thenInclude((m) =>
+m.User)` any query can write. `groups.allWithMembers()` answers "every group and everyone in it"
+as one include (the groups, then every group's members, batched), which is the shape an
+administration screen wants. A group whose membership the current user may not see comes back
+with `members: []` and `group.CanCurrentUserViewMembership === false` — it never fails the
+others. `groups.members(group)` has no group to carry that flag, so it **throws** for a hidden
+group rather than answer `[]`.
 
 `groups.create(title)` makes a group and returns it. It is the one mutation here that does not
 stage — `saveChangesAsync` reports a tally rather than entities, and the reason to create a
@@ -199,7 +206,9 @@ groups (8). Filter when you mean people — `.where((u) => u.PrincipalType.eq(1)
 `IStorageProvider`'s provider sources, the same reads a person navigation's `.include()`
 issues. `me`, `ensure`, directory search, membership, roles and permissions go through
 `IIdentityProvider`, which arrives with `initSpeelIdentity`, not the context. That is why
-`ensure` is `identity.users.ensure` and not a method on the set.
+`ensure` is `identity.users.ensure` and not a method on the set. A group's members are the
+exception that proves it: they read through the context (`siteGroupMembers`), so a custom
+`IIdentityProvider` no longer implements a members read — only `getUserGroupsAsync`.
 
 **Item-level permissions live here, whole.** Core has no permission surface: the entity
 members (`RoleAssignments`, `HasUniqueRoleAssignments`) arrive via this package's module

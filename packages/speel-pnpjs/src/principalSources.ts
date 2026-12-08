@@ -5,6 +5,7 @@
 // an endpoint, and a caller's column names translate to and from that endpoint's.
 import type { FilterNode, IOrderKey, IProviderSource } from "@speel/core";
 import { QueryTranslationException } from "@speel/core";
+import { GROUP_MEMBERS_KEY } from "./groupMemberSource.js";
 
 export const PRINCIPAL_SOURCE_KEYS = [
   "principals",
@@ -27,7 +28,7 @@ export function principalSourceKey(
   }
   throw new Error(
     `SharePointProvider: unknown provider source '${source.key}'. ` +
-      `This provider serves: ${PRINCIPAL_SOURCE_KEYS.join(", ")}.`,
+      `This provider serves: ${[...PRINCIPAL_SOURCE_KEYS, GROUP_MEMBERS_KEY].join(", ")}.`,
   );
 }
 
@@ -47,6 +48,9 @@ export const GROUP_CONTENT_TYPE_PREFIXES = ["0x010B", "0x010C"] as const;
  * `PrincipalType` on the UIL is the one DERIVED column: selected as ContentTypeId,
  * filtered as prefix tests on it, never ordered by.
  */
+const OWNER_ID = "OwnerId";
+const OWNER_ID_PATH = "Owner/Id";
+
 const OUTBOUND: Record<
   PrincipalSourceKey,
   Readonly<Record<string, string | null>>
@@ -60,6 +64,8 @@ const OUTBOUND: Record<
     PrincipalType: "ContentTypeId",
     Description: null,
     OwnerTitle: null,
+    OwnerId: null,
+    CanCurrentUserViewMembership: null,
   },
   siteUsers: {
     Id: "Id",
@@ -70,6 +76,8 @@ const OUTBOUND: Record<
     PrincipalType: "PrincipalType",
     Description: null,
     OwnerTitle: null,
+    OwnerId: null,
+    CanCurrentUserViewMembership: null,
   },
   siteGroups: {
     Id: "Id",
@@ -80,8 +88,23 @@ const OUTBOUND: Record<
     PrincipalType: null,
     Description: "Description",
     OwnerTitle: "OwnerTitle",
+    // Projected from the expanded Owner: selectable, never filtered or ordered.
+    OwnerId: OWNER_ID_PATH,
+    CanCurrentUserViewMembership: "CanCurrentUserViewMembership",
   },
 };
+
+/** The $expand a principal read needs for `fields`: `Owner` when siteGroups is asked for OwnerId. */
+export function expandsFor(
+  key: PrincipalSourceKey,
+  fields: readonly string[],
+): string[] {
+  return key === "siteGroups" && fields.includes(OWNER_ID) ? ["Owner"] : [];
+}
+
+function refuseOwnerId(key: PrincipalSourceKey, column: string): boolean {
+  return key === "siteGroups" && column === OWNER_ID;
+}
 
 export function outboundColumn(
   key: PrincipalSourceKey,
@@ -146,6 +169,12 @@ export function translateFilter(
     default: {
       if (key === "principals" && node.column === "PrincipalType") {
         return principalTypeOnUserInfoList(node);
+      }
+      if (refuseOwnerId(key, node.column)) {
+        throw new QueryTranslationException(
+          `${OWNER_ID} is projected from the group's Owner on the siteGroups source; it cannot be filtered on.`,
+          node,
+        );
       }
       const column = outboundColumn(key, node.column);
       if (column === null) {
@@ -264,6 +293,11 @@ export function translateOrderBy(
   keys: readonly IOrderKey[],
 ): IOrderKey[] {
   return keys.map((k) => {
+    if (refuseOwnerId(key, k.column)) {
+      throw new Error(
+        `${OWNER_ID} is projected from the group's Owner on the siteGroups source; it cannot order it.`,
+      );
+    }
     if (key === "principals" && k.column === "PrincipalType") {
       throw new Error(
         `PrincipalType is derived on the principals source and cannot order it.`,
@@ -306,6 +340,11 @@ export function inboundRecord(
       } else if (rec.PrincipalType !== undefined) {
         out.PrincipalType = rec.PrincipalType;
       }
+      continue;
+    }
+    if (refuseOwnerId(key, f)) {
+      const owner = rec.Owner as { Id?: unknown } | null | undefined;
+      if (owner?.Id !== undefined) out[f] = owner.Id;
       continue;
     }
     const src = outboundColumn(key, f);

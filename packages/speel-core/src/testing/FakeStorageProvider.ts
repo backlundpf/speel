@@ -244,8 +244,18 @@ function principalIdOf(v: unknown): number | undefined {
  * endpoint holding them (`PrincipalType` on siteGroups sits there, not here).
  */
 const UNCARRIED_COLUMNS: Record<PrincipalSourceKey, ReadonlySet<string>> = {
-  principals: new Set(["Description", "OwnerTitle"]),
-  siteUsers: new Set(["Description", "OwnerTitle"]),
+  principals: new Set([
+    "Description",
+    "OwnerTitle",
+    "OwnerId",
+    "CanCurrentUserViewMembership",
+  ]),
+  siteUsers: new Set([
+    "Description",
+    "OwnerTitle",
+    "OwnerId",
+    "CanCurrentUserViewMembership",
+  ]),
   siteGroups: new Set(["Email"]),
 };
 
@@ -266,6 +276,48 @@ const DERIVED_COLUMNS: Record<PrincipalSourceKey, ReadonlySet<string>> = {
 
 /** The values the UIL's derived PrincipalType can answer a filter for. */
 const USER_INFO_LIST_PRINCIPAL_TYPES: readonly number[] = [1, 8];
+
+/** The membership join source: one row per (group, user), answered by GroupId only. */
+const GROUP_MEMBERS_KEY = "siteGroupMembers";
+/** A siteGroups column projected from the group's Owner — selectable, never filtered or ordered. */
+const OWNER_ID = "OwnerId";
+/** Membership row ids pack GroupId and UserId: GroupId * 2^26 + UserId. */
+const MEMBER_ID_SHIFT = 2 ** 26;
+
+function memberRowId(groupId: number, userId: number): number {
+  for (const id of [groupId, userId]) {
+    if (id >= MEMBER_ID_SHIFT) {
+      throw new Error(
+        `siteGroupMembers: principal id ${id} is too large to pack into a membership row id (limit ${MEMBER_ID_SHIFT}).`,
+      );
+    }
+  }
+  return groupId * MEMBER_ID_SHIFT + userId;
+}
+
+const GROUP_ID_ONLY =
+  "siteGroupMembers is read by GroupId only (GroupId eq / in, or an or of GroupId eq).";
+
+/** The group ids a siteGroupMembers filter names; anything but GroupId eq / in / or-of-those is refused. */
+function groupIdsOf(filter: FilterNode | undefined): number[] {
+  if (!filter)
+    throw new Error(
+      `${GROUP_ID_ONLY} A read without a filter is not supported.`,
+    );
+  switch (filter.kind) {
+    case "or":
+      return filter.children.flatMap(groupIdsOf);
+    case "compare":
+      if (filter.column === "GroupId" && filter.op === "eq")
+        return [Number(filter.value)];
+      break;
+    case "in":
+      if (filter.column === "GroupId" && !filter.negate)
+        return filter.values.map(Number);
+      break;
+  }
+  throw new QueryTranslationException(GROUP_ID_ONLY, filter);
+}
 
 type FilterLeaf = Exclude<FilterNode, { kind: "and" | "or" | "not" }>;
 
@@ -418,8 +470,68 @@ export class FakeStorageProvider
   private readonly returnedPrincipalIds = new Set<number>();
   private readonly principalResolveLog: number[] = [];
 
+  // groupId → member user ids, for the siteGroupMembers source. Hidden-ness and the
+  // owner live on the group's own seed (CanCurrentUserViewMembership, OwnerId).
+  private readonly groupMembers = new Map<number, Set<number>>();
+
   seedPrincipal(p: IFakePrincipal): void {
     this.principalsById.set(p.Id, { ...p });
+  }
+
+  /** Registers `userId` as a member of `groupId` for the siteGroupMembers source. */
+  seedGroupMember(groupId: number, userId: number): void {
+    let set = this.groupMembers.get(groupId);
+    if (!set) {
+      set = new Set();
+      this.groupMembers.set(groupId, set);
+    }
+    set.add(userId);
+  }
+
+  /**
+   * The siteGroupMembers source: rows for the groups the filter names, in GroupId
+   * then UserId order. A group the current user may not see (its seed says
+   * CanCurrentUserViewMembership: false) and an id that is no group yield nothing.
+   */
+  private groupMemberRows(
+    fields: readonly string[],
+    options: IGetItemsOptions | undefined,
+  ): Record<string, unknown>[] {
+    if (options?.orderBy?.length) {
+      throw new Error(`${GROUP_ID_ONLY} It cannot be ordered.`);
+    }
+    // Refused, not ignored: an ignored skip or expand would be a silently wrong answer.
+    if (options?.expand?.length) {
+      throw new Error(`${GROUP_ID_ONLY} It cannot be expanded.`);
+    }
+    if (options?.skip !== undefined && options.skip > 0) {
+      throw new Error(`${GROUP_ID_ONLY} It cannot be skipped into.`);
+    }
+    const ids = [...new Set(groupIdsOf(options?.filter))].sort((a, b) => a - b);
+    const rows: Record<string, unknown>[] = [];
+    for (const groupId of ids) {
+      const group = this.principalsById.get(groupId);
+      if (!group || group.PrincipalType !== 8) continue;
+      if (group.CanCurrentUserViewMembership === false) continue;
+      const users = [...(this.groupMembers.get(groupId) ?? [])].sort(
+        (a, b) => a - b,
+      );
+      for (const userId of users) {
+        const row: Record<string, unknown> = {
+          Id: memberRowId(groupId, userId),
+          GroupId: groupId,
+          UserId: userId,
+        };
+        const out: Record<string, unknown> = { Id: row.Id };
+        for (const f of fields) if (f in row) out[f] = row[f];
+        rows.push(out);
+      }
+    }
+    return rows;
+  }
+
+  private isGroupMembers(source: ISourceHandle): boolean {
+    return source.kind === "provider" && source.key === GROUP_MEMBERS_KEY;
   }
 
   /** Ids a write had to look up in the registry because no read had returned them yet. */
@@ -431,7 +543,7 @@ export class FakeStorageProvider
     if (!(PRINCIPAL_SOURCE_KEYS as readonly string[]).includes(source.key)) {
       throw new Error(
         `FakeStorageProvider: unknown provider source '${source.key}'. ` +
-          `Served: ${PRINCIPAL_SOURCE_KEYS.join(", ")}.`,
+          `Served: ${[...PRINCIPAL_SOURCE_KEYS, GROUP_MEMBERS_KEY].join(", ")}.`,
       );
     }
     return source.key as PrincipalSourceKey;
@@ -504,6 +616,12 @@ export class FakeStorageProvider
           leaf,
         );
       }
+      if (key === "siteGroups" && leaf.column === OWNER_ID) {
+        throw new QueryTranslationException(
+          `${OWNER_ID} is projected from the group's Owner on the siteGroups source; it cannot be filtered on.`,
+          leaf,
+        );
+      }
       if (DERIVED_COLUMNS[key].has(leaf.column)) {
         // Only the UIL's derivation runs backwards into a filter.
         if (key !== "principals") {
@@ -516,6 +634,11 @@ export class FakeStorageProvider
       }
     }
     for (const k of options?.orderBy ?? []) {
+      if (key === "siteGroups" && k.column === OWNER_ID) {
+        throw new Error(
+          `${OWNER_ID} is projected from the group's Owner on the siteGroups source; it cannot order it.`,
+        );
+      }
       if (UNCARRIED_COLUMNS[key].has(k.column)) {
         throw new Error(
           `Provider source '${key}' has no column '${k.column}'; it cannot be ordered by.`,
@@ -884,6 +1007,9 @@ export class FakeStorageProvider
       properties?: readonly Property[];
     },
   ): Promise<readonly (Record<string, unknown> | null)[]> {
+    if (this.isGroupMembers(source)) {
+      throw new Error(`${GROUP_ID_ONLY} It cannot be read by id.`);
+    }
     if (source.kind === "provider") {
       const key = this.principalSource(source);
       this.assertNotExpanded(key, opts?.expand);
@@ -916,6 +1042,9 @@ export class FakeStorageProvider
     cursor?: string,
     options?: IGetItemsOptions,
   ): Promise<{ items: Record<string, unknown>[]; nextCursor: string | null }> {
+    if (this.isGroupMembers(source)) {
+      return { items: this.groupMemberRows(fields, options), nextCursor: null };
+    }
     if (source.kind === "provider") {
       return this.principalsPaged(source, fields, pageSize, cursor, options);
     }
@@ -978,6 +1107,12 @@ export class FakeStorageProvider
     source: ISourceHandle,
     options?: { filter?: FilterNode; includeContainers?: boolean },
   ): Promise<number> {
+    if (this.isGroupMembers(source)) {
+      return this.groupMemberRows(
+        ["Id"],
+        options?.filter ? { filter: options.filter } : undefined,
+      ).length;
+    }
     if (source.kind === "provider") {
       return this.principalsPaged(
         source,

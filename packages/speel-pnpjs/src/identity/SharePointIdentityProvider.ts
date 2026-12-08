@@ -109,18 +109,8 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     return (await this.sp.web.ensureUser(loginName)) as unknown as Rec;
   }
 
-  async getGroupMembersAsync(groupId: number): Promise<Rec[]> {
-    return await this.sp.web.siteGroups.getById(groupId).users();
-  }
-
   async getUserGroupsAsync(userId: number): Promise<Rec[]> {
     return await this.sp.web.getUserById(userId).groups();
-  }
-
-  async getGroupsWithMembersAsync(): Promise<Rec[]> {
-    // One expanded read instead of a call per group. SharePoint returns Users inline; a group
-    // the caller may not enumerate comes back with an empty array rather than failing the lot.
-    return await this.sp.web.siteGroups.expand("Users")();
   }
 
   async getRoleDefinitionsAsync(): Promise<Rec[]> {

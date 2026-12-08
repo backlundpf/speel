@@ -116,14 +116,6 @@ describe("SharePointIdentityProvider", () => {
     expect(calls).toEqual(["ensureUser:i:0#.f|membership|new@x.com"]);
   });
 
-  it("reads group members by id", async () => {
-    const { provider, calls } = build();
-    expect((await provider.getGroupMembersAsync(3)).map((u) => u.Id)).toEqual([
-      7,
-    ]);
-    expect(calls).toEqual(["groupUsers:3"]);
-  });
-
   it("reads a user's groups", async () => {
     const { provider, calls } = build();
     expect((await provider.getUserGroupsAsync(7)).map((g) => g.Id)).toEqual([

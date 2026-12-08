@@ -173,6 +173,7 @@ export { SpeelDocument } from "./SpeelDocument.js";
 export { Principal } from "./Principal.js";
 export { SiteUser } from "./SiteUser.js";
 export { SiteGroup } from "./SiteGroup.js";
+export { SiteGroupMember } from "./SiteGroupMember.js";
 export { SharedTableView, SHARED_VIEWS_LIST } from "./SharedTableView.js";
 export type {
   INavigation,
