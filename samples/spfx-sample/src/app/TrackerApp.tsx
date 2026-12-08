@@ -7,7 +7,8 @@ import { AppShell } from "./AppShell";
 
 export interface TrackerAppProps {
   ctx: ProjectDashboardContext;
-  identity: SpeelIdentity;
+  /** Optional: without it the app still works, keeping table views in this browser. */
+  identity?: SpeelIdentity;
   peopleSearch?: PeopleSearch;
 }
 
@@ -34,7 +35,7 @@ export const TrackerApp: React.FC<TrackerAppProps> = ({
       key={keyOf(ui)}
       db={ctx}
       ui={ui}
-      identity={identity}
+      {...(identity ? { identity } : {})}
       {...(peopleSearch ? { peopleSearch } : {})}
     >
       <AppShell />

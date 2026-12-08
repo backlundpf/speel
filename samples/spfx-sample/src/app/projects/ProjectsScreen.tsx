@@ -77,7 +77,7 @@ export const ProjectsScreen: React.FC = () => {
   const ui = useSpeelUI();
   const db = useSpeelContext();
   const identity = useIdentity();
-  const { toast, tasks, showForm, showDocumentForm } = useOverlays();
+  const { toast, tasks, showForm, showDocumentForm, confirm } = useOverlays();
   const [route, navigate] = useAppRoute();
   const [{ g }, setGroup] = useUrlState({ g: urlString() });
   const grouping: Grouping = isGrouping(g) ? g : "none";
@@ -169,18 +169,32 @@ export const ProjectsScreen: React.FC = () => {
       reload();
     }
   };
-  const removeProject = (p: Project): void => {
-    db.set(Project).remove(p);
-    tasks
-      .run(() => db.saveChangesAsync(), {
-        label: "Deleting project…",
-        blocking: true,
-      })
-      .then(() => {
-        toast.success("Project deleted");
-        reload();
-      })
-      .catch((e) => toast.error(errMsg(e), { title: "Delete failed" }));
+  // Deleting asks first, and goes through its own scope: if the save fails, nothing is left
+  // pending on the shared context for the next unrelated save to carry out.
+  const removeProject = async (p: Project): Promise<void> => {
+    const ok = await confirm({
+      title: "Delete project?",
+      message: `"${p.Title ?? "This project"}" goes to the site recycle bin.`,
+      confirmText: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await tasks.run(
+        async () => {
+          const scope = db.createScope();
+          const row = await scope.set(Project).findAsync(idOf(p));
+          if (!row) return; // already gone
+          scope.set(Project).remove(row);
+          await scope.saveChangesAsync();
+        },
+        { label: "Deleting project…", blocking: true },
+      );
+      toast.success("Project deleted");
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e), { title: "Delete failed" });
+    }
   };
   const uploadArtifact = async (p: Project): Promise<void> => {
     // Pre-set nav + FK: the form's lookup displays it without a fetch, and relationship
@@ -269,7 +283,7 @@ export const ProjectsScreen: React.FC = () => {
           rowActions={{
             onView: openProject,
             onEdit: (p) => void editProject(p),
-            onDelete: removeProject,
+            onDelete: (p) => void removeProject(p),
             custom: [
               {
                 key: "upload-file",

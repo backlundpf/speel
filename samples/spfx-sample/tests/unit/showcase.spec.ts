@@ -47,7 +47,8 @@ test("nothing outside the showcase imports it, except the tracker web part's ent
   const offenders = sourceFiles(path.join(sampleDir, "src"))
     .filter((f) => !f.startsWith(showcaseDir + path.sep) && f !== allowed)
     .filter((f) =>
-      /from\s+["'][^"']*showcase[^"']*["']|import\(\s*["'][^"']*showcase/.test(
+      // `from "…"`, a side-effect `import "…"`, `import("…")` and `require("…")` alike.
+      /(?:from|import|require\()\s*\(?\s*["'][^"']*showcase/.test(
         readFileSync(f, "utf8"),
       ),
     )

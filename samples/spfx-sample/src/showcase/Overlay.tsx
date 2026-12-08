@@ -53,10 +53,14 @@ function useMarkers(): Marker[] {
         return;
       schedule();
     });
+    // Elements coming and going is what moves the marked areas; a SharePoint page churns
+    // style and class attributes constantly, so only the attributes that add or hide a
+    // marked area are watched. Resizes and scrolls (any scroller) re-measure too.
     observer.observe(document.body, {
       subtree: true,
       childList: true,
       attributes: true,
+      attributeFilter: ["data-feature", "hidden", "aria-hidden"],
     });
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);

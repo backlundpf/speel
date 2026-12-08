@@ -2,6 +2,7 @@ import * as React from "react";
 import { useSpeelUI } from "@speel/react";
 import { SCREENS } from "./screens";
 import { useAppRoute } from "./useAppRoute";
+import type { View } from "./route";
 
 const header: React.CSSProperties = {
   display: "flex",
@@ -25,6 +26,27 @@ export const AppShell: React.FC = () => {
   const ui = useSpeelUI();
   const [route, navigate] = useAppRoute();
   const current = SCREENS.find((s) => s.view === route.view) ?? SCREENS[0]!;
+
+  // A `project` param that cannot name a project (`abc`, `0`, `1.5`) reads as none; drop it
+  // from the address bar too, so a copied link never carries it on.
+  React.useEffect(() => {
+    if (
+      route.project === undefined &&
+      new URLSearchParams(window.location.search).has("project")
+    )
+      navigate({ project: undefined });
+  }, [route.project, navigate]);
+
+  const go = (view: View): void => {
+    // The screen already open, with nothing selected: a no-op, not another Back step.
+    if (
+      view === current.view &&
+      route.project === undefined &&
+      route.tab === undefined
+    )
+      return;
+    navigate({ view, project: undefined, tab: undefined });
+  };
   return (
     <>
       <header style={header}>
@@ -39,22 +61,17 @@ export const AppShell: React.FC = () => {
                   {...(s.view === current.view
                     ? { ariaCurrent: "page" as const }
                     : {})}
-                  onClick={() =>
-                    navigate({
-                      view: s.view,
-                      project: undefined,
-                      tab: undefined,
-                    })
-                  }
+                  onClick={() => go(s.view)}
                 />
               </li>
             ))}
           </ul>
         </nav>
       </header>
-      <main>
+      {/* Not <main>: the SharePoint page around the web part already has one. */}
+      <div>
         <current.Component />
-      </main>
+      </div>
     </>
   );
 };

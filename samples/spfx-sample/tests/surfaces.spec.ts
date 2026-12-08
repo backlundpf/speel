@@ -63,6 +63,11 @@ test("surfaces lifecycle: create (modal + sections) → view → edit (panel) �
 
   // --- Delete (cleanup) via the row action ---
   await dash.rowAction(title, "Delete").click();
+  // Deleting asks first (useOverlays().confirm, destructive).
+  await authPage
+    .getByRole("dialog", { name: "Delete project?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
   await expect(dash.toast("Project deleted")).toBeVisible({ timeout: 60_000 });
   await expect(dash.titleLink(title)).toHaveCount(0, { timeout: 45_000 });
 });
