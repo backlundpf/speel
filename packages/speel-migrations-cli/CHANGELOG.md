@@ -1,5 +1,14 @@
 # @speel/migrations-cli
 
+## 0.1.0-beta.8
+
+### Patch Changes
+
+- Updated dependencies [4211ef0]
+- Updated dependencies [06ac5f8]
+  - @speel/core@0.1.0-beta.8
+  - @speel/migrations@0.1.0-beta.8
+
 ## 0.1.0-beta.7
 
 ### Patch Changes
