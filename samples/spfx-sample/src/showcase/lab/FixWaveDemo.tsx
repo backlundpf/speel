@@ -8,7 +8,7 @@ import {
   useStandaloneField,
 } from "@speel/react";
 import type { FieldConfig } from "@speel/core";
-import { Programs } from "../../../entities/Programs";
+import { Programs } from "../../entities/Programs";
 
 /**
  * A live exhibit of field help text, required currency fields, menu tooltips, surface

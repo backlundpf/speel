@@ -10,6 +10,14 @@
         }
       ]
     },
+    "lab-web-part": {
+      "components": [
+        {
+          "entrypoint": "./lib/showcase/lab/LabWebPart.js",
+          "manifest": "./src/showcase/lab/LabWebPart.manifest.json"
+        }
+      ]
+    },
     "admin-dashboard-web-part": {
       "components": [
         {

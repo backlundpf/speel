@@ -6,7 +6,7 @@ import {
   type GroupSpec,
   type SpeelEntityTableHandle,
 } from "@speel/react";
-import { Project } from "../../../entities/Project";
+import { Project } from "../../entities/Project";
 
 /** Which way the panel slices the projects. Each preset shows a different side of `groupBy`. */
 type Preset = "status" | "owner" | "due";

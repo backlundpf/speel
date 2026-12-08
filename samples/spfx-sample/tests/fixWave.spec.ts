@@ -18,7 +18,7 @@ const v8Tooltip = (page: Page, text: string) =>
 
 async function openDemo(page: Page) {
   const dash = new ProjectDashboardPage(page);
-  await dash.open();
+  await dash.open("lab");
   const demo = page.getByRole("region", { name: "Fix wave demo" });
   await demo.scrollIntoViewIfNeeded();
   await expect(demo).toBeVisible({ timeout: 60_000 });

@@ -36,7 +36,7 @@ const box = (l: Locator): Promise<Box> =>
   });
 
 async function openDemo(page: Page, skin: Skin): Promise<Locator> {
-  await new ProjectDashboardPage(page).open("project", { skin });
+  await new ProjectDashboardPage(page).open("lab", { skin });
   const demo = page.getByRole("region", { name: "Modal sizing demo" });
   await demo.scrollIntoViewIfNeeded();
   await expect(demo).toBeVisible({ timeout: 60_000 });
