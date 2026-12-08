@@ -13,6 +13,7 @@ import {
 import { FakeIdentityProvider } from "@speel/identity/testing";
 import { ProjectDashboardContext } from "@/speel/ProjectDashboardContext";
 import { TrackerApp } from "@/app/TrackerApp";
+import { withShowcase } from "@/showcase";
 
 loadTheme(
   createTheme({
@@ -64,7 +65,7 @@ const identity = initSpeelIdentity(ctx, (b) =>
 );
 
 ReactDOM.render(
-  <TrackerApp ctx={ctx} identity={identity} />,
+  withShowcase(<TrackerApp ctx={ctx} identity={identity} />),
   document.getElementById("root"),
   () => {
     document.body.dataset["ready"] = "1";

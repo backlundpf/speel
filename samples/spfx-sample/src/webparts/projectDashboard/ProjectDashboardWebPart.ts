@@ -12,6 +12,9 @@ import { initSpeelIdentity, type SpeelIdentity } from "@speel/identity";
 import { useSharePointIdentity } from "@speel/pnpjs";
 import { ProjectDashboardContext } from "../../speel/ProjectDashboardContext";
 import { makeGraphPeopleSearch } from "../../speel/graphPeopleSearch";
+// The showcase layer (feature map + skin picker, off unless ?showcase=1). The app never
+// imports it; delete src/showcase and this import + the withShowcase() call to remove it.
+import { withShowcase } from "../../showcase";
 
 export default class ProjectDashboardWebPart extends BaseClientSideWebPart<
   Record<string, never>
@@ -30,7 +33,7 @@ export default class ProjectDashboardWebPart extends BaseClientSideWebPart<
           ? makeGraphPeopleSearch(this.context)
           : undefined,
       });
-    ReactDom.render(element, this.domElement);
+    ReactDom.render(withShowcase(element), this.domElement);
   }
 
   protected onInit(): Promise<void> {
