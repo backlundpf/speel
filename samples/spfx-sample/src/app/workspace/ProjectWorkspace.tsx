@@ -40,9 +40,12 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   // link is replaced rather than left one Back step away.
   React.useEffect(() => {
     let live = true;
+    // A query, not findAsync: findAsync answers from the identity map first, and a project
+    // deleted through a scope since this context loaded it is still there.
     db.set(Project)
-      .findAsync(projectId)
-      .then((p) => {
+      .where((p) => p.Id.eq(projectId))
+      .toArrayAsync()
+      .then(([p]) => {
         if (!live) return;
         if (p) setProject(p);
         else navigate({ project: undefined }, { replace: true });

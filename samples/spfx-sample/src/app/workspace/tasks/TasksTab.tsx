@@ -11,6 +11,7 @@ import { Tasks } from "../../../entities/Tasks";
 import { TASK_SECTIONS } from "./taskForm";
 import { TaskList } from "./TaskList";
 import { TaskDetailPanel } from "./TaskDetailPanel";
+import { TaskBoard } from "./TaskBoard";
 
 const toolbar: React.CSSProperties = {
   display: "flex",
@@ -32,7 +33,11 @@ export const TasksTab: React.FC<{ project: Project }> = ({ project }) => {
   const layout: Layout = layoutParam === "list" ? "list" : "board";
   const [open, setOpen] = React.useState<Tasks | null>(null);
   const listRef = React.useRef<SpeelEntityTableHandle>(null);
-  const changed = (): void => void listRef.current?.reload();
+  const [boardKey, setBoardKey] = React.useState(0);
+  const changed = (): void => {
+    setBoardKey((k) => k + 1);
+    void listRef.current?.reload();
+  };
 
   const newTask = async (): Promise<void> => {
     // Pre-set nav + FK: relationship fixup carries the project at save (nav wins).
@@ -80,12 +85,20 @@ export const TasksTab: React.FC<{ project: Project }> = ({ project }) => {
           {layoutButton("list", "List")}
         </div>
       </div>
-      <TaskList
-        projectId={project.Id ?? 0}
-        tableRef={listRef}
-        onOpen={setOpen}
-        onChanged={changed}
-      />
+      {layout === "list" ? (
+        <TaskList
+          projectId={project.Id ?? 0}
+          tableRef={listRef}
+          onOpen={setOpen}
+          onChanged={changed}
+        />
+      ) : (
+        <TaskBoard
+          projectId={project.Id ?? 0}
+          reloadKey={boardKey}
+          onOpen={setOpen}
+        />
+      )}
       <TaskDetailPanel
         task={open}
         onClose={() => setOpen(null)}

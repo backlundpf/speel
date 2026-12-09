@@ -95,3 +95,72 @@ test.describe("task detail", () => {
     await expect(box).toHaveValue("Ship Friday");
   });
 });
+
+test.describe("task board", () => {
+  const board = (page: Page) => page.locator('[data-feature="tasks.board"]');
+  const column = (page: Page, status: string) =>
+    board(page).getByRole("region", { name: status, exact: true });
+  const card = (page: Page, title: string) =>
+    board(page).getByRole("group", { name: title, exact: true });
+
+  test("places each task in its status column", async ({ page }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await expect(column(page, "In Progress")).toContainText("Build home page");
+    await expect(column(page, "Blocked")).toContainText("Accessibility review");
+    await expect(card(page, "Content audit")).toContainText("Late");
+    await expect(board(page).getByText("Collect contracts")).toHaveCount(0);
+  });
+
+  test("dragging a card to another column moves the task", async ({ page }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await card(page, "Content audit").dragTo(column(page, "In Progress"));
+    await expect(column(page, "In Progress")).toContainText("Content audit");
+    await expect(column(page, "In Progress").getByRole("heading")).toHaveText(
+      "In Progress (2)",
+    );
+    // Saved, not just redrawn: the list reads it back from storage.
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await expect(
+      rowOf(page, "Content audit").getByText("In Progress"),
+    ).toBeVisible();
+  });
+
+  test("the Move menu moves a task without a mouse drag", async ({ page }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await card(page, "Accessibility review")
+      .getByRole("button", { name: "Move task" })
+      .click();
+    await page.getByRole("menuitemcheckbox", { name: "Done" }).click();
+    await expect(column(page, "Done")).toContainText("Accessibility review");
+  });
+
+  test("a move that fails puts the card back and leaves nothing pending", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await expect(card(page, "Content audit")).toBeVisible();
+    await flip(page, "failUpdates");
+    await card(page, "Content audit").dragTo(column(page, "Done"));
+    await expect(page.getByText("Could not move task")).toBeVisible();
+    await expect(column(page, "To Do")).toContainText("Content audit");
+    await expect(column(page, "Done")).not.toContainText("Content audit");
+    const pending = await page.evaluate(() =>
+      (
+        window as unknown as {
+          __ctx: { changeTracker: { hasChanges(): boolean } };
+        }
+      ).__ctx.changeTracker.hasChanges(),
+    );
+    expect(pending).toBe(false);
+  });
+
+  test("List switches to the table and says so in the URL", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await expect(page).toHaveURL(/tasks=list/);
+    await expect(list(page)).toBeVisible();
+    await expect(board(page)).toHaveCount(0);
+  });
+});

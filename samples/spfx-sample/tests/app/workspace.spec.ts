@@ -76,3 +76,30 @@ test("editing in the Overview saves and retitles the workspace", async ({
     page.getByRole("heading", { name: "Intranet refresh 2" }),
   ).toBeVisible();
 });
+
+test("Back to a project deleted since opens the portfolio, not a stale copy", async ({
+  page,
+}) => {
+  await openApp(page, "?project=2");
+  await expect(
+    page.getByRole("heading", { name: "Vendor audit" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "All projects" }).click();
+  const table = page.locator('[data-feature="portfolio.table"]');
+  await table
+    .getByRole("row")
+    .filter({ hasText: "Vendor audit" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Delete project?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("Project deleted")).toBeVisible();
+  await page.goBack();
+  await expect(table.getByText("Intranet refresh")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vendor audit" })).toHaveCount(
+    0,
+  );
+  await expect(page).not.toHaveURL(/project=/);
+});

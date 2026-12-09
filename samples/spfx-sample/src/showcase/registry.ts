@@ -122,7 +122,10 @@ export const FEATURES: readonly FeatureEntry[] = [
     title: "Project overview",
     capabilities: [
       { pkg: "@speel/react", api: "SpeelForm (inline view → edit, sections)" },
-      { pkg: "@speel/core", api: "DbSet.findAsync (identity map first)" },
+      {
+        pkg: "@speel/core",
+        api: "where(Id eq) — reads storage, not the identity map",
+      },
     ],
     docs: [
       "packages/speel-react/docs/forms.md",
@@ -165,6 +168,24 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-react/docs/surfaces.md",
       "packages/speel-core/docs/loading.md",
       "packages/speel-core/docs/scopes.md",
+    ],
+  },
+  {
+    id: "tasks.board",
+    title: "Task board",
+    capabilities: [
+      { pkg: "@speel/core", api: "where + include (Assigned to)" },
+      {
+        pkg: "@speel/core",
+        api: "createScope: a tracked status change saved on its own",
+      },
+      { pkg: "@speel/core", api: "ctx.entry(e).reload() after a scope save" },
+      { pkg: "@speel/react", api: "adapter Menu (keyboard move), IconButton" },
+    ],
+    docs: [
+      "packages/speel-core/docs/scopes.md",
+      "packages/speel-core/docs/saving.md",
+      "packages/speel-core/docs/relationships.md",
     ],
   },
 ];

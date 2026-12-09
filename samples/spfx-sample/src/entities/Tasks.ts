@@ -20,14 +20,8 @@ import { Project } from "./Project";
 import { Tags } from "./Tags";
 import { TaskComment } from "./TaskComment";
 
-/** A task's statuses, in board order. */
-export const TASK_STATUSES = [
-  "To Do",
-  "In Progress",
-  "Blocked",
-  "Done",
-] as const;
-export type TaskStatus = (typeof TASK_STATUSES)[number];
+import { TASK_STATUSES, type TaskStatus } from "./taskStatuses";
+export { TASK_STATUSES, type TaskStatus };
 
 // Defined entirely by decorators — no onModelCreating block. `this.set(Tasks)` plus
 // the @Entity registration is enough for ModelBuilder to pick it up. Exercises every
