@@ -8,6 +8,7 @@ import { errMsg } from "../shared/errors";
 import { hrefWith } from "../shared/href";
 import { OverviewTab } from "./OverviewTab";
 import { TasksTab } from "./tasks/TasksTab";
+import { MilestonesTab } from "./MilestonesTab";
 
 const sectionList: React.CSSProperties = {
   display: "flex",
@@ -102,6 +103,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
         />
       )}
       {tab === "tasks" && <TasksTab project={project} />}
+      {tab === "milestones" && <MilestonesTab project={project} />}
     </>
   );
 };

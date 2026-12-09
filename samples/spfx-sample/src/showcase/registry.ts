@@ -188,4 +188,20 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-core/docs/relationships.md",
     ],
   },
+  {
+    id: "milestones.table",
+    title: "Milestones",
+    capabilities: [
+      { pkg: "@speel/core", api: "@Entity / field decorators (Milestone)" },
+      {
+        pkg: "@speel/core",
+        api: "conditional required (Actual date once Complete)",
+      },
+      { pkg: "@speel/react", api: "SpeelEntityTable query (orderBy)" },
+    ],
+    docs: [
+      "packages/speel-core/docs/modeling.md",
+      "packages/speel-react/docs/tables.md",
+    ],
+  },
 ];

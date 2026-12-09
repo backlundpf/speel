@@ -44,14 +44,12 @@ export const TaskComments: React.FC<{ taskId: number }> = ({ taskId }) => {
     setPosting(true);
     try {
       const scope = db.createScope();
-      scope
-        .set(TaskComment)
-        .add(
-          Object.assign(new TaskComment(), {
-            Body: text.trim(),
-            TaskId: taskId,
-          }),
-        );
+      scope.set(TaskComment).add(
+        Object.assign(new TaskComment(), {
+          Body: text.trim(),
+          TaskId: taskId,
+        }),
+      );
       await scope.saveChangesAsync();
       setText("");
       toast.success("Comment posted");
