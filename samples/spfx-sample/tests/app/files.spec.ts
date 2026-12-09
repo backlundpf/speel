@@ -65,3 +65,31 @@ test("with no files, one block says so and offers the upload", async ({
     page.getByRole("dialog", { name: "Upload file" }),
   ).toBeAttached();
 });
+
+test("when the files cannot load, it says so and offers Retry, not an empty library", async ({
+  page,
+}) => {
+  await openApp(page, "?project=1");
+  await expect(
+    page.getByRole("heading", { name: "Intranet refresh", level: 2 }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    (
+      window as unknown as { __provider: { readsFail: boolean } }
+    ).__provider.readsFail = true;
+  });
+  await page.getByRole("tab", { name: "Files" }).click();
+  const files = library(page);
+  await expect(files.getByText("Could not load files")).toBeVisible();
+  await expect(files.getByText("No files yet")).toHaveCount(0);
+  await expect(files.getByRole("button", { name: "Upload file" })).toHaveCount(
+    0,
+  );
+  await page.evaluate(() => {
+    (
+      window as unknown as { __provider: { readsFail: boolean } }
+    ).__provider.readsFail = false;
+  });
+  await files.getByRole("button", { name: "Retry" }).click();
+  await expect(files.getByText("brief.docx")).toBeVisible();
+});

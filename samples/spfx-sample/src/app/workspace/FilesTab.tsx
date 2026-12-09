@@ -25,6 +25,10 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
   const { showDocumentForm, toast } = useOverlays();
   const confirmDelete = useConfirmDelete();
   const [files, setFiles] = React.useState<ProjectArtifact[] | null>(null);
+  // Why the rows could not be read: shown in place of the library, never as "no files".
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  // Once rows have shown, a failed refresh keeps them and says so in a toast.
+  const loaded = React.useRef(false);
   const projectId = project.Id ?? 0;
 
   const alive = React.useRef(true);
@@ -41,14 +45,23 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
         .where((a) => a.ProjectId.eq(projectId))
         .orderBy((a) => a.FileDirRef, "asc")
         .toArrayAsync();
-      if (alive.current) setFiles([...rows]);
-    } catch (e) {
       if (alive.current) {
-        toast.error(errMsg(e), { title: "Could not load files" });
-        setFiles((f) => f ?? []);
+        loaded.current = true;
+        setLoadError(null);
+        setFiles([...rows]);
       }
+    } catch (e) {
+      if (!alive.current) return;
+      if (loaded.current)
+        toast.error(errMsg(e), { title: "Could not refresh files" });
+      else setLoadError(errMsg(e));
     }
-  }, [db, projectId]);
+  }, [db, projectId, toast]);
+  const retry = (): void => {
+    setLoadError(null);
+    setFiles(null);
+    void reload();
+  };
   React.useEffect(() => {
     void reload();
   }, [reload]);
@@ -109,7 +122,18 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
 
   return (
     <div data-feature="files.library">
-      {files === null ? (
+      {loadError !== null && files === null ? (
+        <div className="pt-empty" role="alert">
+          <FontIcon
+            iconName="ErrorBadge"
+            className="pt-empty-icon"
+            aria-hidden
+          />
+          <h3 className="pt-card-title">Could not load files</h3>
+          <p className="pt-meta">{loadError}</p>
+          <ui.Button text="Retry" iconName="Refresh" onClick={retry} />
+        </div>
+      ) : files === null ? (
         <ui.Spinner label="Loading files…" />
       ) : files.length === 0 ? (
         <div className="pt-empty">
