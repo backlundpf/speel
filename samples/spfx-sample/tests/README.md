@@ -20,7 +20,9 @@ Four layers:
   `window.__ctx`. The fixture also registers Fluent's icon font (served from
   `@fluentui/font-icons-mdl2`) and the theme-token bridge, as the web part does; `?host=flex` or
   `?host=grid` with `&w=<px>` wraps the app in a fixed-width column that would otherwise size
-  it to its content, which `frame.spec.ts` uses to prove the app fills its column. No tenant,
+  it to its content, inside the web part's own chain (its element, given `fillColumn` as the
+  web part does, then ProjectDashboard's section); `frame.spec.ts` uses it to prove the app
+  fills its column without overflowing and stacks at 720px. No tenant,
   no serve. Run: `npm run test:app` (builds the Tailwind CSS first); also the last step of
   the root `npm run verify`.
 - **E2E** (`tests/*.spec.ts`) — opens one of the web part pages under `SP_BASE_URL`

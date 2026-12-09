@@ -307,9 +307,9 @@ Each such use is listed here, to be folded into the adapter (both skins) at a la
 As built by the styling pass (2026-12-09): Pivot (`ProjectWorkspace`), Persona (`PersonaName`)
 and FontIcon (`HealthBadge`, `FilesTab`) are the only direct Fluent imports under `src/app/`;
 Badge is app CSS (`.pt-pill`, `.pt-health`, `.pt-count`); Shimmer is not used — loading
-states use `ui.Spinner`. A skin-side gap surfaced alongside: the shadcn skin's `iconFor` map
-has no entry for some Fluent names the app and the table pass (`More`, `ExcelDocument`,
-`Print`), so those IconButtons print their icon name instead of a glyph.
+states use `ui.Spinner`. The shadcn skin's `iconFor` map gained the Fluent names the app and
+the table pass (`More`, `ExcelDocument`, `Print`, `Add`, `GroupList`, `GridViewMedium`,
+`BulletedList`, `OpenPane`), authored in `registry/` and synced into the sample.
 
 ## Constraints
 
