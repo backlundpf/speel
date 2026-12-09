@@ -37,7 +37,9 @@ test("the panel's skin picker re-skins the app and keeps the place", async ({
   await panel(page).getByRole("combobox", { name: "Skin" }).click();
   await page.getByRole("option", { name: "shadcn/ui" }).click();
   await expect(
-    page.locator(".speel-shadcn").getByRole("navigation", { name: "Main" }),
+    page
+      .locator(".speel-shadcn")
+      .getByRole("heading", { name: "Project Tracker" }),
   ).toBeVisible();
   await expect(page).toHaveURL(/showcase=1/);
   await expect(page).toHaveURL(/skin=shadcn/);
@@ -48,10 +50,14 @@ test("a shadcn link to a project opens it in the shadcn skin", async ({
 }) => {
   await openApp(page, "?showcase=1&skin=shadcn&project=1");
   await expect(
-    page.locator('.speel-shadcn nav[aria-label="Main"]'),
-  ).toBeAttached();
+    page.locator(".speel-shadcn").getByRole("heading", {
+      name: "Project Tracker",
+    }),
+  ).toBeVisible();
   await expect(
-    page.locator('.speel-shadcn nav[aria-label="Project sections"]'),
+    page
+      .locator(".speel-shadcn")
+      .getByRole("tablist", { name: "Project sections" }),
   ).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
@@ -66,6 +72,8 @@ test("Ctrl+Shift+F2 turns the showcase on and off", async ({ page }) => {
 
 test("the skin is ignored while the showcase is off", async ({ page }) => {
   await openApp(page, "?skin=shadcn");
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Project Tracker" }),
+  ).toBeVisible();
   await expect(page.locator(".speel-shadcn")).toHaveCount(0);
 });

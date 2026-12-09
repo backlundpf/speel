@@ -25,7 +25,21 @@ test("lists the project's milestones, earliest planned first", async ({
     .filter({ hasText: /Design sign-off|Go live/ })
     .allInnerTexts();
   expect(titles[0]).toContain("Design sign-off");
-  await expect(rowOf(page, "Design sign-off").getByText("Done")).toBeVisible();
+});
+
+test("status reads as a pill, and a complete milestone shows no health", async ({
+  page,
+}) => {
+  await openApp(page, "?project=1&tab=milestones");
+  await expect(rowOf(page, "Design sign-off").locator(".pt-pill")).toHaveText(
+    "Complete",
+  );
+  await expect(
+    rowOf(page, "Design sign-off").locator(".pt-health"),
+  ).toHaveCount(0);
+  await expect(rowOf(page, "Go live").locator(".pt-health")).toContainText(
+    "On track",
+  );
 });
 
 test("a completed milestone needs its actual date", async ({ page }) => {

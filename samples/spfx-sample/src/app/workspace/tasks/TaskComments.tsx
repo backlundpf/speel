@@ -2,18 +2,11 @@ import * as React from "react";
 import { useOverlays, useSpeelContext, useSpeelUI } from "@speel/react";
 import { TaskComment } from "../../../entities/TaskComment";
 import { errMsg } from "../../shared/errors";
+import { PersonaName } from "../../shared/PersonaName";
 
 /** Oldest first; a comment SharePoint has not stamped yet (just posted) goes last. */
 const byCreated = (a: TaskComment, b: TaskComment): number =>
   (a.Created?.getTime() ?? Infinity) - (b.Created?.getTime() ?? Infinity);
-
-const list: React.CSSProperties = {
-  listStyle: "none",
-  margin: "8px 0",
-  padding: 0,
-  display: "grid",
-  gap: 12,
-};
 
 /** A task's discussion: what has been said, and a box to add to it. */
 export const TaskComments: React.FC<{ taskId: number }> = ({ taskId }) => {
@@ -23,6 +16,9 @@ export const TaskComments: React.FC<{ taskId: number }> = ({ taskId }) => {
   const [comments, setComments] = React.useState<TaskComment[] | null>(null);
   const [text, setText] = React.useState("");
   const [posting, setPosting] = React.useState(false);
+  // Post with nothing written says so on the box, rather than a disabled button that
+  // hides why (and that read as nearly invisible).
+  const [empty, setEmpty] = React.useState(false);
 
   const alive = React.useRef(true);
   React.useEffect(
@@ -50,6 +46,10 @@ export const TaskComments: React.FC<{ taskId: number }> = ({ taskId }) => {
 
   // Through a scope: a post that fails leaves nothing pending, and keeps the text to retry.
   const post = async (): Promise<void> => {
+    if (text.trim() === "") {
+      setEmpty(true);
+      return;
+    }
     setPosting(true);
     try {
       const scope = db.createScope();
@@ -82,23 +82,32 @@ export const TaskComments: React.FC<{ taskId: number }> = ({ taskId }) => {
   };
 
   return (
-    <section style={{ marginTop: 24 }}>
-      <h3 style={{ margin: "0 0 4px" }}>Comments</h3>
+    <section className="pt-comments" aria-labelledby="pt-comments-title">
+      <h3 id="pt-comments-title" className="pt-card-title">
+        Comments
+      </h3>
       {comments === null ? (
         <ui.Spinner label="Loading comments…" />
       ) : comments.length === 0 ? (
-        <p>No comments yet.</p>
+        <p className="pt-meta">No comments yet.</p>
       ) : (
-        <ol aria-label="Comments" style={list}>
+        <ol aria-label="Comments" className="pt-comment-list">
           {comments.map((c, i) => (
-            <li key={c.Id ?? `new-${i}`}>
-              <div style={{ fontWeight: 600 }}>
-                {c.Author?.Title ?? "Unknown"}{" "}
-                <span style={{ fontWeight: 400, opacity: 0.7 }}>
-                  {c.Created ? c.Created.toLocaleString() : "Just now"}
-                </span>
+            <li key={c.Id ?? `new-${i}`} className="pt-comment">
+              <span aria-hidden>
+                <PersonaName person={c.Author} size={32} coinOnly />
+              </span>
+              <div className="pt-comment-main">
+                <div className="pt-comment-head">
+                  <span className="pt-comment-name">
+                    {c.Author?.Title ?? "Unknown"}
+                  </span>
+                  <span className="pt-meta">
+                    {c.Created ? c.Created.toLocaleString() : "Just now"}
+                  </span>
+                </div>
+                <div className="pt-prose">{c.Body}</div>
               </div>
-              <div style={{ whiteSpace: "pre-wrap" }}>{c.Body}</div>
             </li>
           ))}
         </ol>
@@ -107,13 +116,17 @@ export const TaskComments: React.FC<{ taskId: number }> = ({ taskId }) => {
         label="Add a comment"
         multiline
         value={text}
-        onChange={setText}
+        onChange={(v) => {
+          setText(v);
+          if (empty && v.trim() !== "") setEmpty(false);
+        }}
+        {...(empty ? { error: "Write a comment first." } : {})}
       />
-      <div style={{ marginTop: 8 }}>
+      <div className="pt-gap-top">
         <ui.Button
           text="Post comment"
           appearance="primary"
-          disabled={posting || text.trim() === ""}
+          disabled={posting}
           onClick={() => void post()}
         />
       </div>

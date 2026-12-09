@@ -1,11 +1,19 @@
 import {
   ChevronsDownUp,
   ChevronsUpDown,
+  Ellipsis,
   Eye,
+  FileSpreadsheet,
   Filter,
+  LayoutGrid,
+  List,
+  ListTree,
   Maximize2,
   Minimize2,
+  PanelRight,
   Pencil,
+  Plus,
+  Printer,
   Trash2,
   X,
   icons,
@@ -33,6 +41,16 @@ const FLUENT_TO_LUCIDE: Record<string, LucideIcon> = {
   // A grouped table's Collapse all / Expand all.
   CollapseContent: ChevronsDownUp,
   ExploreContent: ChevronsUpDown,
+  // A table's Excel export and Print; an overflow ("More") menu's trigger.
+  ExcelDocument: FileSpreadsheet,
+  Print: Printer,
+  More: Ellipsis,
+  // Common Fluent names for add, group, layout and open actions.
+  Add: Plus,
+  GroupList: ListTree,
+  GridViewMedium: LayoutGrid,
+  BulletedList: List,
+  OpenPane: PanelRight,
 };
 
 export function iconFor(name: string): LucideIcon | undefined {

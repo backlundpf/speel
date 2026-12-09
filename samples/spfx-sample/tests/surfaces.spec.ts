@@ -28,7 +28,7 @@ test("surfaces lifecycle: create (modal + sections) → open workspace → edit 
   await expect(modal).toBeVisible();
 
   // Sectioned layout: every FormSection heading renders.
-  for (const section of ["Basics", "Team", "Details", "Categorization"]) {
+  for (const section of ["Basics", "Details", "Categorization"]) {
     await expect(dash.sectionHeading(modal, section)).toBeVisible();
   }
   // Modal chrome affordances are present.

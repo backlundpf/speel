@@ -238,3 +238,72 @@ test("a project whose file cannot be deleted is kept, so the file is not orphane
   expect(projectStillThere).toBe(true);
   expect((await recordsOf(page, 1)).files).toBe(1);
 });
+
+test.describe("portfolio layout", () => {
+  const table = (page: import("@playwright/test").Page) =>
+    page.locator('[data-feature="portfolio.table"]');
+
+  test("shows Title, Status, Health, Owner, Program, Due Date and Budget, in that order", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    await expect(table(page).getByText("Vendor audit")).toBeVisible();
+    const headers = (
+      await table(page).getByRole("columnheader").allInnerTexts()
+    )
+      // The header's filter glyph is an icon-font character: keep only the words.
+      .map((h) => h.replace(/[^\p{L}\p{N} ]/gu, "").trim());
+    const wanted = [
+      "Title",
+      "Status",
+      "Health",
+      "Owner",
+      "Program",
+      "Due Date",
+      "Budget",
+    ];
+    const at = wanted.map((w) => headers.indexOf(w));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(headers).not.toContain("Priority");
+    expect(headers).not.toContain("Description");
+  });
+
+  // Owner and Program cells are empty in this fixture (the fake provider's auto-expand
+  // leaves the table's navigations unloaded — on SharePoint they show), so the owner's
+  // persona is checked where the workspace loads it.
+  test("a row shows its status as a pill, its health as a badge, and no View action", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    const row = rowOf(page, "Intranet refresh");
+    await expect(row.locator(".pt-pill")).toHaveText("Active");
+    await expect(row.locator(".pt-health")).toContainText("On track");
+    await expect(row.getByRole("button", { name: "View" })).toHaveCount(0);
+  });
+
+  test("the Group menu folds the rows and says so in the URL", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    await page.getByRole("button", { name: "Group: None" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Status" }).click();
+    await expect(page).toHaveURL(/g=status/);
+    await expect(
+      page.getByRole("button", { name: "Group: Status" }),
+    ).toBeVisible();
+  });
+
+  test("New project keeps the team in Basics, and the owner field finds people", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    await page.getByRole("button", { name: "New project" }).click();
+    const form = page.getByRole("dialog", { name: "New project" });
+    await expect(form.getByText("Basics", { exact: true })).toBeVisible();
+    await expect(form.getByText("Team", { exact: true })).toHaveCount(0);
+    const owner = form.getByRole("combobox", { name: "Owner" });
+    await owner.fill("Av");
+    await expect(page.getByText("Avery Park").first()).toBeVisible();
+  });
+});

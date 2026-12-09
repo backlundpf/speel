@@ -1,33 +1,25 @@
 import { test, expect } from "@playwright/test";
 import { openApp } from "./harness";
 
-test("a bare URL opens Projects, marked current in the navigation", async ({
+test("a bare URL opens Projects under the app's name", async ({ page }) => {
+  await openApp(page, "");
+  await expect(
+    page.getByRole("heading", { name: "Project Tracker" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
+});
+
+test("the screen navigation stays hidden while Projects is the only screen", async ({
   page,
 }) => {
   await openApp(page, "");
-  const nav = page.getByRole("navigation");
-  await expect(nav.getByRole("button", { name: "Projects" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
 });
 
 test("an unknown view opens Projects rather than nothing", async ({ page }) => {
   await openApp(page, "?view=bogus");
-  await expect(
-    page.getByRole("navigation").getByRole("button", { name: "Projects" }),
-  ).toHaveAttribute("aria-current", "page");
-});
-
-test("choosing the screen already open adds no Back step", async ({ page }) => {
-  await openApp(page, "");
-  const before = await page.evaluate(() => history.length);
-  const projects = page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Projects" });
-  await projects.click();
-  await projects.click();
-  expect(await page.evaluate(() => history.length)).toBe(before);
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
 });
 
 test("without identity the app still works, with views kept in this browser", async ({

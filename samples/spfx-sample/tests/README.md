@@ -17,9 +17,15 @@ Four layers:
   file), and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
   `failInserts`, or `failDeletesIn` for one list's deletes inside an otherwise good batch),
   slow them (`writeDelays`), or fail reads once a write lands (`failReadsAfterWrite`), and
-  `window.__ctx`. No tenant, no serve. Run:
-  `npm run test:app` (builds the Tailwind CSS first); also the last step of the root
-  `npm run verify`.
+  `window.__ctx`. The fixture also registers Fluent's icon font (served from
+  `@fluentui/font-icons-mdl2`) and the theme-token bridge, as the web part does; `?host=flex`,
+  `?host=grid` or `?host=page` with `&w=<px>` wraps the app in a fixed-width column that would
+  otherwise size it to its content (`page` is the chain measured on a live modern page: a
+  `flex: 0 1 auto` content item holding a floated section), inside the web part's own chain (its element, given `fillColumn` as the
+  web part does, then ProjectDashboard's section); `frame.spec.ts` uses it to prove the app
+  fills its column without overflowing and stacks at 720px. No tenant,
+  no serve. Run: `npm run test:app` (builds the Tailwind CSS first); also the last step of
+  the root `npm run verify`.
 - **E2E** (`tests/*.spec.ts`) — opens one of the web part pages under `SP_BASE_URL`
   (`SitePages/AdminDashboard.aspx`, `ProjectDashboard.aspx` — the tracker app — and
   `Lab.aspx`; each page hosts its web part), scripts the Microsoft login (password + TOTP),

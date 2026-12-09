@@ -3,7 +3,12 @@
 // FakeIdentityProvider for the directory, and settings kept in localStorage.
 import * as React from "react";
 import * as ReactDOM from "react-dom";
-import { createTheme, loadTheme } from "@fluentui/react";
+import {
+  createTheme,
+  getTheme,
+  initializeIcons,
+  loadTheme,
+} from "@fluentui/react";
 import { initSpeelDbContext } from "@speel/core";
 import { FakeStorageProvider } from "@speel/core/testing";
 import {
@@ -14,12 +19,17 @@ import { FakeIdentityProvider } from "@speel/identity/testing";
 import { ProjectDashboardContext } from "@/speel/ProjectDashboardContext";
 import { TrackerApp } from "@/app/TrackerApp";
 import { withShowcase } from "@/showcase";
+import { applyThemeTokens } from "@/app/shared/tokens";
+import { fillColumn } from "@/app/shared/frame";
 
 loadTheme(
   createTheme({
     defaultFontStyle: { fontFamily: "'Liberation Sans', Arial, sans-serif" },
   }),
 );
+// SharePoint registers Fluent's icon font; here the harness serves it from the sample's
+// own node_modules (`/fonts/`), so icons draw offline.
+initializeIcons("/fonts/");
 
 const day = 24 * 60 * 60 * 1000;
 // The fake provider stores TYPED records, so a date column holds a Date.
@@ -205,15 +215,61 @@ const identity = initSpeelIdentity(ctx, (b) =>
 const withIdentity =
   new URLSearchParams(window.location.search).get("fixture") !== "no-identity";
 
+// The web part element: the theme's tokens go on it, as `onThemeChanged` does.
+const root = document.getElementById("root")!;
+applyThemeTokens(root, getTheme());
+
+// `?host=flex|grid|page&w=<px>` puts the app in a column of that width whose child is sized
+// to its content unless the app says otherwise: a flex row's item, or a grid item that
+// starts at its own width. How SharePoint's canvas can host a web part. `page` is the chain
+// measured on a live modern page: the page content is a `flex: 0 1 auto` item of a row
+// (sized to the widest thing inside it, up to the row), and the canvas section inside it is
+// a float, which is sized the same way. Inside the column sits the web part's own chain: its
+// element (as SPFx creates it, styled only by the web part) and ProjectDashboard's <section>
+// (its module styles, mirrored here).
+const search = new URLSearchParams(window.location.search);
+const host = search.get("host");
+let mount = root;
+if (host === "flex" || host === "grid" || host === "page") {
+  const column = document.createElement("div");
+  column.id = "column";
+  column.style.width = `${Number(search.get("w") ?? 1040)}px`;
+  column.style.display = host === "grid" ? "grid" : "flex";
+  if (host === "grid") column.style.justifyItems = "start";
+  root.appendChild(column);
+  let parent: HTMLElement = column;
+  if (host === "page") {
+    const content = document.createElement("div");
+    content.style.flex = "0 1 auto";
+    column.appendChild(content);
+    const section = document.createElement("div");
+    section.style.float = "left";
+    content.appendChild(section);
+    parent = section;
+  }
+  const webPart = document.createElement("div");
+  webPart.id = "webpart";
+  fillColumn(webPart); // as the web part's render() does
+  parent.appendChild(webPart);
+  mount = webPart;
+}
+const section: React.CSSProperties = {
+  width: "100%",
+  minWidth: 0,
+  boxSizing: "border-box",
+};
+
 ReactDOM.render(
   withShowcase(
-    withIdentity ? (
-      <TrackerApp ctx={ctx} identity={identity} />
-    ) : (
-      <TrackerApp ctx={ctx} />
-    ),
+    <section style={section}>
+      {withIdentity ? (
+        <TrackerApp ctx={ctx} identity={identity} />
+      ) : (
+        <TrackerApp ctx={ctx} />
+      )}
+    </section>,
   ),
-  document.getElementById("root"),
+  mount,
   () => {
     document.body.dataset["ready"] = "1";
   },

@@ -50,7 +50,8 @@ export const FEATURES: readonly FeatureEntry[] = [
         api: "columns: field refs, .with(), custom columns",
       },
       { pkg: "@speel/react", api: "search, column filters, columnChooser" },
-      { pkg: "@speel/react", api: "groupBy" },
+      { pkg: "@speel/react", api: "groupBy (from an adapter Menu)" },
+      { pkg: "@speel/react", api: "toolbar slot, width" },
       { pkg: "@speel/react", api: "exportXlsx, exportCsv, print" },
       { pkg: "@speel/react", api: "rowActions" },
       { pkg: "@speel/core", api: "DbSet queries, remove + saveChangesAsync" },
@@ -106,6 +107,31 @@ export const FEATURES: readonly FeatureEntry[] = [
     ],
   },
   {
+    id: "workspace.header",
+    title: "Project header",
+    capabilities: [
+      {
+        pkg: "@speel/core",
+        api: "where(Id eq) + include (Owner, Reviewers, Program)",
+      },
+      {
+        pkg: "@speel/react",
+        api: "useOverlays().showForm (edit in a panel), confirm",
+      },
+      { pkg: "@speel/react", api: "adapter Menu, IconButton, Link" },
+      {
+        pkg: "@speel/core",
+        api: "createScope (delete a project with its records)",
+      },
+    ],
+    docs: [
+      "packages/speel-core/docs/loading.md",
+      "packages/speel-react/docs/surfaces.md",
+      "packages/speel-react/docs/feedback.md",
+      "packages/speel-core/docs/scopes.md",
+    ],
+  },
+  {
     id: "workspace.sections",
     title: "Project sections and links",
     capabilities: [
@@ -113,7 +139,6 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/react",
         api: "useUrlState (history push for places, replace for corrections)",
       },
-      { pkg: "@speel/react", api: "ButtonProps.ariaCurrent" },
     ],
     docs: ["packages/speel-react/docs/url-state.md"],
   },
@@ -121,15 +146,21 @@ export const FEATURES: readonly FeatureEntry[] = [
     id: "workspace.overview",
     title: "Project overview",
     capabilities: [
-      { pkg: "@speel/react", api: "SpeelForm (inline view → edit, sections)" },
+      {
+        pkg: "@speel/react",
+        api: "SpeelForm (view mode, allowEdit false, chosen fields)",
+      },
+      { pkg: "@speel/react", api: "adapter ProgressBar, Link, Spinner" },
       {
         pkg: "@speel/core",
-        api: "where(Id eq) — asks storage, so a deleted project is not shown",
+        api: "where (ProjectId eq) over Tasks and Milestones",
       },
+      { pkg: "@speel/core", api: "include (Reviewers): a multi-person nav" },
     ],
     docs: [
       "packages/speel-react/docs/forms.md",
       "packages/speel-core/docs/querying.md",
+      "packages/speel-core/docs/loading.md",
     ],
   },
   {
@@ -140,6 +171,8 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/react",
         api: "SpeelEntityTable query (where, orderBy), search, Excel export",
       },
+      { pkg: "@speel/react", api: "toolbar slot, width" },
+      { pkg: "@speel/migrations", api: "alterField (due date to date-only)" },
       { pkg: "@speel/core", api: "@ManyToOne to Principal (Assigned to)" },
       {
         pkg: "@speel/core",
@@ -157,7 +190,10 @@ export const FEATURES: readonly FeatureEntry[] = [
     title: "Task detail and comments",
     capabilities: [
       { pkg: "@speel/react", api: "SpeelPanel (content variant)" },
-      { pkg: "@speel/react", api: "SpeelForm (inline view → edit)" },
+      {
+        pkg: "@speel/react",
+        api: "SpeelForm (app-controlled view/edit, sections, onCancel)",
+      },
       {
         pkg: "@speel/core",
         api: "include(c => c.Author) (system person field)",
@@ -180,7 +216,11 @@ export const FEATURES: readonly FeatureEntry[] = [
         api: "createScope: a tracked status change saved on its own",
       },
       { pkg: "@speel/core", api: "ctx.entry(e).reload() after a scope save" },
-      { pkg: "@speel/react", api: "adapter Menu (keyboard move), IconButton" },
+      {
+        pkg: "@speel/react",
+        api: "adapter Menu (keyboard move, open, delete), IconButton, SearchBox",
+      },
+      { pkg: "@speel/core", api: "@DateTimeField displayFormat DateOnly" },
     ],
     docs: [
       "packages/speel-core/docs/scopes.md",
@@ -197,7 +237,10 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/core",
         api: "conditional required (Actual date once Complete)",
       },
-      { pkg: "@speel/react", api: "SpeelEntityTable query (orderBy)" },
+      {
+        pkg: "@speel/react",
+        api: "SpeelEntityTable query (orderBy), toolbar slot, width",
+      },
     ],
     docs: [
       "packages/speel-core/docs/modeling.md",
@@ -213,11 +256,15 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/react",
         api: "showDocumentForm (upload, Folder placement via FileDirRef)",
       },
-      { pkg: "@speel/react", api: "SpeelEntityTable custom columns" },
+      {
+        pkg: "@speel/react",
+        api: "SpeelTable over the app's own query (custom columns, toolbar slot)",
+      },
     ],
     docs: [
       "packages/speel-core/docs/files.md",
       "packages/speel-react/docs/forms.md",
+      "packages/speel-react/docs/tables.md",
     ],
   },
 ];

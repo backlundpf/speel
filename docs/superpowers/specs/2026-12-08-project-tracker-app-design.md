@@ -198,7 +198,8 @@ Three web parts in the one SPFx solution:
 - **Projects**: portfolio table — saved and shared views, grouping, filters/search, Excel
   export, health indicator. New project, optionally from a template (copies an existing
   project's tasks and milestones, dates shifted).
-- **Project workspace**, tabs: Overview (the project form) · Tasks (board ⇄ list; drag a card
+- **Project workspace**, tabs: Overview (a summary: about, details, progress, next
+  milestones, team; editing opens the project form in a panel) · Tasks (board ⇄ list; drag a card
   to change status; task detail with comments) · Milestones · Risks (with mitigations) · Files
   (artifact library, folders) · Status (this month's form, past months) · Team.
   _Call:_ Team is read-only: the project's internal people (owner, reviewers, task
@@ -274,7 +275,14 @@ Each capability's real home. The Lab holds only what has none.
 Several branches, one after another, each its own spec→plan cycle against this design:
 
 1. App shell, navigation, showcase layer + Lab (existing demos move there), Projects portfolio
-2. Project workspace: Overview, Tasks board/list + comments, Milestones, Files
+   — **done** (#138)
+2. Project workspace: Overview, Tasks board/list + comments, Milestones, Files — **done**
+   (#140)
+   - 2a. Styling pass (app): a layout system for stages 1–2, before more screens build on it.
+     See [the styling design](2026-12-09-tracker-styling-design.md).
+   - 2b. `@speel/react` polish found by the styling review: table row height and alignment,
+     view-mode labels, the modal footer separator, empty-table chrome, `aria-pressed`.
+     Separate PR with a changeset.
 3. Risks + mitigations, Status entries, Reports (finalise, snapshot, print layout)
 4. Access: customer groups and folders, customer read-only experience, My Work
 5. Templates, preferences, caching polish
@@ -282,6 +290,26 @@ Several branches, one after another, each its own spec→plan cycle against this
 Each branch keeps the sample building (`heft build`) and moves the Playwright specs that touch
 it; specs for Lab demos move with the demos. Live verification on the SharePoint test site, with
 the serve started only after asking.
+
+### Speel gaps
+
+The app may use Fluent v8 components directly where `@speel/react`'s adapter has no primitive.
+Each such use is listed here, to be folded into the adapter (both skins) at a later stage:
+
+| Primitive                   | Used for                                       | Interim                             |
+| --------------------------- | ---------------------------------------------- | ----------------------------------- |
+| NavTabs (Fluent `Pivot`)    | workspace sections; app nav once My Work ships | Fluent Pivot in both skins          |
+| Avatar / Persona            | owner, assignees, team, comments               | Fluent Persona in both skins        |
+| Badge                       | status pill, health badge, counts              | app-level component on theme tokens |
+| Icon (Fluent `FontIcon`)    | health glyphs, file types, empty states        | Fluent icon font in both skins      |
+| Skeleton (Fluent `Shimmer`) | loading states that keep the layout            | Fluent Shimmer, or `ui.Spinner`     |
+
+As built by the styling pass (2026-12-09): Pivot (`ProjectWorkspace`), Persona (`PersonaName`)
+and FontIcon (`HealthBadge`, `FilesTab`) are the only direct Fluent imports under `src/app/`;
+Badge is app CSS (`.pt-pill`, `.pt-health`, `.pt-count`); Shimmer is not used — loading
+states use `ui.Spinner`. The shadcn skin's `iconFor` map gained the Fluent names the app and
+the table pass (`More`, `ExcelDocument`, `Print`, `Add`, `GroupList`, `GridViewMedium`,
+`BulletedList`, `OpenPane`), authored in `registry/` and synced into the sample.
 
 ## Constraints
 

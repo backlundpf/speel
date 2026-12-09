@@ -17,6 +17,9 @@ import { list } from "@speel/identity";
 import { Project } from "../../entities/Project";
 import { useAppRoute } from "../useAppRoute";
 import { HEALTH_LABEL, projectHealth } from "./health";
+import { StatusPill } from "../shared/StatusPill";
+import { HealthBadge } from "../shared/HealthBadge";
+import { PersonaName } from "../shared/PersonaName";
 import { PROJECT_SECTIONS } from "./projectForm";
 import { ProjectWorkspace } from "../workspace/ProjectWorkspace";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
@@ -25,9 +28,12 @@ import { hrefWith } from "../shared/href";
 
 const OPEN_STATUSES = ["Planning", "Active", "On Hold"];
 
-/** The portfolio's own views. The first is what a bare link opens. Description is off by
- *  default — the column chooser brings it back. */
-const hideDescription = [{ key: "Description", hidden: true }];
+/** The portfolio's own views. The first is what a bare link opens. Priority and Description
+ *  are off by default — the column chooser brings them back. */
+const hideDescription = [
+  { key: "Priority", hidden: true },
+  { key: "Description", hidden: true },
+];
 const DEFAULT_VIEWS: readonly AppDefaultView[] = [
   {
     name: "Open projects",
@@ -48,7 +54,7 @@ const DEFAULT_VIEWS: readonly AppDefaultView[] = [
 
 /** How the portfolio can fold its rows. Grouping is a table prop, not part of a view. */
 const GROUPINGS = {
-  none: { text: "No grouping", fields: [] as string[] },
+  none: { text: "None", fields: [] as string[] },
   status: { text: "Status", fields: ["Status"] },
   owner: { text: "Owner", fields: ["Owner"] },
   program: { text: "Program", fields: ["Program"] },
@@ -62,13 +68,6 @@ const isGrouping = (g: string | null): g is Grouping =>
 const projectHref = (id: number): string =>
   hrefWith({ project: String(id), tab: null });
 
-const toolbarRow: React.CSSProperties = {
-  display: "flex",
-  alignItems: "flex-end",
-  flexWrap: "wrap",
-  gap: 12,
-};
-
 /** The portfolio: every project, in saved views, each opening its workspace. */
 const Portfolio: React.FC = () => {
   const ui = useSpeelUI();
@@ -80,6 +79,7 @@ const Portfolio: React.FC = () => {
   const [{ g }, setGroup] = useUrlState({ g: urlString() });
   const grouping: Grouping = isGrouping(g) ? g : "none";
   const tableRef = React.useRef<SpeelEntityTableHandle>(null);
+  const [groupOpen, setGroupOpen] = React.useState(false);
   const reload = (): void => void tableRef.current?.reload();
 
   const sharedViewStore = React.useMemo(
@@ -147,81 +147,103 @@ const Portfolio: React.FC = () => {
   if (views.loading) return null; // the store decides the layout; do not flash the default
 
   const today = new Date();
-  return (
+  // The section template's one toolbar row, in the table's own toolbar slot: the main
+  // action and how the rows are arranged on the left; search, filters and icons after.
+  const toolbar = (
     <>
-      <div style={toolbarRow}>
-        <span data-feature="project.form">
-          <ui.Button
-            text="New project"
-            appearance="primary"
-            onClick={() => void createProject()}
-          />
-        </span>
-        <span data-feature="portfolio.views">{views.picker}</span>
-        <div style={{ width: 180 }}>
-          <ui.Dropdown
-            label="Group by"
-            value={grouping}
-            options={(Object.keys(GROUPINGS) as Grouping[]).map((key) => ({
+      <span data-feature="project.form">
+        <ui.Button
+          text="New project"
+          iconName="Add"
+          appearance="primary"
+          onClick={() => void createProject()}
+        />
+      </span>
+      <span data-feature="portfolio.views">{views.picker}</span>
+      <ui.Menu
+        open={groupOpen}
+        onOpenChange={setGroupOpen}
+        sections={[
+          {
+            key: "group",
+            title: "Group by",
+            items: (Object.keys(GROUPINGS) as Grouping[]).map((key) => ({
               key,
               text: GROUPINGS[key].text,
-              data: key,
-            }))}
-            onChange={(v) => setGroup({ g: v === "none" ? null : String(v) })}
+              checked: key === grouping,
+              onClick: () => setGroup({ g: key === "none" ? null : key }),
+            })),
+          },
+        ]}
+        trigger={
+          <ui.Button
+            text={`Group: ${GROUPINGS[grouping].text}`}
+            iconName="GroupList"
+            appearance="subtle"
+            ariaHasPopup="menu"
+            ariaExpanded={groupOpen}
+            onClick={() => setGroupOpen(!groupOpen)}
           />
-        </div>
-      </div>
-      <div data-feature="portfolio.table" style={{ marginTop: 12 }}>
-        <SpeelEntityTable
-          ref={tableRef}
-          of={Project}
-          {...views.table}
-          columnChooser
-          search={{ placeholder: "Search projects" }}
-          exportXlsx={{ fileNamePrefix: "projects" }}
-          exportCsv={{ fileNamePrefix: "projects" }}
-          print={{ title: "Projects" }}
-          {...(grouping !== "none"
-            ? { groupBy: [...GROUPINGS[grouping].fields] }
-            : {})}
-          columns={(p) => [
-            // The title opens the project's workspace. It is a real link to this page with
-            // ?project=<id>, so the link's own menu (or a middle click) opens it in a new tab.
-            p.Title.with({
-              render: (r) => (
-                <ui.Link
-                  href={projectHref(idOf(r))}
-                  // An empty title would leave the link with no text and no name.
-                  text={r.Title?.trim() || "(Untitled project)"}
-                  onClick={() => openProject(r)}
-                />
-              ),
-            }),
-            p.Status.with({ align: "center" }),
-            p.Priority,
-            p.Owner,
-            p.Program,
-            p.DueDate,
-            p.Budget.with({ align: "end" }),
-            {
-              key: "health",
-              header: "Health",
-              align: "center",
-              render: (r) => HEALTH_LABEL[projectHealth(r, today)],
-              sortValue: (r) => (r.DueDate ? r.DueDate.getTime() : 0),
-            },
-            p.Description.with({ wrap: true }),
-          ]}
-          rowActions={{
-            onView: openProject,
-            onEdit: (p) => void editProject(p),
-            onDelete: (p) => void removeProject(p),
-          }}
-          emptyMessage="No projects match — try another view, or create one."
-          loadingMessage="Loading projects…"
-        />
-      </div>
+        }
+      />
     </>
+  );
+  return (
+    <div data-feature="portfolio.table">
+      <SpeelEntityTable
+        ref={tableRef}
+        of={Project}
+        width="100%"
+        toolbar={toolbar}
+        {...views.table}
+        columnChooser
+        search={{ placeholder: "Search projects" }}
+        exportXlsx={{ fileNamePrefix: "projects" }}
+        exportCsv={{ fileNamePrefix: "projects" }}
+        print={{ title: "Projects" }}
+        {...(grouping !== "none"
+          ? { groupBy: [...GROUPINGS[grouping].fields] }
+          : {})}
+        columns={(p) => [
+          // The title opens the project's workspace. It is a real link to this page with
+          // ?project=<id>, so the link's own menu (or a middle click) opens it in a new tab.
+          p.Title.with({
+            render: (r) => (
+              <ui.Link
+                href={projectHref(idOf(r))}
+                // An empty title would leave the link with no text and no name.
+                text={r.Title?.trim() || "(Untitled project)"}
+                onClick={() => openProject(r)}
+              />
+            ),
+          }),
+          p.Status.with({
+            render: (r) => <StatusPill status={r.Status} />,
+          }),
+          {
+            key: "health",
+            header: "Health",
+            render: (r) => <HealthBadge health={projectHealth(r, today)} />,
+            exportValue: (r) => HEALTH_LABEL[projectHealth(r, today)],
+            sortValue: (r) => (r.DueDate ? r.DueDate.getTime() : 0),
+          },
+          p.Owner.with({
+            render: (r) => <PersonaName person={r.Owner} />,
+          }),
+          p.Program,
+          p.DueDate,
+          p.Budget.with({ align: "end" }),
+          p.Priority,
+          p.Description.with({ wrap: true }),
+        ]}
+        rowActions={{
+          onEdit: (p) => void editProject(p),
+          onDelete: (p) => void removeProject(p),
+        }}
+        emptyMessage="No projects match — try another view, or create one."
+        loadingMessage="Loading projects…"
+      />
+    </div>
   );
 };
 

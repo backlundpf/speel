@@ -7,19 +7,11 @@ import {
   type SpeelEntityTableHandle,
 } from "@speel/react";
 import type { Project } from "../../../entities/Project";
-import { Tasks } from "../../../entities/Tasks";
+import { Tasks, type TaskStatus } from "../../../entities/Tasks";
 import { TASK_SECTIONS } from "./taskForm";
 import { TaskList } from "./TaskList";
 import { TaskDetailPanel } from "./TaskDetailPanel";
 import { TaskBoard } from "./TaskBoard";
-
-const toolbar: React.CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: 12,
-  marginBottom: 12,
-};
 
 type Layout = "board" | "list";
 
@@ -34,17 +26,18 @@ export const TasksTab: React.FC<{ project: Project }> = ({ project }) => {
   const [open, setOpen] = React.useState<Tasks | null>(null);
   const listRef = React.useRef<SpeelEntityTableHandle>(null);
   const [boardKey, setBoardKey] = React.useState(0);
+  const [filter, setFilter] = React.useState("");
   const changed = (): void => {
     setBoardKey((k) => k + 1);
     void listRef.current?.reload();
   };
 
-  const newTask = async (): Promise<void> => {
+  const newTask = async (status: TaskStatus = "To Do"): Promise<void> => {
     // Pre-set nav + FK: relationship fixup carries the project at save (nav wins).
     const draft = Object.assign(new Tasks(), {
       Project: project,
       ProjectId: project.Id ?? null,
-      Status: "To Do",
+      Status: status,
     });
     const { action } = await showForm({
       surface: "panel",
@@ -59,45 +52,71 @@ export const TasksTab: React.FC<{ project: Project }> = ({ project }) => {
     }
   };
 
-  const layoutButton = (value: Layout, text: string): React.ReactElement => (
-    <ui.Button
-      text={text}
-      appearance={layout === value ? "primary" : "subtle"}
-      {...(layout === value ? { ariaCurrent: "true" as const } : {})}
-      onClick={() => setLayout({ tasks: value === "list" ? "list" : null })}
-    />
+  // How the tasks are shown, not where the user is: a toggled pair. Buttons with text and
+  // `aria-current` (the adapter's icon button exposes no pressed state yet).
+  const layoutButton = (
+    value: Layout,
+    text: string,
+    iconName: string,
+  ): React.ReactElement => (
+    <span className="pt-toggle" data-on={layout === value || undefined}>
+      <ui.Button
+        text={text}
+        iconName={iconName}
+        appearance="subtle"
+        {...(layout === value ? { ariaCurrent: "true" as const } : {})}
+        onClick={() => setLayout({ tasks: value === "list" ? "list" : null })}
+      />
+    </span>
+  );
+  // The main action and the view toggle lead the toolbar row (the list puts them in its
+  // table's toolbar slot, beside its own search).
+  const lead = (
+    <>
+      <ui.Button
+        text="New task"
+        iconName="Add"
+        appearance="primary"
+        onClick={() => void newTask()}
+      />
+      <div role="group" aria-label="Layout" className="pt-toggles">
+        {layoutButton("board", "Board", "GridViewMedium")}
+        {layoutButton("list", "List", "BulletedList")}
+      </div>
+    </>
   );
 
   return (
     <>
-      <div style={toolbar}>
-        <ui.Button
-          text="New task"
-          appearance="primary"
-          onClick={() => void newTask()}
-        />
-        <div
-          role="group"
-          aria-label="Layout"
-          style={{ display: "flex", gap: 4 }}
-        >
-          {layoutButton("board", "Board")}
-          {layoutButton("list", "List")}
-        </div>
-      </div>
       {layout === "list" ? (
         <TaskList
           projectId={project.Id ?? 0}
           tableRef={listRef}
+          toolbar={lead}
           onOpen={setOpen}
           onChanged={changed}
         />
       ) : (
-        <TaskBoard
-          projectId={project.Id ?? 0}
-          reloadKey={boardKey}
-          onOpen={setOpen}
-        />
+        <>
+          <div className="pt-toolbar pt-section-toolbar">
+            {lead}
+            <div className="pt-toolbar-end pt-filter">
+              <ui.SearchBox
+                value={filter}
+                onChange={setFilter}
+                placeholder="Filter by title or assignee"
+                ariaLabel="Filter tasks"
+              />
+            </div>
+          </div>
+          <TaskBoard
+            projectId={project.Id ?? 0}
+            reloadKey={boardKey}
+            filter={filter}
+            onOpen={setOpen}
+            onAdd={(status) => void newTask(status)}
+          />
+        </>
       )}
       <TaskDetailPanel
         task={open}

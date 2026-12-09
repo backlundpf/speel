@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import {
   boardColumns,
+  matchesFilter,
   type BoardTask,
 } from "../../src/app/workspace/tasks/board";
 
@@ -44,4 +45,13 @@ test.describe("boardColumns", () => {
       "Zebra",
     ]);
   });
+});
+
+test("the board filter matches a title or an assignee, ignoring case", () => {
+  const t = { Title: "Build home page", AssignedTo: { Title: "Avery Park" } };
+  expect(matchesFilter(t, "")).toBe(true);
+  expect(matchesFilter(t, "  HOME ")).toBe(true);
+  expect(matchesFilter(t, "avery")).toBe(true);
+  expect(matchesFilter(t, "audit")).toBe(false);
+  expect(matchesFilter({ Title: null, AssignedTo: null }, "x")).toBe(false);
 });

@@ -10,3 +10,16 @@ export function hrefWith(params: Record<string, string | null>): string {
   }
   return url.toString();
 }
+
+/**
+ * The link to a project: this page with `project` as its only parameter. Whatever else the
+ * URL carries (the open section, a viewer's showcase or skin) is the viewer's, not the
+ * project's.
+ */
+export function projectLink(projectId: number): string {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("project", String(projectId));
+  return url.toString();
+}

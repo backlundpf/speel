@@ -221,7 +221,7 @@ export function ShadRichTextInput(
                 <Link2 />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="grid w-72 gap-2">
+            <PopoverContent className="speel-shadcn grid w-72 gap-2">
               <Input
                 aria-label="Link URL"
                 placeholder="https://"
