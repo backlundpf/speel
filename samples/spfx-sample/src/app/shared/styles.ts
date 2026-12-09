@@ -1,0 +1,113 @@
+import * as React from "react";
+
+/**
+ * Every token use carries Fluent's default as its fallback: a Fluent panel or menu renders
+ * in a layer at the end of `<body>`, outside the web part element the theme's tokens are
+ * set on (`themeTokens`). Inside the shadcn skin the tokens are always defined.
+ */
+const t = {
+  background: "var(--background, #ffffff)",
+  foreground: "var(--foreground, #323130)",
+  card: "var(--card, #ffffff)",
+  cardForeground: "var(--card-foreground, #323130)",
+  muted: "var(--muted, #f3f2f1)",
+  mutedForeground: "var(--muted-foreground, #605e5c)",
+  border: "var(--border, #edebe9)",
+  primary: "var(--primary, #0078d4)",
+  ring: "var(--ring, #0078d4)",
+  success: "var(--success, #107c10)",
+  warning: "var(--warning, #ff8c00)",
+  danger: "var(--danger, #a4262c)",
+};
+
+/** Fluent's own font stack, so the app reads as Microsoft 365 in either skin. */
+const FONT =
+  '"Segoe UI", "Segoe UI Web (West European)", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif';
+
+/**
+ * The tracker's one stylesheet. Classes are `pt-` prefixed; spacing is 4/8/12/16/24/32 only;
+ * secondary text uses the muted-foreground token, never opacity. The one breakpoint is a
+ * container width of 720px on `.pt-frame` (the `pt` container).
+ */
+export const APP_CSS = `
+.pt-app {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-family: ${FONT};
+  font-size: 14px;
+  line-height: 20px;
+  color: ${t.foreground};
+}
+.pt-app *, .pt-layer * { box-sizing: border-box; }
+.pt-frame { container: pt / inline-size; }
+
+.pt-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 40px;
+  border-bottom: 1px solid ${t.border};
+  margin-bottom: 24px;
+}
+.pt-app-name { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.pt-nav { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+
+.pt-meta { font-size: 12px; line-height: 16px; color: ${t.mutedForeground}; }
+.pt-prose { max-width: 72ch; white-space: pre-wrap; margin: 0; }
+.pt-sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.pt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pt-toolbar-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+.pt-card {
+  background: ${t.card};
+  color: ${t.cardForeground};
+  border: 1px solid ${t.border};
+  border-radius: 4px;
+  padding: 16px;
+  min-width: 0;
+}
+.pt-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.pt-card-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.pt-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
+
+.pt-grid2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+@container pt (max-width: 720px) {
+  .pt-grid2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+.pt-pill {
+  display: inline-flex; align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: ${t.muted};
+  border: 1px solid ${t.border};
+  font-size: 12px; line-height: 18px; font-weight: 600;
+  white-space: nowrap;
+}
+.pt-health { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.pt-health[data-health="late"] { color: ${t.danger}; }
+.pt-health[data-health="on-track"], .pt-health[data-health="done"] { color: ${t.success}; }
+.pt-health[data-health="due-soon"] { color: ${t.foreground}; }
+.pt-health[data-health="due-soon"] .pt-health-icon { color: ${t.warning}; }
+.pt-health[data-health="none"] { color: ${t.mutedForeground}; font-weight: 400; }
+.pt-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; padding: 0 4px; border-radius: 999px;
+  background: ${t.card}; border: 1px solid ${t.border};
+  font-size: 12px; line-height: 16px; font-weight: 400; color: ${t.mutedForeground};
+}
+`;
+
+/** The stylesheet, once per app root. A `<style>` applies document-wide, so surfaces the
+ *  skins portal outside the root are styled too. */
+export const AppStyles: React.FC = () =>
+  React.createElement("style", { "data-pt": "" }, APP_CSS);
+
+/** Joins class names, dropping the empty ones. */
+export const cx = (...names: (string | false | null | undefined)[]): string =>
+  names.filter(Boolean).join(" ");

@@ -1,8 +1,13 @@
-@import "~@fluentui/react/dist/sass/References.scss";
-
+// The web part's root fills its column: never sized to its content, never pushed wider than
+// the column by a wide table. No padding, so the app lines up with the page's other web
+// parts; in a full-bleed section the content gets its side padding back.
 .projectDashboard {
-  overflow: hidden;
-  padding: 1em;
-  color: "[theme:bodyText, default: #323130]";
-  color: var(--bodyText);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  color: var(--foreground);
+}
+
+:global(.CanvasZone--fullWidth) .projectDashboard {
+  padding: 0 32px;
 }

@@ -4,24 +4,8 @@ import { SCREENS } from "./screens";
 import { useAppRoute } from "./useAppRoute";
 import type { View } from "./route";
 
-const header: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  flexWrap: "wrap",
-  gap: 24,
-  paddingBottom: 12,
-  marginBottom: 16,
-  borderBottom: "1px solid rgba(0, 0, 0, 0.12)",
-};
-const navList: React.CSSProperties = {
-  display: "flex",
-  gap: 4,
-  listStyle: "none",
-  margin: 0,
-  padding: 0,
-};
-
-/** The app's frame: its name, the navigation between screens, and the current screen. */
+/** The app's frame: its name, the navigation between screens (once there are two), and the
+ *  current screen. */
 export const AppShell: React.FC = () => {
   const ui = useSpeelUI();
   const [route, navigate] = useAppRoute();
@@ -49,24 +33,27 @@ export const AppShell: React.FC = () => {
   };
   return (
     <>
-      <header style={header}>
-        <span style={{ fontSize: 20, fontWeight: 600 }}>Project Tracker</span>
-        <nav aria-label="Main" data-feature="app.navigation">
-          <ul style={navList}>
-            {SCREENS.map((s) => (
-              <li key={s.view}>
-                <ui.Button
-                  text={s.label}
-                  appearance={s.view === current.view ? "primary" : "subtle"}
-                  {...(s.view === current.view
-                    ? { ariaCurrent: "page" as const }
-                    : {})}
-                  onClick={() => go(s.view)}
-                />
-              </li>
-            ))}
-          </ul>
-        </nav>
+      <header className="pt-header" data-feature="app.navigation">
+        <h2 className="pt-app-name">Project Tracker</h2>
+        {/* One screen needs no navigation; it returns with the second (My Work). */}
+        {SCREENS.length > 1 && (
+          <nav aria-label="Main">
+            <ul className="pt-nav">
+              {SCREENS.map((s) => (
+                <li key={s.view}>
+                  <ui.Button
+                    text={s.label}
+                    appearance="subtle"
+                    {...(s.view === current.view
+                      ? { ariaCurrent: "page" as const }
+                      : {})}
+                    onClick={() => go(s.view)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </header>
       {/* Not <main>: the SharePoint page around the web part already has one. */}
       <div>

@@ -12,6 +12,7 @@ import { initSpeelIdentity, type SpeelIdentity } from "@speel/identity";
 import { useSharePointIdentity } from "@speel/pnpjs";
 import { ProjectDashboardContext } from "../../speel/ProjectDashboardContext";
 import { makeGraphPeopleSearch } from "../../speel/graphPeopleSearch";
+import { applyThemeTokens } from "../../app/shared/tokens";
 // The showcase layer (feature map + skin picker, off unless ?showcase=1). The app never
 // imports it; delete src/showcase and this import + the withShowcase() call to remove it.
 import { withShowcase } from "../../showcase";
@@ -75,13 +76,9 @@ export default class ProjectDashboardWebPart extends BaseClientSideWebPart<
   protected onThemeChanged(currentTheme: IReadonlyTheme | undefined): void {
     if (!currentTheme) return;
     this._isDarkTheme = !!currentTheme.isInverted;
-    const { semanticColors } = currentTheme;
-    if (semanticColors) {
-      this.domElement.style.setProperty(
-        "--bodyText",
-        semanticColors.bodyText || null,
-      );
-    }
+    // The app's colour tokens (--card, --border, --primary, …) from this section's theme:
+    // a themed or inverted section re-colours the app with it.
+    applyThemeTokens(this.domElement, currentTheme);
   }
 
   protected onDispose(): void {

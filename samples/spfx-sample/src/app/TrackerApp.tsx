@@ -4,6 +4,7 @@ import type { SpeelIdentity } from "@speel/identity";
 import type { ProjectDashboardContext } from "../speel/ProjectDashboardContext";
 import { useAppHost } from "./host";
 import { AppShell } from "./AppShell";
+import { AppStyles, cx } from "./shared/styles";
 
 export interface TrackerAppProps {
   ctx: ProjectDashboardContext;
@@ -28,18 +29,24 @@ export const TrackerApp: React.FC<TrackerAppProps> = ({
   peopleSearch,
 }) => {
   const { ui, className } = useAppHost();
-  const tree = (
-    <SpeelProvider
-      // A different adapter is a different set of component types, so a skin change
-      // remounts; keying on it makes that explicit and drops any open surface.
-      key={keyOf(ui)}
-      db={ctx}
-      ui={ui}
-      {...(identity ? { identity } : {})}
-      {...(peopleSearch ? { peopleSearch } : {})}
-    >
-      <AppShell />
-    </SpeelProvider>
+  // The root fills its column whatever hosts it (width 100%, min-width 0): never sized to
+  // its content, never pushed wider than the column by a wide table.
+  return (
+    <div className={cx("pt-app", className)}>
+      <AppStyles />
+      <SpeelProvider
+        // A different adapter is a different set of component types, so a skin change
+        // remounts; keying on it makes that explicit and drops any open surface.
+        key={keyOf(ui)}
+        db={ctx}
+        ui={ui}
+        {...(identity ? { identity } : {})}
+        {...(peopleSearch ? { peopleSearch } : {})}
+      >
+        <div className="pt-frame">
+          <AppShell />
+        </div>
+      </SpeelProvider>
+    </div>
   );
-  return className ? <div className={className}>{tree}</div> : tree;
 };

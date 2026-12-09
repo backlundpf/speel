@@ -3,7 +3,12 @@
 // FakeIdentityProvider for the directory, and settings kept in localStorage.
 import * as React from "react";
 import * as ReactDOM from "react-dom";
-import { createTheme, loadTheme } from "@fluentui/react";
+import {
+  createTheme,
+  getTheme,
+  initializeIcons,
+  loadTheme,
+} from "@fluentui/react";
 import { initSpeelDbContext } from "@speel/core";
 import { FakeStorageProvider } from "@speel/core/testing";
 import {
@@ -14,12 +19,16 @@ import { FakeIdentityProvider } from "@speel/identity/testing";
 import { ProjectDashboardContext } from "@/speel/ProjectDashboardContext";
 import { TrackerApp } from "@/app/TrackerApp";
 import { withShowcase } from "@/showcase";
+import { applyThemeTokens } from "@/app/shared/tokens";
 
 loadTheme(
   createTheme({
     defaultFontStyle: { fontFamily: "'Liberation Sans', Arial, sans-serif" },
   }),
 );
+// SharePoint registers Fluent's icon font; here the harness serves it from the sample's
+// own node_modules (`/fonts/`), so icons draw offline.
+initializeIcons("/fonts/");
 
 const day = 24 * 60 * 60 * 1000;
 // The fake provider stores TYPED records, so a date column holds a Date.
@@ -205,6 +214,26 @@ const identity = initSpeelIdentity(ctx, (b) =>
 const withIdentity =
   new URLSearchParams(window.location.search).get("fixture") !== "no-identity";
 
+// The web part element: the theme's tokens go on it, as `onThemeChanged` does.
+const root = document.getElementById("root")!;
+applyThemeTokens(root, getTheme());
+
+// `?host=flex|grid&w=<px>` puts the app in a column of that width whose child is sized to
+// its content unless the app says otherwise: a flex row's item, or a grid item that starts
+// at its own width. How SharePoint's canvas can host a web part.
+const search = new URLSearchParams(window.location.search);
+const host = search.get("host");
+let mount = root;
+if (host === "flex" || host === "grid") {
+  const column = document.createElement("div");
+  column.id = "column";
+  column.style.width = `${Number(search.get("w") ?? 1040)}px`;
+  column.style.display = host;
+  if (host === "grid") column.style.justifyItems = "start";
+  root.appendChild(column);
+  mount = column;
+}
+
 ReactDOM.render(
   withShowcase(
     withIdentity ? (
@@ -213,7 +242,7 @@ ReactDOM.render(
       <TrackerApp ctx={ctx} />
     ),
   ),
-  document.getElementById("root"),
+  mount,
   () => {
     document.body.dataset["ready"] = "1";
   },

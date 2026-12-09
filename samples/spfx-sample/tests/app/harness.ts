@@ -3,6 +3,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { bundle } from "../layout/harness";
 
+const FONTS = path.resolve(
+  __dirname,
+  "../../node_modules/@fluentui/font-icons-mdl2/fonts",
+);
+
 /** The app's offline origin. Everything else is refused, so nothing leaves the page. */
 export const APP_ORIGIN = "http://app.test";
 
@@ -35,6 +40,11 @@ export async function openApp(page: Page, search: string): Promise<void> {
       return route.fulfill({ contentType: "text/javascript", body: js });
     if (url.pathname === "/app.css")
       return route.fulfill({ contentType: "text/css", body: css });
+    // Fluent's icon font, as SharePoint provides it (`initializeIcons("/fonts/")`).
+    if (url.pathname.startsWith("/fonts/"))
+      return route.fulfill({
+        path: path.join(FONTS, path.basename(url.pathname)),
+      });
     return route.fulfill({
       contentType: "text/html",
       body: '<!doctype html><html><head><link rel="stylesheet" href="/app.css"></head><body style="margin:0"><div id="root"></div><script src="/app.js"></script></body></html>',

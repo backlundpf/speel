@@ -19,6 +19,8 @@
     "SharePointFullPage"
   ],
   "supportsThemeVariants": true,
+  // Full-width sections: the app fills the page width (24–32px side padding in the scss).
+  "supportsFullBleed": true,
 
   "preconfiguredEntries": [
     {
