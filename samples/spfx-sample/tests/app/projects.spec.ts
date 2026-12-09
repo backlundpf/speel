@@ -133,3 +133,79 @@ for (const bad of ["abc", "0", "1.5"]) {
     expect(await historyAdded(page)).toBe(0);
   });
 }
+
+/** What still points at a project: its tasks, milestones and files, and every comment (the
+ *  fixture's only comment is on an Intranet refresh task). */
+const recordsOf = (page: import("@playwright/test").Page, projectId: number) =>
+  page.evaluate(async (id) => {
+    type Row = { ProjectId?: number | null };
+    type Set = { toArrayAsync(): Promise<Row[]> };
+    const ctx = (
+      window as unknown as {
+        __ctx: Record<
+          "tasks" | "milestones" | "artifacts" | "taskComments",
+          Set
+        >;
+      }
+    ).__ctx;
+    const mine = async (set: Set) =>
+      (await set.toArrayAsync()).filter((r) => r.ProjectId === id).length;
+    return {
+      tasks: await mine(ctx.tasks),
+      milestones: await mine(ctx.milestones),
+      files: await mine(ctx.artifacts),
+      comments: (await ctx.taskComments.toArrayAsync()).length,
+    };
+  }, projectId);
+
+test("deleting a project takes its tasks, comments, milestones and files", async ({
+  page,
+}) => {
+  await openApp(page, "");
+  expect(await recordsOf(page, 1)).toEqual({
+    tasks: 4,
+    milestones: 2,
+    files: 1,
+    comments: 1,
+  });
+  await rowOf(page, "Intranet refresh")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  const ask = page.getByRole("dialog", { name: "Delete project?" });
+  await expect(ask).toContainText("tasks, milestones and files");
+  await ask.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Project deleted")).toBeVisible();
+  expect(await recordsOf(page, 1)).toEqual({
+    tasks: 0,
+    milestones: 0,
+    files: 0,
+    comments: 0,
+  });
+  // Another project's records are untouched.
+  expect((await recordsOf(page, 2)).tasks).toBe(1);
+});
+
+test("a project delete that fails removes none of its records", async ({
+  page,
+}) => {
+  await openApp(page, "");
+  await page.evaluate(() => {
+    (
+      window as unknown as { __provider: { failDeletes: boolean } }
+    ).__provider.failDeletes = true;
+  });
+  await rowOf(page, "Intranet refresh")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Delete project?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("Delete failed")).toBeVisible();
+  expect(await recordsOf(page, 1)).toEqual({
+    tasks: 4,
+    milestones: 2,
+    files: 1,
+    comments: 1,
+  });
+});

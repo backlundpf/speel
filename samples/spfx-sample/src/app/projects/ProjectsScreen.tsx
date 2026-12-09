@@ -19,7 +19,8 @@ import { useAppRoute } from "../useAppRoute";
 import { HEALTH_LABEL, projectHealth } from "./health";
 import { PROJECT_SECTIONS } from "./projectForm";
 import { ProjectWorkspace } from "../workspace/ProjectWorkspace";
-import { errMsg } from "../shared/errors";
+import { useConfirmDelete } from "../shared/useConfirmDelete";
+import { deleteProjectAsync } from "./deleteProject";
 import { hrefWith } from "../shared/href";
 
 const OPEN_STATUSES = ["Planning", "Active", "On Hold"];
@@ -73,7 +74,8 @@ const Portfolio: React.FC = () => {
   const ui = useSpeelUI();
   const db = useSpeelContext();
   const identity = useIdentity();
-  const { toast, tasks, showForm, confirm } = useOverlays();
+  const { toast, showForm } = useOverlays();
+  const confirmDelete = useConfirmDelete();
   const [, navigate] = useAppRoute();
   const [{ g }, setGroup] = useUrlState({ g: urlString() });
   const grouping: Grouping = isGrouping(g) ? g : "none";
@@ -130,32 +132,17 @@ const Portfolio: React.FC = () => {
       reload();
     }
   };
-  // Deleting asks first, and goes through its own scope: if the save fails, nothing is left
-  // pending on the shared context for the next unrelated save to carry out.
+  // Deleting asks first, and takes the project's tasks, milestones and files with it in one
+  // scoped save — all of them or none.
   const removeProject = async (p: Project): Promise<void> => {
-    const ok = await confirm({
+    const deleted = await confirmDelete({
       title: "Delete project?",
-      message: `"${p.Title ?? "This project"}" goes to the site recycle bin.`,
-      confirmText: "Delete",
-      destructive: true,
+      message: `"${p.Title ?? "This project"}" and its tasks, milestones and files go to the site recycle bin.`,
+      label: "Deleting project…",
+      run: (scope) => deleteProjectAsync(scope, idOf(p)),
+      done: "Project deleted",
     });
-    if (!ok) return;
-    try {
-      await tasks.run(
-        async () => {
-          const scope = db.createScope();
-          const row = await scope.set(Project).findAsync(idOf(p));
-          if (!row) return; // already gone
-          scope.set(Project).remove(row);
-          await scope.saveChangesAsync();
-        },
-        { label: "Deleting project…", blocking: true },
-      );
-      toast.success("Project deleted");
-      reload();
-    } catch (e) {
-      toast.error(errMsg(e), { title: "Delete failed" });
-    }
+    if (deleted) reload();
   };
   if (views.loading) return null; // the store decides the layout; do not flash the default
 
