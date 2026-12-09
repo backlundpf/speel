@@ -1,5 +1,23 @@
 # @speel/react
 
+## 0.1.0-beta.9
+
+### Minor Changes
+
+- aa66b1a: `ButtonProps.ariaCurrent` marks a button as the current item of a set (`aria-current`) — the
+  open screen in an app's navigation bar. Both skins render it; a custom adapter's `Button`
+  should pass it through.
+
+### Patch Changes
+
+- 5dc4837: A form whose save fails no longer leaves its changes staged on the shared context. A
+  draft the form added is dropped, and edits it wrote onto a tracked row (columns and
+  navigations) are put back, so the next unrelated save does not send them. A row the form
+  attached is untracked again. The form keeps the typed values, so saving again retries. A
+  draft the caller added itself stays Added.
+- @speel/core@0.1.0-beta.9
+  - @speel/identity@0.1.0-beta.9
+
 ## 0.1.0-beta.8
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @speel/pnpjs
 
+## 0.1.0-beta.9
+
+### Patch Changes
+
+- @speel/core@0.1.0-beta.9
+  - @speel/identity@0.1.0-beta.9
+  - @speel/migrations@0.1.0-beta.9
+
 ## 0.1.0-beta.8
 
 ### Minor Changes
