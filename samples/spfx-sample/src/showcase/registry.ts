@@ -86,7 +86,6 @@ export const FEATURES: readonly FeatureEntry[] = [
     title: "Project form",
     capabilities: [
       { pkg: "@speel/react", api: "useOverlays().showForm (sections, modes)" },
-      { pkg: "@speel/react", api: "showDocumentForm (file upload)" },
       {
         pkg: "@speel/core",
         api: "hasValidation, conditional isRequired, isEnabled",
@@ -104,7 +103,121 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-react/docs/surfaces.md",
       "packages/speel-core/docs/forms.md",
       "packages/speel-core/docs/selection.md",
+    ],
+  },
+  {
+    id: "workspace.sections",
+    title: "Project sections and links",
+    capabilities: [
+      {
+        pkg: "@speel/react",
+        api: "useUrlState (history push for places, replace for corrections)",
+      },
+      { pkg: "@speel/react", api: "ButtonProps.ariaCurrent" },
+    ],
+    docs: ["packages/speel-react/docs/url-state.md"],
+  },
+  {
+    id: "workspace.overview",
+    title: "Project overview",
+    capabilities: [
+      { pkg: "@speel/react", api: "SpeelForm (inline view → edit, sections)" },
+      {
+        pkg: "@speel/core",
+        api: "where(Id eq) — asks storage, so a deleted project is not shown",
+      },
+    ],
+    docs: [
+      "packages/speel-react/docs/forms.md",
+      "packages/speel-core/docs/querying.md",
+    ],
+  },
+  {
+    id: "tasks.list",
+    title: "Task list",
+    capabilities: [
+      {
+        pkg: "@speel/react",
+        api: "SpeelEntityTable query (where, orderBy), search, Excel export",
+      },
+      { pkg: "@speel/core", api: "@ManyToOne to Principal (Assigned to)" },
+      {
+        pkg: "@speel/core",
+        api: "createScope (delete a task with its comments)",
+      },
+    ],
+    docs: [
+      "packages/speel-react/docs/tables.md",
+      "packages/speel-core/docs/relationships.md",
+      "packages/speel-core/docs/scopes.md",
+    ],
+  },
+  {
+    id: "task.detail",
+    title: "Task detail and comments",
+    capabilities: [
+      { pkg: "@speel/react", api: "SpeelPanel (content variant)" },
+      { pkg: "@speel/react", api: "SpeelForm (inline view → edit)" },
+      {
+        pkg: "@speel/core",
+        api: "include(c => c.Author) (system person field)",
+      },
+      { pkg: "@speel/core", api: "createScope (insert a comment)" },
+    ],
+    docs: [
+      "packages/speel-react/docs/surfaces.md",
+      "packages/speel-core/docs/loading.md",
+      "packages/speel-core/docs/scopes.md",
+    ],
+  },
+  {
+    id: "tasks.board",
+    title: "Task board",
+    capabilities: [
+      { pkg: "@speel/core", api: "where + include (Assigned to)" },
+      {
+        pkg: "@speel/core",
+        api: "createScope: a tracked status change saved on its own",
+      },
+      { pkg: "@speel/core", api: "ctx.entry(e).reload() after a scope save" },
+      { pkg: "@speel/react", api: "adapter Menu (keyboard move), IconButton" },
+    ],
+    docs: [
+      "packages/speel-core/docs/scopes.md",
+      "packages/speel-core/docs/saving.md",
+      "packages/speel-core/docs/relationships.md",
+    ],
+  },
+  {
+    id: "milestones.table",
+    title: "Milestones",
+    capabilities: [
+      { pkg: "@speel/core", api: "@Entity / field decorators (Milestone)" },
+      {
+        pkg: "@speel/core",
+        api: "conditional required (Actual date once Complete)",
+      },
+      { pkg: "@speel/react", api: "SpeelEntityTable query (orderBy)" },
+    ],
+    docs: [
+      "packages/speel-core/docs/modeling.md",
+      "packages/speel-react/docs/tables.md",
+    ],
+  },
+  {
+    id: "files.library",
+    title: "Project files",
+    capabilities: [
+      { pkg: "@speel/core", api: "SpeelDocument (document library entity)" },
+      {
+        pkg: "@speel/react",
+        api: "showDocumentForm (upload, Folder placement via FileDirRef)",
+      },
+      { pkg: "@speel/react", api: "SpeelEntityTable custom columns" },
+    ],
+    docs: [
       "packages/speel-core/docs/files.md",
+      "packages/speel-react/docs/forms.md",
     ],
   },
 ];

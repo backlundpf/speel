@@ -265,10 +265,22 @@ export class ProjectDashboardPage {
     return this.page.getByText(text, { exact: true });
   }
 
-  /** The clickable title cell (opens the view modal). The column renders a `ui.Link` with
-   *  the project's `?project=` href, so it is a real <a> — a link, not a button. */
+  /** The clickable title cell (opens the project's workspace). The column renders a `ui.Link`
+   *  with the project's `?project=` href, so it is a real <a> — a link, not a button. */
   titleLink(title: string): Locator {
     return this.page.getByRole("link", { name: title, exact: true });
+  }
+  /** An open project's workspace heading. */
+  workspaceHeading(title: string): Locator {
+    return this.page.getByRole("heading", { name: title, exact: true });
+  }
+  /** The workspace's section navigation. */
+  workspaceSections(): Locator {
+    return this.page.getByRole("navigation", { name: "Project sections" });
+  }
+  /** The workspace's way back to the portfolio. */
+  allProjectsLink(): Locator {
+    return this.page.getByRole("link", { name: "All projects", exact: true });
   }
   /** A per-row action icon button ('View' | 'Edit' | 'Delete'). */
   rowAction(title: string, action: "View" | "Edit" | "Delete"): Locator {

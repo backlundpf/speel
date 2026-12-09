@@ -4,6 +4,8 @@ import { Project } from "../../../entities/Project";
 import { Programs } from "../../../entities/Programs";
 import { Tags } from "../../../entities/Tags";
 import { Customer } from "../../../entities/Customer";
+import { Tasks, type TaskStatus } from "../../../entities/Tasks";
+import { Milestone, type MilestoneStatus } from "../../../entities/Milestone";
 
 // People-field slots (Owner / Reviewers), filled from the people in the site's
 // Members group in order (repeating when it has fewer than five), or the
@@ -105,6 +107,51 @@ const PROJECTS: ProjectSeed[] = [
   },
 ];
 
+/** Every seeded project's workspace: a few tasks across the board, two milestones. */
+const TASK_SEEDS: {
+  Title: string;
+  Status: TaskStatus;
+  daysOut: number;
+  hours: number;
+  assign?: UserSlot;
+}[] = [
+  {
+    Title: "Kick-off",
+    Status: "Done",
+    daysOut: -10,
+    hours: 2,
+    assign: "user1",
+  },
+  {
+    Title: "Requirements",
+    Status: "In Progress",
+    daysOut: 5,
+    hours: 8,
+    assign: "user2",
+  },
+  { Title: "Vendor sign-off", Status: "Blocked", daysOut: 12, hours: 1 },
+  { Title: "Build", Status: "To Do", daysOut: 20, hours: 24, assign: "user3" },
+  { Title: "Review", Status: "To Do", daysOut: 30, hours: 4 },
+];
+const MILESTONE_SEEDS: {
+  Title: string;
+  Status: MilestoneStatus;
+  plannedDaysOut: number;
+  actualDaysOut?: number;
+  Significant: boolean;
+}[] = [
+  {
+    Title: "Scope agreed",
+    Status: "Complete",
+    plannedDaysOut: -7,
+    actualDaysOut: -6,
+    Significant: false,
+  },
+  { Title: "Launch", Status: "Planned", plannedDaysOut: 45, Significant: true },
+];
+
+const inDays = (n: number): Date => new Date(Date.now() + n * 86_400_000);
+
 /** Idempotently create the named lookup rows (Programs/Tags) and return Title → Id. */
 async function ensureLookups<T extends { Id?: number; Title?: string | null }>(
   ctx: ProjectDashboardContext,
@@ -132,7 +179,8 @@ async function ensureLookups<T extends { Id?: number; Title?: string | null }>(
 }
 
 /**
- * Seed the Project Dashboard's live lists with demo Programs, Tags, Customers, and Projects.
+ * Seed the Project Dashboard's live lists with demo Programs, Tags, Customers, Projects, and
+ * each project's tasks and milestones.
  * Idempotent by Title (re-running won't duplicate). Requires the lists to exist —
  * run migrations first. Exposed on `window.pd.seed()`. People fields are
  * filled from the site's Members group.
@@ -233,6 +281,53 @@ export function buildSeed(
       await ctx.saveChangesAsync();
       console.log(
         `  created ${created} project(s); ${PROJECTS.length - created} already existed.`,
+      );
+
+      // 4. Workspaces: an Objective, tasks and milestones for each seeded project that has
+      // none yet (idempotent per project and per kind).
+      const seededTitles = new Set(PROJECTS.map((s) => s.Title));
+      const withTasks = new Set(
+        (await ctx.tasks.toArrayAsync()).map((t) => t.ProjectId),
+      );
+      const withMilestones = new Set(
+        (await ctx.milestones.toArrayAsync()).map((m) => m.ProjectId),
+      );
+      let filled = 0;
+      for (const p of await ctx.projects.toArrayAsync()) {
+        if (!p.Title || !seededTitles.has(p.Title) || p.Id == null) continue;
+        const needsTasks = !withTasks.has(p.Id);
+        const needsMilestones = !withMilestones.has(p.Id);
+        if (!p.Objective || needsTasks || needsMilestones) filled++;
+        if (!p.Objective)
+          p.Objective = `Deliver ${p.Title} by its due date, within budget.`;
+        if (needsTasks)
+          for (const t of TASK_SEEDS) {
+            const task = new Tasks();
+            task.Title = t.Title;
+            task.Status = t.Status;
+            task.DueDate = inDays(t.daysOut);
+            task.EstimateHours = t.hours;
+            task.ProjectId = p.Id;
+            const who = t.assign ? userId[t.assign] : undefined;
+            if (who != null) task.AssignedToId = who;
+            ctx.tasks.add(task);
+          }
+        if (needsMilestones)
+          for (const m of MILESTONE_SEEDS) {
+            const ms = new Milestone();
+            ms.Title = m.Title;
+            ms.Status = m.Status;
+            ms.PlannedDate = inDays(m.plannedDaysOut);
+            if (m.actualDaysOut != null)
+              ms.ActualDate = inDays(m.actualDaysOut);
+            ms.Significant = m.Significant;
+            ms.ProjectId = p.Id;
+            ctx.milestones.add(ms);
+          }
+      }
+      await ctx.saveChangesAsync();
+      console.log(
+        `  filled ${filled} project workspace(s); the rest had theirs.`,
       );
     } finally {
       console.groupEnd();

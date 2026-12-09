@@ -25,31 +25,90 @@ const day = 24 * 60 * 60 * 1000;
 // The fake provider stores TYPED records, so a date column holds a Date.
 const inDays = (n: number): Date => new Date(Date.now() + n * day);
 
-/** The fake, plus a switch a test flips to make every delete fail as a network error would. */
+/** The fake, plus switches a test flips to make every write of one kind fail as a network
+ *  error would, to slow writes down, or to make reads fail once a write has landed. */
 class FlakyProvider extends FakeStorageProvider {
   failDeletes = false;
-  override executeBatchAsync(
+  failUpdates = false;
+  failInserts = false;
+  /** A list title: each delete in it fails on its own inside the batch (as SharePoint
+   *  reports a locked file), while the batch's other operations go through. */
+  failDeletesIn: string | null = null;
+  /** Each write batch first waits the next delay (ms) taken from this queue. */
+  writeDelays: number[] = [];
+  /** Once a write succeeds, every read fails: a save that lands while its refresh does not. */
+  failReadsAfterWrite = false;
+  /** Set by `failReadsAfterWrite`; a test clears it to read storage back. */
+  readsFail = false;
+  private readGate<T>(read: () => Promise<T>): Promise<T> {
+    return this.readsFail
+      ? Promise.reject(new Error("Simulated network failure"))
+      : read();
+  }
+  override getItemsByIdsAsync(
+    ...args: Parameters<FakeStorageProvider["getItemsByIdsAsync"]>
+  ): ReturnType<FakeStorageProvider["getItemsByIdsAsync"]> {
+    return this.readGate(() => super.getItemsByIdsAsync(...args));
+  }
+  override getItemsPagedAsync(
+    ...args: Parameters<FakeStorageProvider["getItemsPagedAsync"]>
+  ): ReturnType<FakeStorageProvider["getItemsPagedAsync"]> {
+    return this.readGate(() => super.getItemsPagedAsync(...args));
+  }
+  override executeReadBatchAsync(
+    ...args: Parameters<FakeStorageProvider["executeReadBatchAsync"]>
+  ): ReturnType<FakeStorageProvider["executeReadBatchAsync"]> {
+    return this.readGate(() => super.executeReadBatchAsync(...args));
+  }
+  override async executeBatchAsync(
     ...args: Parameters<FakeStorageProvider["executeBatchAsync"]>
   ): ReturnType<FakeStorageProvider["executeBatchAsync"]> {
     const [ops] = args;
-    if (this.failDeletes && ops.some((op) => op.kind === "delete"))
-      return Promise.reject(new Error("Simulated network failure"));
-    return super.executeBatchAsync(...args);
+    for (const op of ops)
+      if (op.kind === "delete" && op.list.value === this.failDeletesIn)
+        this.failOn(op.clientToken, {
+          status: 423,
+          body: { error: { message: "The file is locked for editing." } },
+        });
+    const failing = (kind: string): boolean =>
+      ops.some((op) => op.kind === kind);
+    if (
+      (this.failDeletes && failing("delete")) ||
+      (this.failUpdates && failing("update")) ||
+      (this.failInserts && failing("insert"))
+    )
+      throw new Error("Simulated network failure");
+    const delay = this.writeDelays.shift();
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    const results = await super.executeBatchAsync(...args);
+    if (this.failReadsAfterWrite) this.readsFail = true;
+    return results;
   }
 }
 
 const provider = new FlakyProvider();
-const projects = { kind: "title", value: "Projects" } as const;
-const programs = { kind: "title", value: "Programs" } as const;
+const title = (value: string) => ({ kind: "title", value }) as const;
+const projects = title("Projects");
+const programs = title("Programs");
+// Avery is both a site user (person columns, comment authors) and the identity user.
+provider.seedPrincipal({
+  Id: 7,
+  Title: "Avery Park",
+  LoginName: "i:0#.f|membership|avery@contoso.com",
+  Email: "avery@contoso.com",
+  PrincipalType: 1,
+});
 const programId = provider.seedRow(programs, { Title: "Northwind rollout" });
 const base = { Priority: "Medium", ProgramId: programId };
-provider.seedRow(projects, {
+const intranet = provider.seedRow(projects, {
   ...base,
   Title: "Intranet refresh",
+  Objective: "Replace the intranet home page",
   Status: "Active",
+  OwnerId: 7,
   DueDate: inDays(30),
 });
-provider.seedRow(projects, {
+const vendor = provider.seedRow(projects, {
   ...base,
   Title: "Vendor audit",
   Status: "Active",
@@ -61,6 +120,68 @@ provider.seedRow(projects, {
   Status: "Complete",
   DueDate: inDays(-60),
   Budget: 1000,
+});
+
+// The Intranet refresh workspace: tasks in every board column, a comment, two milestones and
+// a file in a folder. Vendor audit has one task, so a query that forgets its project filter
+// shows it.
+const tasks = title("Tasks");
+provider.seedRow(tasks, {
+  Title: "Draft wireframes",
+  Status: "Done",
+  ProjectId: intranet,
+});
+const buildHome = provider.seedRow(tasks, {
+  Title: "Build home page",
+  Status: "In Progress",
+  AssignedToId: 7,
+  DueDate: inDays(5),
+  ProjectId: intranet,
+});
+provider.seedRow(tasks, {
+  Title: "Content audit",
+  Status: "To Do",
+  DueDate: inDays(-2),
+  ProjectId: intranet,
+});
+provider.seedRow(tasks, {
+  Title: "Accessibility review",
+  Status: "Blocked",
+  ProjectId: intranet,
+});
+provider.seedRow(tasks, {
+  Title: "Collect contracts",
+  Status: "To Do",
+  ProjectId: vendor,
+});
+provider.seedRow(title("TaskComments"), {
+  Body: "Header is done",
+  TaskId: buildHome,
+  AuthorId: 7,
+  Created: inDays(-1),
+});
+const milestones = title("Milestones");
+provider.seedRow(milestones, {
+  Title: "Design sign-off",
+  Status: "Complete",
+  PlannedDate: inDays(-10),
+  ActualDate: inDays(-9),
+  Significant: true,
+  ProjectId: intranet,
+});
+provider.seedRow(milestones, {
+  Title: "Go live",
+  Status: "Planned",
+  PlannedDate: inDays(25),
+  Significant: true,
+  ProjectId: intranet,
+});
+provider.seedRow(title("ProjectArtifacts"), {
+  Title: "Brief",
+  FileLeafRef: "brief.docx",
+  FileDirRef: "/sites/x/ProjectArtifacts/Specs",
+  FileRef: "/sites/x/ProjectArtifacts/Specs/brief.docx",
+  ProjectId: intranet,
 });
 
 const ctx = initSpeelDbContext(ProjectDashboardContext, (b) =>

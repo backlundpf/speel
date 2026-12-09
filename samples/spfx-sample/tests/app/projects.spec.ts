@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openApp } from "./harness";
+import { historyAdded, openApp, trackHistory } from "./harness";
 
 test("the default view lists open projects and leaves completed ones out", async ({
   page,
@@ -28,9 +28,10 @@ test("an overdue project reads Late", async ({ page }) => {
   await expect(row.getByText("Late", { exact: true })).toBeVisible();
 });
 
-test("a link to a project that does not exist opens the portfolio, not a dialog", async ({
+test("a link to a project that does not exist opens the portfolio, and Back leaves", async ({
   page,
 }) => {
+  await trackHistory(page);
   await openApp(page, "?project=999");
   await expect(
     page
@@ -38,15 +39,15 @@ test("a link to a project that does not exist opens the portfolio, not a dialog"
       .getByText("Intranet refresh"),
   ).toBeVisible();
   await expect(page).not.toHaveURL(/project=/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Dropped in place: no history entry for Back to return to the bad link through.
+  expect(await historyAdded(page)).toBe(0);
 });
 
 test("a link to a project opens it", async ({ page }) => {
   await openApp(page, "?project=1");
-  // Attached rather than visible: Fluent's modal root has no box of its own off SharePoint.
   await expect(
-    page.getByRole("dialog", { name: "Intranet refresh" }),
-  ).toBeAttached();
+    page.getByRole("heading", { name: "Intranet refresh" }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/project=1/);
 });
 
@@ -123,10 +124,117 @@ for (const bad of ["abc", "0", "1.5"]) {
   test(`a project link that cannot name a project (?project=${bad}) is dropped`, async ({
     page,
   }) => {
+    await trackHistory(page);
     await openApp(page, `?project=${bad}`);
     await expect(
       page.getByRole("button", { name: "New project" }),
     ).toBeVisible();
     await expect(page).not.toHaveURL(/project=/);
+    expect(await historyAdded(page)).toBe(0);
   });
 }
+
+/** What still points at a project: its tasks, milestones and files, and every comment (the
+ *  fixture's only comment is on an Intranet refresh task). */
+const recordsOf = (page: import("@playwright/test").Page, projectId: number) =>
+  page.evaluate(async (id) => {
+    type Row = { ProjectId?: number | null };
+    type Set = { toArrayAsync(): Promise<Row[]> };
+    const ctx = (
+      window as unknown as {
+        __ctx: Record<
+          "tasks" | "milestones" | "artifacts" | "taskComments",
+          Set
+        >;
+      }
+    ).__ctx;
+    const mine = async (set: Set) =>
+      (await set.toArrayAsync()).filter((r) => r.ProjectId === id).length;
+    return {
+      tasks: await mine(ctx.tasks),
+      milestones: await mine(ctx.milestones),
+      files: await mine(ctx.artifacts),
+      comments: (await ctx.taskComments.toArrayAsync()).length,
+    };
+  }, projectId);
+
+test("deleting a project takes its tasks, comments, milestones and files", async ({
+  page,
+}) => {
+  await openApp(page, "");
+  expect(await recordsOf(page, 1)).toEqual({
+    tasks: 4,
+    milestones: 2,
+    files: 1,
+    comments: 1,
+  });
+  await rowOf(page, "Intranet refresh")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  const ask = page.getByRole("dialog", { name: "Delete project?" });
+  await expect(ask).toContainText("tasks, milestones and files");
+  await ask.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Project deleted")).toBeVisible();
+  expect(await recordsOf(page, 1)).toEqual({
+    tasks: 0,
+    milestones: 0,
+    files: 0,
+    comments: 0,
+  });
+  // Another project's records are untouched.
+  expect((await recordsOf(page, 2)).tasks).toBe(1);
+});
+
+test("a project delete that fails removes none of its records", async ({
+  page,
+}) => {
+  await openApp(page, "");
+  await page.evaluate(() => {
+    (
+      window as unknown as { __provider: { failDeletes: boolean } }
+    ).__provider.failDeletes = true;
+  });
+  await rowOf(page, "Intranet refresh")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Delete project?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("Delete failed")).toBeVisible();
+  expect(await recordsOf(page, 1)).toEqual({
+    tasks: 4,
+    milestones: 2,
+    files: 1,
+    comments: 1,
+  });
+});
+
+test("a project whose file cannot be deleted is kept, so the file is not orphaned", async ({
+  page,
+}) => {
+  await openApp(page, "");
+  await page.evaluate(() => {
+    (
+      window as unknown as { __provider: { failDeletesIn: string | null } }
+    ).__provider.failDeletesIn = "ProjectArtifacts";
+  });
+  await rowOf(page, "Intranet refresh")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Delete project?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("Delete failed")).toBeVisible();
+  const projectStillThere = await page.evaluate(async () => {
+    const ctx = (
+      window as unknown as {
+        __ctx: { projects: { toArrayAsync(): Promise<{ Id?: number }[]> } };
+      }
+    ).__ctx;
+    return (await ctx.projects.toArrayAsync()).some((p) => p.Id === 1);
+  });
+  expect(projectStillThere).toBe(true);
+  expect((await recordsOf(page, 1)).files).toBe(1);
+});

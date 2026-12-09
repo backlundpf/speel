@@ -3,7 +3,7 @@
 Four layers:
 
 - **Unit** (`tests/helpers/*.spec.ts`, `tests/unit/*.spec.ts`) — pure logic (`env`, `totp`, the
-  app's route and health rules, the showcase registry and its import boundary). No browser, no
+  app's route, health, board and folder rules, the showcase registry and its import boundary). No browser, no
   tenant.
   Run: `npm run test:unit`
 - **Layout** (`tests/layout/*.spec.ts`) — both table skins' real layout and line boxes in
@@ -12,7 +12,12 @@ Four layers:
 - **App** (`tests/app/*.spec.ts`) — the tracker itself, offline: `app/appFixture.tsx` renders
   the real app (with the showcase layer) over in-memory providers — core's
   `FakeStorageProvider`, identity's `FakeIdentityProvider`, settings in localStorage — served at
-  `http://app.test/` so URL state behaves as on SharePoint. No tenant, no serve. Run:
+  `http://app.test/` so URL state behaves as on SharePoint. The fixture seeds a portfolio and
+  one full workspace (Intranet refresh: tasks in every board column, a comment, milestones, a
+  file), and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
+  `failInserts`, or `failDeletesIn` for one list's deletes inside an otherwise good batch),
+  slow them (`writeDelays`), or fail reads once a write lands (`failReadsAfterWrite`), and
+  `window.__ctx`. No tenant, no serve. Run:
   `npm run test:app` (builds the Tailwind CSS first); also the last step of the root
   `npm run verify`.
 - **E2E** (`tests/*.spec.ts`) — opens one of the web part pages under `SP_BASE_URL`

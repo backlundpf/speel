@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { projectHealth } from "../../src/app/projects/health";
+import { dueState, projectHealth } from "../../src/app/projects/health";
 
 const today = new Date(2026, 11, 8, 15, 30); // mid-afternoon: health compares dates, not times
 const due = (y: number, m: number, d: number): Date => new Date(y, m - 1, d);
@@ -39,5 +39,28 @@ test.describe("projectHealth", () => {
     expect(
       projectHealth({ Status: "Active", DueDate: due(2026, 12, 23) }, today),
     ).toBe("on-track");
+  });
+});
+
+test.describe("dueState", () => {
+  test("done wins over any date", () => {
+    expect(dueState(due(2026, 11, 1), true, today)).toBe("done");
+  });
+
+  test("no date and not done has no state", () => {
+    expect(dueState(null, false, today)).toBe("none");
+  });
+
+  test("yesterday is late", () => {
+    expect(dueState(due(2026, 12, 7), false, today)).toBe("late");
+  });
+
+  test("today is due soon", () => {
+    expect(dueState(due(2026, 12, 8), false, today)).toBe("due-soon");
+  });
+
+  test("14 days out is due soon, 15 is on track", () => {
+    expect(dueState(due(2026, 12, 22), false, today)).toBe("due-soon");
+    expect(dueState(due(2026, 12, 23), false, today)).toBe("on-track");
   });
 });

@@ -86,7 +86,9 @@ It returns an `EntityForm` handle with the following consumer-visible members:
 On submit, `useEntityForm` runs `beforeSubmit` (if provided), calls `ctx.set().add()`
 in create mode, applies the draft values back onto the entity with `applyValuesToEntity`,
 then calls `ctx.saveChangesAsync()`. Save failures are caught and surfaced as
-`submitError`; `onSaved` is called on success.
+`submitError`, and what the submit staged is undone (a draft it added is dropped, a
+row's values are put back); the form keeps the typed values, so Save again retries.
+`onSaved` is called on success.
 
 **Validation** runs on every change and on submit via `buildFormErrors` (see
 [core forms.md](../../speel-core/docs/forms.md) for the rule pipeline). The result
@@ -242,5 +244,6 @@ membership on the entity, and core relationship fixup re-parents the children on
 - **`useEntityForm` must be inside `SpeelProvider`.** It calls `useSpeelContext()` to
   access the `DbContext`. If rendered outside a provider the hook throws immediately.
 
-- **`.Entry` explicit loading is not yet wired.** The EF Core `Entry().Reference().LoadAsync()`
-  analogue is not implemented. Pre-expand navigations before passing the entity to the form.
+- **A failed save leaves nothing staged, but only for what the form staged.** A draft the
+  caller had already added stays Added (it is the caller's to drop), and with a custom
+  `onSubmit` the caller owns persistence and its failures.

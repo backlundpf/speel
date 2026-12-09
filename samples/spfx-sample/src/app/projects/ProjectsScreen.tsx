@@ -15,10 +15,13 @@ import {
 import { SHARED_VIEWS_LIST } from "@speel/core";
 import { list } from "@speel/identity";
 import { Project } from "../../entities/Project";
-import { ProjectArtifact } from "../../entities/ProjectArtifact";
 import { useAppRoute } from "../useAppRoute";
 import { HEALTH_LABEL, projectHealth } from "./health";
 import { PROJECT_SECTIONS } from "./projectForm";
+import { ProjectWorkspace } from "../workspace/ProjectWorkspace";
+import { useConfirmDelete } from "../shared/useConfirmDelete";
+import { deleteProjectAsync } from "./deleteProject";
+import { hrefWith } from "../shared/href";
 
 const OPEN_STATUSES = ["Planning", "Active", "On Hold"];
 
@@ -55,15 +58,9 @@ const isGrouping = (g: string | null): g is Grouping =>
   g !== null && g in GROUPINGS;
 
 /** This page's URL naming one project, so a title opened in a new tab, or copied, lands on
- *  the app with that project open. */
-const projectHref = (id: number): string => {
-  const url = new URL(window.location.href);
-  url.searchParams.set("project", String(id));
-  return url.toString();
-};
-
-const errMsg = (e: unknown): string =>
-  e instanceof Error ? e.message : String(e);
+ *  that project's workspace. */
+const projectHref = (id: number): string =>
+  hrefWith({ project: String(id), tab: null });
 
 const toolbarRow: React.CSSProperties = {
   display: "flex",
@@ -72,13 +69,14 @@ const toolbarRow: React.CSSProperties = {
   gap: 12,
 };
 
-/** The portfolio: every project, in saved views, with the project form behind each row. */
-export const ProjectsScreen: React.FC = () => {
+/** The portfolio: every project, in saved views, each opening its workspace. */
+const Portfolio: React.FC = () => {
   const ui = useSpeelUI();
   const db = useSpeelContext();
   const identity = useIdentity();
-  const { toast, tasks, showForm, showDocumentForm, confirm } = useOverlays();
-  const [route, navigate] = useAppRoute();
+  const { toast, showForm } = useOverlays();
+  const confirmDelete = useConfirmDelete();
+  const [, navigate] = useAppRoute();
   const [{ g }, setGroup] = useUrlState({ g: urlString() });
   const grouping: Grouping = isGrouping(g) ? g : "none";
   const tableRef = React.useRef<SpeelEntityTableHandle>(null);
@@ -105,44 +103,9 @@ export const ProjectsScreen: React.FC = () => {
 
   const idOf = (p: Project): number => p.Id ?? 0; // a loaded row always has its Id
 
-  // Opening a project names it in the URL for as long as its view is up (`showForm`
-  // resolves when the view closes), so the address bar is always the open project's link.
-  const openProject = (p: Project): void => {
-    navigate({ project: idOf(p) });
-    showForm({
-      surface: "modal",
-      title: p.Title ?? "Project",
-      entity: p,
-      mode: "view",
-      sections: PROJECT_SECTIONS,
-    })
-      .then(() => navigate({ project: undefined }))
-      .catch((e) => toast.error(errMsg(e)));
-  };
-
-  // Arriving with ?project=<id>: load that project and open it. Mount-only on purpose —
-  // after that the URL follows the open view, not the other way round. An id that matches
-  // nothing is dropped quietly; a load that fails says so.
-  React.useEffect(() => {
-    const id = route.project;
-    if (id === undefined) return;
-    let live = true;
-    db.set(Project)
-      .findAsync(id)
-      .then((p) => {
-        if (!live) return;
-        if (p) openProject(p);
-        else navigate({ project: undefined });
-      })
-      .catch((e) => {
-        if (!live) return;
-        toast.error(errMsg(e), { title: "Could not open project" });
-        navigate({ project: undefined });
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
+  // Opening a project is a place to go Back from: the workspace replaces the portfolio.
+  const openProject = (p: Project): void =>
+    navigate({ project: idOf(p), tab: undefined });
 
   const createProject = async (): Promise<void> => {
     const { action } = await showForm({
@@ -169,49 +132,18 @@ export const ProjectsScreen: React.FC = () => {
       reload();
     }
   };
-  // Deleting asks first, and goes through its own scope: if the save fails, nothing is left
-  // pending on the shared context for the next unrelated save to carry out.
+  // Deleting asks first, and takes the project's tasks, milestones and files with it in one
+  // scoped save; the project goes last, only once all of them have.
   const removeProject = async (p: Project): Promise<void> => {
-    const ok = await confirm({
+    const deleted = await confirmDelete({
       title: "Delete project?",
-      message: `"${p.Title ?? "This project"}" goes to the site recycle bin.`,
-      confirmText: "Delete",
-      destructive: true,
+      message: `"${p.Title ?? "This project"}" and its tasks, milestones and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
+      label: "Deleting project…",
+      run: (scope) => deleteProjectAsync(scope, idOf(p)),
+      done: "Project deleted",
     });
-    if (!ok) return;
-    try {
-      await tasks.run(
-        async () => {
-          const scope = db.createScope();
-          const row = await scope.set(Project).findAsync(idOf(p));
-          if (!row) return; // already gone
-          scope.set(Project).remove(row);
-          await scope.saveChangesAsync();
-        },
-        { label: "Deleting project…", blocking: true },
-      );
-      toast.success("Project deleted");
-      reload();
-    } catch (e) {
-      toast.error(errMsg(e), { title: "Delete failed" });
-    }
+    if (deleted) reload();
   };
-  const uploadArtifact = async (p: Project): Promise<void> => {
-    // Pre-set nav + FK: the form's lookup displays it without a fetch, and relationship
-    // fixup carries it at save (nav wins).
-    const draft = Object.assign(new ProjectArtifact(), {
-      Project: p,
-      ProjectId: p.Id ?? null,
-    });
-    const { action } = await showDocumentForm({
-      surface: "modal",
-      title: `Add file — ${p.Title ?? ""}`,
-      entity: draft,
-      mode: "create",
-    });
-    if (action === "submit") toast.success("File uploaded");
-  };
-
   if (views.loading) return null; // the store decides the layout; do not flash the default
 
   const today = new Date();
@@ -253,7 +185,7 @@ export const ProjectsScreen: React.FC = () => {
             ? { groupBy: [...GROUPINGS[grouping].fields] }
             : {})}
           columns={(p) => [
-            // The title opens the project in place. It is a real link to this page with
+            // The title opens the project's workspace. It is a real link to this page with
             // ?project=<id>, so the link's own menu (or a middle click) opens it in a new tab.
             p.Title.with({
               render: (r) => (
@@ -284,19 +216,21 @@ export const ProjectsScreen: React.FC = () => {
             onView: openProject,
             onEdit: (p) => void editProject(p),
             onDelete: (p) => void removeProject(p),
-            custom: [
-              {
-                key: "upload-file",
-                iconName: "Upload",
-                title: "Upload file",
-                onClick: (p) => void uploadArtifact(p),
-              },
-            ],
           }}
           emptyMessage="No projects match — try another view, or create one."
           loadingMessage="Loading projects…"
         />
       </div>
     </>
+  );
+};
+
+/** The Projects screen: the portfolio, or — when the URL names one — a project's workspace. */
+export const ProjectsScreen: React.FC = () => {
+  const [route] = useAppRoute();
+  return route.project !== undefined ? (
+    <ProjectWorkspace key={route.project} projectId={route.project} />
+  ) : (
+    <Portfolio />
   );
 };
