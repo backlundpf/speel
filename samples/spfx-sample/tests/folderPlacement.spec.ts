@@ -474,9 +474,11 @@ test("folder placement: a warm principal cache serves the person-column save", a
     // happens to fetch: `uil.save` coming back empty is the only evidence that
     // a warm cache costs no request, and a guardian unrelated background work
     // can fool is not a guardian. So a request counts only when it names a
-    // principal this test is actually writing — both routes into the UIL go
-    // through `siteUserInfoList.items.getById(id)`, which puts the id in the
-    // URL — and pnpjs batches, so the marker is looked for in the body too.
+    // principal this test is actually writing — both routes into the UIL read
+    // `siteUserInfoList/items?$filter=Id eq a or Id eq b …`, which puts the ids
+    // in the query string — and pnpjs batches, so the marker is looked for in
+    // the body too. Only the UIL request's own query is read: a batch body also
+    // carries list reads whose `Id eq` names items, not principals.
     //
     // `uil.include` is the canary that keeps the narrowing honest: it must come
     // back holding exactly the ids under test. Were that URL shape ever to
@@ -501,14 +503,26 @@ test("folder placement: a warm principal cache serves the person-column save", a
         const body = typeof args[1]?.body === "string" ? args[1].body : "";
         const text = url + body;
         if (/SiteUserInfoList/i.test(text)) {
-          const re = /siteuserinfolist\/items\((\d+)\)/gi;
+          // Each UIL request's query, up to the end of its line (a batch body
+          // ends it with " HTTP/1.1"), decoded so `Id+eq+12` reads as `Id eq 12`.
+          const re = /siteuserinfolist\/items\?([^\r\n"']*)/gi;
           let mine = false;
           let m: RegExpExecArray | null;
           while ((m = re.exec(text)) !== null) {
-            const id = Number(m[1]);
-            if (!watched.has(id)) continue;
-            mine = true;
-            if (!uil[phase].includes(id)) uil[phase].push(id);
+            let query = m[1]
+              .replace(/ HTTP\/\d(\.\d)?$/, "")
+              .replace(/\+/g, " ");
+            try {
+              query = decodeURIComponent(query);
+            } catch {
+              /* already decoded */
+            }
+            for (const [, raw] of query.matchAll(/\bId eq (\d+)/g)) {
+              const id = Number(raw);
+              if (!watched.has(id)) continue;
+              mine = true;
+              if (!uil[phase].includes(id)) uil[phase].push(id);
+            }
           }
           if (!mine) foreignUil += 1;
         }
@@ -752,8 +766,9 @@ test("principal probe: PrincipalType census and the live UIL $select", async ({
     // issues a UIL read (the planner does not consult the cache), so it is
     // what puts core's real $select in front of SharePoint. The root add that
     // seeds the row has UIL traffic of its own — the provider's principal
-    // pre-pass, one login resolve per cold id — so requests are attributed by
-    // phase: `uilWriteRequests` while the add saves, `uilRequests` after.
+    // pre-pass, one chunked `Id eq a or Id eq b` login resolve for the cold ids —
+    // so requests are attributed by phase: `uilWriteRequests` while the add
+    // saves, `uilRequests` after. Each is recorded as its decoded query string.
     const uilWriteRequests: string[] = [];
     const uilRequests: string[] = [];
     const uilResponses: string[] = [];
@@ -769,10 +784,19 @@ test("principal probe: PrincipalType census and the live UIL $select", async ({
         const text = url + "\n" + body;
         if (/SiteUserInfoList/i.test(text)) {
           watch = true;
-          const re = /SiteUserInfoList\/items\((\d+)\)(\?[^\s"']*)?/gi;
+          const re = /SiteUserInfoList\/items\?([^\r\n"']*)/gi;
           let m: RegExpExecArray | null;
-          while ((m = re.exec(text)) !== null)
-            (writing ? uilWriteRequests : uilRequests).push(m[0]);
+          while ((m = re.exec(text)) !== null) {
+            let query = m[1]
+              .replace(/ HTTP\/\d(\.\d)?$/, "")
+              .replace(/\+/g, " ");
+            try {
+              query = decodeURIComponent(query);
+            } catch {
+              /* already decoded */
+            }
+            (writing ? uilWriteRequests : uilRequests).push(query);
+          }
         }
       } catch {
         /* instrumentation must never break the run */
@@ -919,8 +943,8 @@ test("principal probe: PrincipalType census and the live UIL $select", async ({
   }
   // The root add's own UIL traffic is the provider's principal pre-pass —
   // `insert` is path-independent: `items.add` stores a dangling person id, so
-  // every id is checked before any API is chosen — one resolve per cold
-  // principal, selecting the UIL's login column (`Name`) and never
+  // every id is checked before any API is chosen — chunked resolves of the cold
+  // principals, selecting the UIL's login column (`Name`) and never
   // PrincipalType. How many there are depends on what the page had already
   // warmed, so the shape is pinned, not the count — and when the page's own
   // traffic pre-warmed every id, this loop runs zero times and pins nothing.
