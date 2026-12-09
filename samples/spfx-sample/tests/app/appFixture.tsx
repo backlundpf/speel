@@ -20,6 +20,7 @@ import { ProjectDashboardContext } from "@/speel/ProjectDashboardContext";
 import { TrackerApp } from "@/app/TrackerApp";
 import { withShowcase } from "@/showcase";
 import { applyThemeTokens } from "@/app/shared/tokens";
+import { fillColumn } from "@/app/shared/frame";
 
 loadTheme(
   createTheme({
@@ -220,7 +221,9 @@ applyThemeTokens(root, getTheme());
 
 // `?host=flex|grid&w=<px>` puts the app in a column of that width whose child is sized to
 // its content unless the app says otherwise: a flex row's item, or a grid item that starts
-// at its own width. How SharePoint's canvas can host a web part.
+// at its own width. How SharePoint's canvas can host a web part. Inside the column sits the
+// web part's own chain: its element (as SPFx creates it, styled only by the web part) and
+// ProjectDashboard's <section> (its module styles, mirrored here).
 const search = new URLSearchParams(window.location.search);
 const host = search.get("host");
 let mount = root;
@@ -231,16 +234,27 @@ if (host === "flex" || host === "grid") {
   column.style.display = host;
   if (host === "grid") column.style.justifyItems = "start";
   root.appendChild(column);
-  mount = column;
+  const webPart = document.createElement("div");
+  webPart.id = "webpart";
+  fillColumn(webPart); // as the web part's render() does
+  column.appendChild(webPart);
+  mount = webPart;
 }
+const section: React.CSSProperties = {
+  width: "100%",
+  minWidth: 0,
+  boxSizing: "border-box",
+};
 
 ReactDOM.render(
   withShowcase(
-    withIdentity ? (
-      <TrackerApp ctx={ctx} identity={identity} />
-    ) : (
-      <TrackerApp ctx={ctx} />
-    ),
+    <section style={section}>
+      {withIdentity ? (
+        <TrackerApp ctx={ctx} identity={identity} />
+      ) : (
+        <TrackerApp ctx={ctx} />
+      )}
+    </section>,
   ),
   mount,
   () => {

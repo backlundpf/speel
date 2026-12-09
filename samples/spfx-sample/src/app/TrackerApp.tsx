@@ -5,6 +5,7 @@ import type { ProjectDashboardContext } from "../speel/ProjectDashboardContext";
 import { useAppHost } from "./host";
 import { AppShell } from "./AppShell";
 import { AppStyles, cx } from "./shared/styles";
+import { useNarrowFlag } from "./shared/frame";
 
 export interface TrackerAppProps {
   ctx: ProjectDashboardContext;
@@ -29,6 +30,8 @@ export const TrackerApp: React.FC<TrackerAppProps> = ({
   peopleSearch,
 }) => {
   const { ui, className } = useAppHost();
+  const frame = React.useRef<HTMLDivElement>(null);
+  useNarrowFlag(frame);
   // The root fills its column whatever hosts it (width 100%, min-width 0): never sized to
   // its content, never pushed wider than the column by a wide table.
   return (
@@ -43,7 +46,7 @@ export const TrackerApp: React.FC<TrackerAppProps> = ({
         {...(identity ? { identity } : {})}
         {...(peopleSearch ? { peopleSearch } : {})}
       >
-        <div className="pt-frame">
+        <div className="pt-frame" ref={frame}>
           <AppShell />
         </div>
       </SpeelProvider>

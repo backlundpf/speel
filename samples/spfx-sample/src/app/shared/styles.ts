@@ -26,8 +26,8 @@ const FONT =
 
 /**
  * The tracker's one stylesheet. Classes are `pt-` prefixed; spacing is 4/8/12/16/24/32 only;
- * secondary text uses the muted-foreground token, never opacity. The one breakpoint is a
- * container width of 720px on `.pt-frame` (the `pt` container).
+ * secondary text uses the muted-foreground token, never opacity. The one breakpoint is an
+ * app width of 720px: `.pt-frame[data-narrow]`, set by `useNarrowFlag` (shared/frame.ts).
  */
 export const APP_CSS = `
 .pt-app {
@@ -39,8 +39,7 @@ export const APP_CSS = `
   line-height: 20px;
   color: ${t.foreground};
 }
-.pt-app *, .pt-layer * { box-sizing: border-box; }
-.pt-frame { container: pt / inline-size; }
+.pt-app * { box-sizing: border-box; }
 
 .pt-header {
   display: flex;
@@ -70,8 +69,8 @@ export const APP_CSS = `
 .pt-meta { font-size: 12px; line-height: 16px; color: ${t.mutedForeground}; }
 .pt-prose { max-width: 72ch; white-space: pre-wrap; margin: 0; }
 .pt-sr-only {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
 
 .pt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -90,9 +89,7 @@ export const APP_CSS = `
 .pt-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
 
 .pt-grid2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
-@container pt (max-width: 720px) {
-  .pt-grid2 { grid-template-columns: minmax(0, 1fr); }
-}
+.pt-frame[data-narrow] .pt-grid2 { grid-template-columns: minmax(0, 1fr); }
 
 .pt-gap-top { margin-top: 12px; }
 .pt-grow { flex: 1 1 auto; min-width: 0; }

@@ -13,6 +13,7 @@ import { useSharePointIdentity } from "@speel/pnpjs";
 import { ProjectDashboardContext } from "../../speel/ProjectDashboardContext";
 import { makeGraphPeopleSearch } from "../../speel/graphPeopleSearch";
 import { applyThemeTokens } from "../../app/shared/tokens";
+import { fillColumn } from "../../app/shared/frame";
 // The showcase layer (feature map + skin picker, off unless ?showcase=1). The app never
 // imports it; delete src/showcase and this import + the withShowcase() call to remove it.
 import { withShowcase } from "../../showcase";
@@ -36,6 +37,9 @@ export default class ProjectDashboardWebPart extends BaseClientSideWebPart<
           ? makeGraphPeopleSearch(this.context)
           : undefined,
       });
+    // The element SPFx gives the web part sits in SharePoint's canvas, which may size it to
+    // its content: make it fill the column (the app's root fills it in turn).
+    fillColumn(this.domElement);
     ReactDom.render(withShowcase(element), this.domElement);
   }
 

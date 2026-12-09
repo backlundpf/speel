@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openApp } from "./harness";
 
-/** The app root's width and its column's, read in one go. */
+/** The app root's width, its column's, and how far anything reaches past the column. */
 const widths = (page: Page) =>
   page.evaluate(() => {
     const app = document.querySelector(".pt-app")!;
@@ -9,6 +9,12 @@ const widths = (page: Page) =>
     return {
       app: app.getBoundingClientRect().width,
       column: column.getBoundingClientRect().width,
+      // Nothing may push the column, or the page, sideways.
+      overflow: Math.max(
+        column.scrollWidth - column.clientWidth,
+        document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
     };
   });
 
@@ -26,16 +32,45 @@ for (const host of ["flex", "grid"] as const) {
           .locator('[data-feature="portfolio.table"]')
           .getByText("Vendor audit"),
       ).toBeVisible();
-      expect((await widths(page)).app).toBeCloseTo(w, 0);
+      const list = await widths(page);
+      expect(list.app).toBeCloseTo(w, 0);
+      expect(list.overflow).toBeLessThanOrEqual(0);
       // A workspace's content is narrower than a table: still the whole column.
       await openApp(page, `?host=${host}&w=${w}&project=1`);
       await expect(
         page.getByRole("heading", { name: "Intranet refresh", level: 2 }),
       ).toBeVisible();
-      const { app, column } = await widths(page);
+      const { app, column, overflow } = await widths(page);
       expect(app).toBeCloseTo(column, 0);
+      expect(overflow).toBeLessThanOrEqual(0);
     });
   }
+}
+
+// The one breakpoint: at 720px of app width and under, the Overview's two columns stack.
+const leftEdges = (page: Page) =>
+  page.evaluate(() =>
+    ["About", "Progress"].map(
+      (name) =>
+        [...document.querySelectorAll(".pt-card")]
+          .find((c) => c.querySelector("h3")?.textContent === name)!
+          .getBoundingClientRect().left,
+    ),
+  );
+for (const [w, stacked] of [
+  [700, true],
+  [1040, false],
+] as const) {
+  test(`the Overview ${stacked ? "stacks" : "keeps two columns"} in a ${w}px column`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: w + 200, height: 900 });
+    await openApp(page, `?host=flex&w=${w}&project=1`);
+    await expect(page.getByText("1 of 4 tasks done")).toBeVisible();
+    const [about, progress] = await leftEdges(page);
+    if (stacked) expect(progress).toBeCloseTo(about!, 0);
+    else expect(progress).toBeGreaterThan(about! + 300);
+  });
 }
 
 test("the shadcn tokens stay inside the shadcn skin", async ({ page }) => {
