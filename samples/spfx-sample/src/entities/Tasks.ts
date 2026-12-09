@@ -15,9 +15,19 @@ import {
   OneToMany,
 } from "@speel/core";
 import type { FieldContext } from "@speel/core";
+import { Principal } from "@speel/identity";
 import { Project } from "./Project";
 import { Tags } from "./Tags";
 import { TaskComment } from "./TaskComment";
+
+/** A task's statuses, in board order. */
+export const TASK_STATUSES = [
+  "To Do",
+  "In Progress",
+  "Blocked",
+  "Done",
+] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 // Defined entirely by decorators — no onModelCreating block. `this.set(Tasks)` plus
 // the @Entity registration is enough for ModelBuilder to pick it up. Exercises every
@@ -33,12 +43,20 @@ export class Tasks extends SpeelEntity {
   public Details: string | null = null;
 
   @ChoiceField({
-    options: ["To Do", "In Progress", "Blocked", "Done"],
+    options: [...TASK_STATUSES],
     radioButtons: true,
     required: true,
     displayName: "Status",
   })
-  public Status: "To Do" | "In Progress" | "Blocked" | "Done" | null = null;
+  public Status: TaskStatus | null = null;
+
+  // Person column — who is doing it. Principal is declared as a set by IdentityDbContext.
+  @ManyToOne(() => Principal, {
+    foreignKey: "AssignedToId",
+    displayName: "Assigned to",
+  })
+  public AssignedTo: Principal | null = null;
+  public AssignedToId: number | null = null;
 
   @NumberField({ min: 0, decimalPlaces: 1, displayName: "Estimate (h)" })
   public EstimateHours: number | null = null;

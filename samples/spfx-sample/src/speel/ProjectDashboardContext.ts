@@ -18,6 +18,7 @@ import { Customer } from "../entities/Customer";
 import { ProjectArtifact } from "../entities/ProjectArtifact";
 import { Tasks } from "../entities/Tasks";
 import { TaskComment } from "../entities/TaskComment";
+import { Milestone } from "../entities/Milestone";
 
 // DbContext for the Project Dashboard. Maps the three user-defined entity
 // classes (Project, Programs, Tags) to their SharePoint lists, declares
@@ -51,6 +52,8 @@ export class ProjectDashboardContext extends IdentityDbContext {
   // Decorator-defined entity — no onModelCreating block needed.
   public tasks = this.set(Tasks);
   public taskComments = this.set(TaskComment);
+  // Decorator-defined, like Tasks.
+  public milestones = this.set(Milestone);
   // Table views published for everyone (the portfolio's "Shared views").
   public sharedViews = this.set(SharedTableView);
 
@@ -179,6 +182,10 @@ export class ProjectDashboardContext extends IdentityDbContext {
       b.property((e) => e.Description)
         .isNote()
         .hasDisplayName("Description");
+
+      b.property((e) => e.Objective)
+        .isNote()
+        .hasDisplayName("Objective");
 
       // RepoUrl — UrlValue is aliased to string; speel-core has no URL field
       // type yet, so the underlying SP column should be a Text column.

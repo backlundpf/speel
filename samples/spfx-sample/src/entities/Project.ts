@@ -48,6 +48,10 @@ export class Project extends SpeelEntity {
   // { displayName: "Description", maxLength: 2000 }
   public Description: string | null = null;
 
+  // { displayName: "Objective", multiline, plain text } — what the project is for; the
+  // monthly report's project page leads with it.
+  public Objective: string | null = null;
+
   // { displayName: "Category" — object-valued choice; SP stores the option id via .hasCodec }
   public Category: CategoryOption | null = null;
 
