@@ -5,5 +5,5 @@ import type { FormSection } from "@speel/react";
 export const TASK_SECTIONS: FormSection[] = [
   { title: "Basics", fields: ["Title", "Status", "AssignedTo", "DueDate"] },
   { title: "Effort", fields: ["EstimateHours", "IsBillable", "Cost"] },
-  { title: "Details", fields: ["Details", "Labels", "Tags"] },
+  { title: "Notes", fields: ["Details", "Labels", "Tags"] },
 ];

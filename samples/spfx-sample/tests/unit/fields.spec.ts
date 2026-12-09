@@ -19,3 +19,8 @@ test("filled fields keep their order and drop empty values", () => {
     "F",
   ]);
 });
+
+test("a navigation not loaded yet counts as filled when its key is set", () => {
+  const entity = { Owner: null, OwnerId: 7, Tags: null, TagsId: [] };
+  expect(filledFields(entity, ["Owner", "Tags"])).toEqual(["Owner"]);
+});

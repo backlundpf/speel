@@ -190,7 +190,10 @@ export const FEATURES: readonly FeatureEntry[] = [
     title: "Task detail and comments",
     capabilities: [
       { pkg: "@speel/react", api: "SpeelPanel (content variant)" },
-      { pkg: "@speel/react", api: "SpeelForm (inline view → edit)" },
+      {
+        pkg: "@speel/react",
+        api: "SpeelForm (app-controlled view/edit, sections, onCancel)",
+      },
       {
         pkg: "@speel/core",
         api: "include(c => c.Author) (system person field)",

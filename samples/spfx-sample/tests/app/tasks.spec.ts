@@ -97,12 +97,74 @@ test.describe("task detail", () => {
     await expect(comments).toContainText("Avery Park");
   });
 
-  test("an empty comment cannot be posted", async ({ page }) => {
+  test("an empty comment is not posted, and the box says why", async ({
+    page,
+  }) => {
     const panel = await openDetail(page);
+    const comments = panel.getByRole("list", { name: "Comments" });
+    await expect(comments.getByRole("listitem")).toHaveCount(1);
     await panel.getByRole("textbox", { name: "Add a comment" }).fill("   ");
+    await panel.getByRole("button", { name: "Post comment" }).click();
+    await expect(panel.getByText("Write a comment first.")).toBeVisible();
+    await expect(page.getByText("Comment posted")).toHaveCount(0);
+    await expect(comments.getByRole("listitem")).toHaveCount(1);
+  });
+
+  test("the panel's header shows the status and offers Edit and More", async ({
+    page,
+  }) => {
+    const panel = await openDetail(page);
+    await expect(panel.locator(".pt-pill")).toHaveText("In Progress");
+    await expect(panel.getByRole("button", { name: "Edit" })).toBeVisible();
+    await panel.getByRole("button", { name: "More task actions" }).click();
     await expect(
-      panel.getByRole("button", { name: "Post comment" }),
-    ).toBeDisabled();
+      page.getByRole("menuitem", { name: "Delete task" }),
+    ).toBeVisible();
+  });
+
+  test("view mode leaves out what is empty; edit mode shows every field", async ({
+    page,
+  }) => {
+    const panel = await openDetail(page);
+    await expect(panel.getByText("Assigned to", { exact: true })).toBeVisible();
+    await expect(panel.getByText("Estimate (h)", { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(panel.getByText("Notes", { exact: true })).toHaveCount(0);
+    await panel.getByRole("button", { name: "Edit" }).click();
+    await expect(
+      panel.getByRole("spinbutton", { name: "Estimate (h)" }),
+    ).toBeVisible();
+    await expect(panel.getByText("Notes", { exact: true })).toBeVisible();
+  });
+
+  test("editing saves, then reads again", async ({ page }) => {
+    const panel = await openDetail(page);
+    await panel.getByRole("button", { name: "Edit" }).click();
+    await panel
+      .getByRole("textbox", { name: "Title" })
+      .fill("Build the home page");
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Task saved")).toBeVisible();
+    const renamed = page.getByRole("dialog", { name: "Build the home page" });
+    await expect(renamed.getByRole("button", { name: "Edit" })).toBeVisible();
+  });
+
+  test("More › Delete task deletes it and closes the panel", async ({
+    page,
+  }) => {
+    const panel = await openDetail(page);
+    await panel.getByRole("button", { name: "More task actions" }).click();
+    await page.getByRole("menuitem", { name: "Delete task" }).click();
+    await page
+      .getByRole("dialog", { name: "Delete task?" })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.getByText("Task deleted")).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: "Build home page" }),
+    ).toHaveCount(0);
+    await expect(rowOf(page, "Build home page")).toHaveCount(0);
   });
 
   test("posting a comment lists it and clears the box", async ({ page }) => {

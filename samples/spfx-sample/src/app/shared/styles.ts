@@ -146,6 +146,15 @@ export const APP_CSS = `
 .pt-task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .pt-coin { display: inline-flex; }
 
+.pt-panel-body { display: grid; gap: 16px; padding-top: 16px; }
+.pt-panel-head { display: flex; align-items: center; gap: 8px; }
+.pt-comments { display: grid; gap: 12px; border-top: 1px solid ${t.border}; padding-top: 16px; }
+.pt-comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.pt-comment { display: flex; align-items: flex-start; gap: 12px; }
+.pt-comment-main { min-width: 0; display: grid; gap: 4px; }
+.pt-comment-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.pt-comment-name { font-size: 14px; line-height: 20px; font-weight: 600; }
+
 .pt-pill {
   display: inline-flex; align-items: center;
   padding: 0 8px;
