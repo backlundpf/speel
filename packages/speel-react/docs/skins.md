@@ -118,14 +118,14 @@ box as wide as their total, and stop drags at `MIN_RESIZE_WIDTH` and the column'
 Map it to the library's own menu (Fluent's `ContextualMenu`, radix's dropdown menu): roles,
 arrow keys and alignment are the point; a `tooltip` shows on focus, even on a disabled item.
 
-**Feedback primitives** — `ButtonProps`, `IconButtonProps`, `MessageBarProps`, and
-`PopoverProps` serve every generic action or message. `appearance: "danger"` is a
-destructive `Button` in the error color. `LinkProps` is the skin's link: `href` renders an
-`<a>` and `onClick` replaces navigation on a plain left click only (modified and middle clicks
-are the browser's); without `href` a `<button>` that looks identical. It is cut off at its
-**end**, shows its full text on hover (`setOverflowTitle`), and a disabled link stays
-focusable and never navigates. Render `MessageBarProps.actions` (array or node; `multiline` puts it below
-or beside the text) with the exported `SpeelActionBar`.
+**Feedback primitives** — `ButtonProps`, `IconButtonProps`, `MessageBarProps`, and `PopoverProps`
+serve every generic action or message. `appearance: "danger"` is a destructive `Button` in the
+error color; `ariaCurrent` marks a nav's open screen. `LinkProps` is the skin's link: `href`
+renders an `<a>` and `onClick` replaces navigation on a plain left click only (modified and middle
+clicks are the browser's); without `href` a `<button>` that looks identical. It is cut off at its
+**end**, shows its full text on hover (`setOverflowTitle`), and a disabled link stays focusable
+and never navigates. Render `MessageBarProps.actions` (array or node; `multiline` puts it below or
+beside the text) with the exported `SpeelActionBar`.
 
 **Popover** — a `dialog` named by `label`. A function `trigger` gets `ariaExpanded`,
 `ariaHasPopup` and `ariaControls` to spread onto `ui.Button`/`ui.IconButton` (a menu trigger

@@ -1,71 +1,86 @@
-# spfx-sample
+# Project Tracker (speel sample)
 
-## Summary
+A SharePoint Framework app for tracking projects, built on speel. It is meant to be used day
+to day — a portfolio of projects with saved views, grouping, export and print, and the project
+form behind every row — and, underneath, to exercise every speel capability through a real
+feature. A hidden **showcase layer** maps each feature back to the speel APIs it is built on.
 
-Short summary on functionality and used technologies.
+The app is growing in stages (design:
+[`docs/superpowers/specs/2026-12-08-project-tracker-app-design.md`](../../docs/superpowers/specs/2026-12-08-project-tracker-app-design.md)).
+Today it has the app shell and the **Projects** portfolio; the project workspace (tasks,
+milestones, files), risks, monthly reporting, customer access and My Work follow.
 
-[picture of the solution in action, if possible]
+## Web parts
 
-## Used SharePoint Framework Version
+One SPFx solution, three web parts, each on its own site page under `SitePages/`:
 
-![version](https://img.shields.io/badge/version-1.22.2-green.svg)
+| Web part        | Page                    | What it is                                                                                        |
+| --------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
+| Project Tracker | `ProjectDashboard.aspx` | the app                                                                                           |
+| Speel Admin     | `AdminDashboard.aspx`   | migrations manager, seed data, the `window.pd` console helpers                                    |
+| Speel Lab       | `Lab.aspx`              | speel's edge-case and regression demos that are not tracker features (part of the showcase layer) |
 
-## Applies to
+SharePoint Framework 1.22, React 17, Fluent UI v8.
 
-- [SharePoint Framework](https://aka.ms/spfx)
-- [Microsoft 365 tenant](https://docs.microsoft.com/sharepoint/dev/spfx/set-up-your-developer-tenant)
+## Running it
 
-> Get your own free development tenant by subscribing to [Microsoft 365 developer program](http://aka.ms/o365devprogram)
+```bash
+npm install
+npm run dev          # Tailwind + heft serve; open a page with ?debugManifestsFile=…
+```
 
-## Prerequisites
+Schema changes go through migrations: change the model in
+`src/speel/ProjectDashboardContext.ts` or `src/entities/`, run `npm run migrations:add -- <Name>`,
+commit the generated files, and apply from the Admin page.
 
-> Any special pre-requisites?
+## Layout
 
-## Solution
+```
+src/app/          the tracker (ships standalone)
+src/showcase/     the showcase layer and the Lab web part (removable)
+src/entities/     the model's entity classes
+src/speel/        the DbContext and people search
+src/migrations/   generated migrations + model snapshot
+src/webparts/     web part entry points (tracker, admin)
+```
 
-| Solution    | Author(s)                                               |
-| ----------- | ------------------------------------------------------- |
-| folder name | Author details (name, company, twitter alias with link) |
+## The showcase layer
 
-## Version history
+Add `?showcase=1` to the tracker's URL, or press **Ctrl+Shift+F2**. A numbered badge appears on
+each feature; clicking one opens a panel naming the speel capabilities behind it, with links to
+their docs. The panel also holds the **skin** picker (Fluent UI v8 or shadcn/ui), written to the
+URL as `?skin=`. Off, nothing of it shows and the app renders in Fluent. Changing the skin, or
+turning the showcase off while in shadcn, re-mounts the app: an open form closes without
+saving (an open project re-opens from its link).
 
-| Version | Date             | Comments        |
-| ------- | ---------------- | --------------- |
-| 1.1     | March 10, 2021   | Update comment  |
-| 1.0     | January 29, 2021 | Initial release |
+How it stays removable: `src/app/` never imports from `src/showcase/` (a unit test enforces
+it). The app exposes one extension point, `AppHost` (`src/app/host.tsx`), through which a host
+can supply the UI adapter; the showcase wraps the app element from outside with
+`withShowcase()`, and app areas carry plain `data-feature="…"` attributes that the showcase's
+registry (`src/showcase/registry.ts`) keys on.
 
-## Disclaimer
+### Removing the showcase
 
-**THIS CODE IS PROVIDED _AS IS_ WITHOUT WARRANTY OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING ANY IMPLIED WARRANTIES OF FITNESS FOR A PARTICULAR PURPOSE, MERCHANTABILITY, OR NON-INFRINGEMENT.**
+To publish the tracker on its own:
 
----
+1. Delete `src/showcase/`.
+2. In `src/webparts/projectDashboard/ProjectDashboardWebPart.ts`, remove the `withShowcase`
+   import and render `element` directly.
+3. Remove the `lab-web-part` bundle from `config/config.json`.
+4. In the tests: delete `tests/app/showcase.spec.ts`, `tests/unit/showcase.spec.ts` and the Lab
+   specs (`tests/fixWave.spec.ts`, `tests/modalSizing.spec.ts`); in `tests/app/appFixture.tsx`
+   drop the `withShowcase` import and render `TrackerApp` directly; remove `lab` from
+   `tests/helpers/env.ts`, its expectation from `tests/helpers/env.spec.ts`, and its branch in
+   `tests/pages/projectDashboard.page.ts`'s `open()`.
+5. Drop the `Lab.aspx` page from the site.
 
-## Minimal Path to Awesome
+The `data-feature` attributes can stay; they are inert without the showcase.
 
-- Clone this repository
-- Ensure that you are at the solution folder
-- in the command-line run:
-  - `npm install -g @rushstack/heft`
-  - `npm install`
-  - `heft start`
+## Tests
 
-> Include any additional steps as needed.
-
-Other build commands can be listed using `heft --help`.
-
-## Features
-
-Description of the extension that expands upon high-level summary above.
-
-This extension illustrates the following concepts:
-
-- topic 1
-- topic 2
-- topic 3
-
-> Notice that better pictures and documentation will increase the sample usage and the value you are providing for others. Thanks for your submissions advance.
-
-> Share your web part with others through Microsoft 365 Patterns and Practices program to get visibility and exposure. More details on the community, open-source projects and other activities from http://aka.ms/m365pnp.
+See [`tests/README.md`](tests/README.md): offline `unit`, `layout` and `app` suites (`npm run
+test:unit`, `test:layout`, `test:app` — the last renders the real app over in-memory providers),
+and the live `e2e` suite against a SharePoint test site.
 
 ## Package documentation
 
@@ -88,8 +103,8 @@ Full documentation for each `@speel/*` package is available in the package READM
 
 ## speel-shadcn skin in SPFx
 
-The **Speel shadcn Dashboard** web part in this sample proves the speel-shadcn skin
-running inside SPFx 1.22.2 (React 17.0.1). The following recipe reproduces the setup
+The tracker (through the showcase's skin picker, `?showcase=1&skin=shadcn`) and the Lab page
+(`?skin=shadcn`) prove the speel-shadcn skin running inside SPFx 1.22.2 (React 17.0.1). The following recipe reproduces the setup
 in any SPFx project.
 
 ### 1. Install runtime deps
@@ -214,11 +229,11 @@ sidecar's preflight is isolated behind cascade layers rather than shipped at ful
 npm run tailwind:build   # calls: tailwindcss -i src/styles/speel-shadcn.css -o lib/styles/speel-shadcn.css --minify
 ```
 
-The web part imports the **source** path `../../../styles/speel-shadcn.css`; since webpack
-bundles from `lib/`, that resolves to the compiled `lib/styles/speel-shadcn.css`:
+The skin map (`src/showcase/skins.ts`) imports the **source** path `../styles/speel-shadcn.css`;
+since webpack bundles from `lib/`, that resolves to the compiled `lib/styles/speel-shadcn.css`:
 
 ```tsx
-import "../../../styles/speel-shadcn.css";
+import "../styles/speel-shadcn.css";
 ```
 
 `npm run build` runs `tailwind:build` before `heft test` (and `heft test` drops `--clean`)
@@ -270,12 +285,20 @@ renders web parts inside a flex/grid section whose default `min-width: auto` wou
 otherwise let a wide table inflate its own container and defeat the table's
 `overflow-x-auto`. The grid boundary caps the width so horizontal scrolling works.
 
-## @speel/react field demo (manual verification)
+## Project form (manual verification)
 
-This sample mounts the `@speel/react` field components (Fluent v8 skin) below the welcome block. Their behaviour is covered by the package unit tests; the following can only be verified on a **real SharePoint page** (the local workbench does not inject theme tokens):
+The project form's field behaviour is covered by the package unit tests; the following can only
+be verified on a **real SharePoint page** (the local workbench does not inject theme tokens):
 
-1. `heft start` and add the web part to a **SharePoint page** (not the local workbench).
-2. The "@speel/react field components" panel renders the `Project` fields with Fluent styling. Toggle **create / edit / view** — `view` shows read-only displays; `edit`/`create` show inputs.
-3. **Validation:** clear `Title` and blur → "required"; a `Title` under 3 chars → length error; a negative `Budget` → "cannot be negative".
-4. **Lookup (`Program`):** options load from the Programs list.
-5. **People picker (`Owner`):** typing searches the directory via MS Graph — requires the `User.ReadBasic.All` permission in `config/package-solution.json` (`webApiPermissionRequests`) approved by a tenant admin. A picked user is ensured into the site (`ctx.siteUsers.ensureAsync`).
+1. Open the tracker's page with the debug manifests and choose **New project**.
+2. The form renders the `Project` fields in four sections with Fluent styling; a project's title
+   opens the same form read-only, and the row's Edit action opens it in a panel.
+3. **Validation:** clear `Title` and blur → "required"; a `Title` with punctuation → the
+   letters-numbers-spaces-hyphens message; a negative `Budget` → "cannot be negative"; Priority
+   High or Critical makes Budget required.
+4. **Lookup (`Program`):** typing searches the Programs list; a name with no match opens a
+   create form for the new program.
+5. **People picker (`Owner`):** typing searches the directory via MS Graph — requires the
+   `User.ReadBasic.All` permission in `config/package-solution.json`
+   (`webApiPermissionRequests`) approved by a tenant admin. A picked user is ensured into the
+   site.

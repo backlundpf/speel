@@ -65,6 +65,10 @@ export class ProjectDashboardPage {
     await this.loadDebugScripts();
     if (site === "admin") await this.waitForSpeelReady();
     else if (site === "project") await this.waitForProjectPage();
+    else if (site === "lab")
+      await this.page
+        .getByRole("heading", { name: "Speel Lab" })
+        .waitFor({ timeout: 90_000 });
   }
 
   /** Resolve once the project page's web part has mounted (its "New project"

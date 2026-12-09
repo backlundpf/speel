@@ -5,7 +5,7 @@ import {
   useSpeelUI,
   type SpeelEntityTableHandle,
 } from "@speel/react";
-import { ProjectArtifact } from "../../../entities/ProjectArtifact";
+import { ProjectArtifact } from "../../entities/ProjectArtifact";
 
 /** Document-library demo: artifacts table; adds go through the imperative overlay (showDocumentForm). */
 export const ArtifactsPanel: React.FC<{

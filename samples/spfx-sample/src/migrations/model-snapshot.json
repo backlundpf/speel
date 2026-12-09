@@ -231,6 +231,37 @@
     },
     {
       "list": {
+        "title": "Speel Shared Views",
+        "template": "genericList"
+      },
+      "fields": [
+        {
+          "internalName": "Descriptor",
+          "displayName": "Descriptor",
+          "kind": "Text",
+          "multiline": true,
+          "richText": false,
+          "appendOnly": false,
+          "numberOfLines": 6
+        },
+        {
+          "internalName": "TableId",
+          "displayName": "TableId",
+          "kind": "Text",
+          "multiline": false,
+          "maxLength": 255
+        },
+        {
+          "internalName": "Title",
+          "displayName": "Title",
+          "kind": "Text",
+          "multiline": false,
+          "maxLength": 255
+        }
+      ]
+    },
+    {
+      "list": {
         "title": "Speel User Settings",
         "template": "genericList",
         "readSecurity": "own",

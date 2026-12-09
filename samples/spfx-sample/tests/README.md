@@ -1,20 +1,31 @@
 # SPFx sample — Playwright tests
 
-Three layers:
+Four layers:
 
-- **Unit** (`tests/helpers/*.spec.ts`) — pure logic (`env`, `totp`). No browser, no tenant.
+- **Unit** (`tests/helpers/*.spec.ts`, `tests/unit/*.spec.ts`) — pure logic (`env`, `totp`, the
+  app's route and health rules, the showcase registry and its import boundary). No browser, no
+  tenant.
   Run: `npm run test:unit`
 - **Layout** (`tests/layout/*.spec.ts`) — both table skins' real layout and line boxes in
   Chromium, offline. No tenant, no serve. Run: `npm run test:layout` — see
   [Layout tests](#layout-tests).
-- **E2E** (`tests/*.spec.ts`) — opens one of the two web part pages under `SP_BASE_URL`
-  (`SitePages/AdminDashboard.aspx`, `ProjectDashboard.aspx`; the web parts are already
-  deployed to them), scripts the Microsoft login (password + TOTP), and drives the web part
-  against the live tenant. A spec picks its page with `dashboard.open("admin" | "project")`;
-  the project dashboard renders in either skin, and `dashboard.open("project", { skin:
-"shadcn" })` deep-links the shadcn one (`?skin=shadcn`). Only the **admin** page publishes
-  `window.pd` (the live DbContext, actions and `pd.conformance`), so any spec that reaches for
-  `pd` opens `admin`. Run: `npm run test:e2e` (headed: `npm run test:e2e:ui`).
+- **App** (`tests/app/*.spec.ts`) — the tracker itself, offline: `app/appFixture.tsx` renders
+  the real app (with the showcase layer) over in-memory providers — core's
+  `FakeStorageProvider`, identity's `FakeIdentityProvider`, settings in localStorage — served at
+  `http://app.test/` so URL state behaves as on SharePoint. No tenant, no serve. Run:
+  `npm run test:app` (builds the Tailwind CSS first); also the last step of the root
+  `npm run verify`.
+- **E2E** (`tests/*.spec.ts`) — opens one of the web part pages under `SP_BASE_URL`
+  (`SitePages/AdminDashboard.aspx`, `ProjectDashboard.aspx` — the tracker app — and
+  `Lab.aspx`; each page hosts its web part), scripts the Microsoft login (password + TOTP),
+  and drives the web part against the live tenant. A spec picks its page with
+  `dashboard.open("admin" | "project" | "lab")`. The Lab page hosts the Lab web part (the demo
+  and regression panels that are not tracker features) and renders in either skin:
+  `dashboard.open("lab", { skin: "shadcn" })` deep-links the shadcn one (`?skin=shadcn`).
+  **The Lab page must exist** — add `Lab.aspx` under `SitePages` with the "Speel Lab" web part
+  on it once. Only the **admin** page publishes `window.pd` (the live DbContext, actions and
+  `pd.conformance`), so any spec that reaches for `pd` opens `admin`. Run: `npm run test:e2e`
+  (headed: `npm run test:e2e:ui`).
   - `providerConformance.spec.ts` — the `@speel/core` provider conformance suite against the
     live provider: `PW_E2E=1 npx playwright test providerConformance --project e2e`.
 

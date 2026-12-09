@@ -63,3 +63,23 @@ describe("shadcn Button id", () => {
     );
   });
 });
+
+describe("shadcn Button ariaCurrent", () => {
+  it("marks the current item of a set, such as the open screen in a nav", () => {
+    render(<B text="Projects" ariaCurrent="page" />);
+    expect(
+      screen
+        .getByRole("button", { name: "Projects" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
+  it("leaves the attribute off when not given", () => {
+    render(<B text="Risks" />);
+    expect(
+      screen
+        .getByRole("button", { name: "Risks" })
+        .hasAttribute("aria-current"),
+    ).toBe(false);
+  });
+});

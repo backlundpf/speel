@@ -21,6 +21,24 @@ const singleCopies: Plugin = {
   },
 };
 
+/**
+ * Stylesheet imports resolve to nothing: SPFx resolves them to compiled CSS under lib/, which
+ * the page loads itself (`open`'s `css`), so the bundle never carries a raw Tailwind input.
+ */
+const cssImportsLoadedByPage: Plugin = {
+  name: "css-imports-loaded-by-page",
+  setup(b) {
+    b.onResolve({ filter: /\.css$/ }, (args) => ({
+      path: args.path,
+      namespace: "css-stub",
+    }));
+    b.onLoad({ filter: /.*/, namespace: "css-stub" }, () => ({
+      contents: "",
+      loader: "js",
+    }));
+  },
+};
+
 /** Bundles a fixture entry into one browser script. */
 export async function bundle(entry: string): Promise<string> {
   const out = await build({
@@ -28,11 +46,13 @@ export async function bundle(entry: string): Promise<string> {
     bundle: true,
     write: false,
     format: "iife",
+    // Standard (TC39) decorators — the entities use them — are lowered: no browser runs them yet.
+    target: "es2022",
     platform: "browser",
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' },
     alias: { "@": path.join(sampleDir, "src") },
-    plugins: [singleCopies],
+    plugins: [singleCopies, cssImportsLoadedByPage],
     logLevel: "silent",
   });
   return out.outputFiles[0]!.text;

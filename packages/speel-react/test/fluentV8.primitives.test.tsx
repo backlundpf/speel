@@ -161,3 +161,23 @@ describe("placeholder", () => {
     );
   });
 });
+
+describe("V8Button ariaCurrent", () => {
+  it("marks the current item of a set, such as the open screen in a nav", () => {
+    render(<V8Button text="Projects" ariaCurrent="page" />);
+    expect(
+      screen
+        .getByRole("button", { name: "Projects" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
+  it("leaves the attribute off when not given", () => {
+    render(<V8Button text="Risks" />);
+    expect(
+      screen
+        .getByRole("button", { name: "Risks" })
+        .hasAttribute("aria-current"),
+    ).toBe(false);
+  });
+});

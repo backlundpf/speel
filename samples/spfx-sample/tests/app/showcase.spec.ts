@@ -1,0 +1,71 @@
+import { test, expect, type Page } from "@playwright/test";
+import { openApp } from "./harness";
+
+const badges = (page: Page) => page.locator('[data-showcase="badge"]');
+const panel = (page: Page) =>
+  page.getByRole("complementary", { name: "Showcase" });
+
+test("off by default: no badge, no panel, no skin picker", async ({ page }) => {
+  await openApp(page, "");
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
+  await expect(page.locator("[data-showcase]")).toHaveCount(0);
+  await expect(page.getByText("Skin", { exact: true })).toHaveCount(0);
+});
+
+test("?showcase=1 marks the app's features, and a badge explains one", async ({
+  page,
+}) => {
+  await openApp(page, "?showcase=1");
+  await expect(badges(page)).not.toHaveCount(0);
+  expect(await badges(page).count()).toBeGreaterThanOrEqual(3);
+  await page
+    .getByRole("button", { name: "How this is built: Saved and shared views" })
+    .click();
+  await expect(panel(page)).toContainText("useTableViews");
+  await expect(
+    panel(page).getByRole("link", { name: /table-views\.md/ }),
+  ).toHaveAttribute("href", /packages\/speel-react\/docs\/table-views\.md$/);
+});
+
+test("the panel's skin picker re-skins the app and keeps the place", async ({
+  page,
+}) => {
+  await openApp(page, "?showcase=1");
+  await page
+    .getByRole("button", { name: "How this is built: Projects table" })
+    .click();
+  await panel(page).getByRole("combobox", { name: "Skin" }).click();
+  await page.getByRole("option", { name: "shadcn/ui" }).click();
+  await expect(
+    page.locator(".speel-shadcn").getByRole("navigation", { name: "Main" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/showcase=1/);
+  await expect(page).toHaveURL(/skin=shadcn/);
+});
+
+test("a shadcn link to a project opens it in the shadcn skin", async ({
+  page,
+}) => {
+  await openApp(page, "?showcase=1&skin=shadcn&project=1");
+  // The open modal hides the page behind it from assistive tech, so find the nav by markup.
+  await expect(
+    page.locator('.speel-shadcn nav[aria-label="Main"]'),
+  ).toBeAttached();
+  await expect(
+    page.getByRole("dialog", { name: "Intranet refresh" }),
+  ).toBeAttached();
+});
+
+test("Ctrl+Shift+F2 turns the showcase on and off", async ({ page }) => {
+  await openApp(page, "");
+  await page.keyboard.press("Control+Shift+F2");
+  await expect(badges(page)).not.toHaveCount(0);
+  await page.keyboard.press("Control+Shift+F2");
+  await expect(page.locator("[data-showcase]")).toHaveCount(0);
+});
+
+test("the skin is ignored while the showcase is off", async ({ page }) => {
+  await openApp(page, "?skin=shadcn");
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(page.locator(".speel-shadcn")).toHaveCount(0);
+});

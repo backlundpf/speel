@@ -282,6 +282,7 @@ export function ShadButton(p: ButtonProps): ReactElement {
       aria-expanded={p.ariaExpanded}
       aria-haspopup={p.ariaHasPopup}
       aria-controls={p.ariaControls}
+      aria-current={p.ariaCurrent}
       aria-describedby={tipped ? tipId : undefined}
       // A tooltip-wrapped button fills its trigger, so the tooltip anchors on the button.
       className={cn(tipped && "w-full")}

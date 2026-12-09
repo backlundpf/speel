@@ -1,0 +1,110 @@
+/**
+ * The showcase's map from what the tracker does to the speel capabilities doing it. Keys are
+ * the `data-feature` ids the app marks its areas with; the app itself never reads this file.
+ */
+
+export type SpeelPackage =
+  | "@speel/core"
+  | "@speel/react"
+  | "@speel/identity"
+  | "@speel/pnpjs"
+  | "@speel/migrations";
+
+export interface FeatureEntry {
+  /** The `data-feature` id an app area carries. */
+  id: string;
+  /** What the user sees, in their words. */
+  title: string;
+  /** The speel APIs this feature is built on. */
+  capabilities: readonly { pkg: SpeelPackage; api: string }[];
+  /** Repo-relative paths of the docs pages that explain them. */
+  docs: readonly string[];
+}
+
+/** Where `docs` paths resolve for a reader: the public repository. */
+export const DOCS_BASE = "https://github.com/backlundpf/speel/blob/main/";
+
+export const FEATURES: readonly FeatureEntry[] = [
+  {
+    id: "app.navigation",
+    title: "Navigation and shareable links",
+    capabilities: [
+      { pkg: "@speel/react", api: "useUrlState (urlString, urlNumber)" },
+      { pkg: "@speel/react", api: "SpeelProvider" },
+    ],
+    docs: [
+      "packages/speel-react/docs/url-state.md",
+      "packages/speel-react/docs/setup.md",
+    ],
+  },
+  {
+    id: "portfolio.table",
+    title: "Projects table",
+    capabilities: [
+      {
+        pkg: "@speel/react",
+        api: "SpeelEntityTable (self-loading, reload handle)",
+      },
+      {
+        pkg: "@speel/react",
+        api: "columns: field refs, .with(), custom columns",
+      },
+      { pkg: "@speel/react", api: "search, column filters, columnChooser" },
+      { pkg: "@speel/react", api: "groupBy" },
+      { pkg: "@speel/react", api: "exportXlsx, exportCsv, print" },
+      { pkg: "@speel/react", api: "rowActions" },
+      { pkg: "@speel/core", api: "DbSet queries, remove + saveChangesAsync" },
+    ],
+    docs: [
+      "packages/speel-react/docs/tables.md",
+      "packages/speel-react/docs/table-columns.md",
+      "packages/speel-react/docs/table-filtering.md",
+      "packages/speel-react/docs/table-grouping.md",
+      "packages/speel-react/docs/table-export.md",
+      "packages/speel-core/docs/querying.md",
+    ],
+  },
+  {
+    id: "portfolio.views",
+    title: "Saved and shared views",
+    capabilities: [
+      { pkg: "@speel/react", api: "useTableViews (defaultViews, picker)" },
+      { pkg: "@speel/react", api: "createEntitySharedViewStore" },
+      { pkg: "@speel/core", api: "SharedTableView" },
+      { pkg: "@speel/identity", api: "UserSetting (per-user view store)" },
+      { pkg: "@speel/identity", api: "AuthorizationService.hasPermission" },
+      { pkg: "@speel/migrations", api: "createList (Speel Shared Views)" },
+    ],
+    docs: [
+      "packages/speel-react/docs/table-views.md",
+      "packages/speel-react/docs/user-settings.md",
+      "packages/speel-identity/docs/permissions.md",
+    ],
+  },
+  {
+    id: "project.form",
+    title: "Project form",
+    capabilities: [
+      { pkg: "@speel/react", api: "useOverlays().showForm (sections, modes)" },
+      { pkg: "@speel/react", api: "showDocumentForm (file upload)" },
+      {
+        pkg: "@speel/core",
+        api: "hasValidation, conditional isRequired, isEnabled",
+      },
+      { pkg: "@speel/core", api: "hasCodec (object-valued choice)" },
+      {
+        pkg: "@speel/core",
+        api: "hasOptionsQueryAsync(searchesDisplayField())",
+      },
+      { pkg: "@speel/react", api: "createsByForm, createsByDisplayField" },
+      { pkg: "@speel/core", api: "relationship fixup (nav wins)" },
+    ],
+    docs: [
+      "packages/speel-react/docs/forms.md",
+      "packages/speel-react/docs/surfaces.md",
+      "packages/speel-core/docs/forms.md",
+      "packages/speel-core/docs/selection.md",
+      "packages/speel-core/docs/files.md",
+    ],
+  },
+];

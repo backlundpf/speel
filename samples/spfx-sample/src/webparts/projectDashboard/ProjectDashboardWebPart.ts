@@ -8,26 +8,34 @@ import { IReadonlyTheme } from "@microsoft/sp-component-base";
 import ProjectDashboard from "./components/ProjectDashboard";
 import { IProjectDashboardProps } from "./components/IProjectDashboardProps";
 import { initSpeelDbContext, IndexedDbCacheProvider } from "@speel/core";
-import "@speel/pnpjs";
+import { initSpeelIdentity, type SpeelIdentity } from "@speel/identity";
+import { useSharePointIdentity } from "@speel/pnpjs";
 import { ProjectDashboardContext } from "../../speel/ProjectDashboardContext";
 import { makeGraphPeopleSearch } from "../../speel/graphPeopleSearch";
+// The showcase layer (feature map + skin picker, off unless ?showcase=1). The app never
+// imports it; delete src/showcase and this import + the withShowcase() call to remove it.
+import { withShowcase } from "../../showcase";
 
 export default class ProjectDashboardWebPart extends BaseClientSideWebPart<
   Record<string, never>
 > {
   private _isDarkTheme: boolean = false;
   private _speelCtx?: ProjectDashboardContext;
+  private _identity?: SpeelIdentity;
+  private _initError?: string;
 
   public render(): void {
     const element: React.ReactElement<IProjectDashboardProps> =
       React.createElement(ProjectDashboard, {
         isDarkTheme: this._isDarkTheme,
         speelCtx: this._speelCtx,
+        identity: this._identity,
+        initError: this._initError,
         peopleSearch: this._speelCtx
           ? makeGraphPeopleSearch(this.context)
           : undefined,
       });
-    ReactDom.render(element, this.domElement);
+    ReactDom.render(withShowcase(element), this.domElement);
   }
 
   protected onInit(): Promise<void> {
@@ -35,9 +43,9 @@ export default class ProjectDashboardWebPart extends BaseClientSideWebPart<
     return Promise.resolve();
   }
 
-  // Initialize the @speel/core DbContext. Migrations + demo console helpers live
-  // in the Admin Dashboard web part now. Failures are caught so a broken model or
-  // bad SP list shape doesn't take down the web part — the React tree still renders.
+  // The tracker's data context and identity. Migrations and the console helpers live in
+  // the Admin web part. Failures are caught so a broken model or list shape doesn't take
+  // down the web part: the page says the app could not start instead.
   private _initSpeel(): void {
     try {
       this._speelCtx = initSpeelDbContext(ProjectDashboardContext, (b) =>
@@ -49,6 +57,18 @@ export default class ProjectDashboardWebPart extends BaseClientSideWebPart<
       );
     } catch (err) {
       console.error("[speel] init failed:", err);
+      this._initError = err instanceof Error ? err.message : String(err);
+      return;
+    }
+    try {
+      // Identity is a sibling of the data context: the current user, groups, permissions,
+      // and the settings store table views save into. Without it the app still runs, with
+      // views kept in this browser.
+      this._identity = initSpeelIdentity(this._speelCtx, (b) =>
+        b.useProvider(useSharePointIdentity(this.context)),
+      );
+    } catch (err) {
+      console.error("[speel] identity init failed:", err);
     }
   }
 
@@ -67,6 +87,7 @@ export default class ProjectDashboardWebPart extends BaseClientSideWebPart<
   protected onDispose(): void {
     this._speelCtx?.dispose();
     this._speelCtx = undefined;
+    this._identity = undefined;
     ReactDom.unmountComponentAtNode(this.domElement);
   }
 

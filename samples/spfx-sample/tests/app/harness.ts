@@ -1,0 +1,51 @@
+import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { bundle } from "../layout/harness";
+
+/** The app's offline origin. Everything else is refused, so nothing leaves the page. */
+export const APP_ORIGIN = "http://app.test";
+
+let cached: Promise<{ js: string; css: string }> | undefined;
+/** One bundle per worker: the fixture never changes between tests. */
+const assets = (): Promise<{ js: string; css: string }> =>
+  (cached ??= bundle(path.join(__dirname, "appFixture.tsx")).then((js) => ({
+    js,
+    // Built by `tailwind:build`, which `test:app` runs first.
+    css: readFileSync(
+      path.resolve(__dirname, "../../lib/styles/speel-shadcn.css"),
+      "utf8",
+    ),
+  })));
+
+/**
+ * Opens the tracker app — `appFixture.tsx`, the real app over in-memory providers — at
+ * `APP_ORIGIN/` + `search`, and waits until it has rendered. A real URL (not
+ * `about:blank`) so the app's URL state reads and writes the way it does in SharePoint.
+ */
+export async function openApp(page: Page, search: string): Promise<void> {
+  const { js, css } = await assets();
+  const crashed = new Promise<Error>((resolve) =>
+    page.once("pageerror", resolve),
+  );
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== APP_ORIGIN) return route.abort();
+    if (url.pathname === "/app.js")
+      return route.fulfill({ contentType: "text/javascript", body: js });
+    if (url.pathname === "/app.css")
+      return route.fulfill({ contentType: "text/css", body: css });
+    return route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><html><head><link rel="stylesheet" href="/app.css"></head><body style="margin:0"><div id="root"></div><script src="/app.js"></script></body></html>',
+    });
+  });
+  await page.goto(`${APP_ORIGIN}/${search}`);
+  const error = await Promise.race([
+    page
+      .waitForFunction(() => document.body.dataset["ready"] === "1")
+      .then(() => undefined),
+    crashed,
+  ]);
+  if (error) throw new Error(`The app threw: ${error.stack ?? error.message}`);
+}

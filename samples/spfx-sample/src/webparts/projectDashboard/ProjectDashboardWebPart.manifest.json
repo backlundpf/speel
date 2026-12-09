@@ -24,8 +24,10 @@
     {
       "groupId": "5c03119e-3074-46fd-976b-c60198311f70", // Advanced
       "group": { "default": "Advanced" },
-      "title": { "default": "ProjectDashboard" },
-      "description": { "default": "ProjectDashboard description" },
+      "title": { "default": "Project Tracker" },
+      "description": {
+        "default": "Track projects, tasks, milestones, risks and monthly reports"
+      },
       "officeFabricIconFontName": "Page",
       "properties": {
         "description": "ProjectDashboard"
