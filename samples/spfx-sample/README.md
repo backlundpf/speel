@@ -1,14 +1,14 @@
 # Project Tracker (speel sample)
 
 A SharePoint Framework app for tracking projects, built on speel. It is meant to be used day
-to day — a portfolio of projects with saved views, grouping, export and print, and the project
-form behind every row — and, underneath, to exercise every speel capability through a real
-feature. A hidden **showcase layer** maps each feature back to the speel APIs it is built on.
+to day — a portfolio of projects with saved views, grouping, export and print, and a workspace
+per project for its tasks, milestones and files — and, underneath, to exercise every speel
+capability through a real feature. A hidden **showcase layer** maps each feature back to the speel APIs it is built on.
 
 The app is growing in stages (design:
 [`docs/superpowers/specs/2026-12-08-project-tracker-app-design.md`](../../docs/superpowers/specs/2026-12-08-project-tracker-app-design.md)).
-Today it has the app shell and the **Projects** portfolio; the project workspace (tasks,
-milestones, files), risks, monthly reporting, customer access and My Work follow.
+Today it has the app shell, the **Projects** portfolio and the project workspace; risks,
+status and monthly reporting, customer access and My Work follow.
 
 ## Web parts
 
@@ -22,6 +22,30 @@ One SPFx solution, three web parts, each on its own site page under `SitePages/`
 
 SharePoint Framework 1.22, React 17, Fluent UI v8.
 
+## Using it
+
+- **Projects** lists the portfolio. A project's title opens its workspace; Back returns to the
+  list.
+- A **project workspace** has four sections, each its own link:
+  - **Overview**: the project form, read first; Edit changes it in place.
+  - **Tasks**: a board by status, where a card moves by drag and drop or by its Move menu, or
+    the same tasks as a list. Opening a task shows its form and its comments.
+  - **Milestones**: planned, forecast and actual dates. A Complete milestone needs its actual
+    date, and the significant ones feed the monthly report.
+  - **Files**: the project's documents, uploaded into folders.
+- Deleting a project also deletes its tasks, comments, milestones and files, in one save, into
+  the site recycle bin.
+
+The URL carries the place, so any of it can be linked:
+
+| Parameter  | Meaning                                                                   |
+| ---------- | ------------------------------------------------------------------------- |
+| `project`  | the open project's id; absent = the portfolio                             |
+| `tab`      | the workspace section: `tasks`, `milestones`, `files` (absent = Overview) |
+| `tasks`    | `list` shows the tasks as a table (absent = board)                        |
+| `g`        | the portfolio's grouping: `status`, `owner`, `program`                    |
+| `showcase` | `1` turns the showcase layer on (see below)                               |
+
 ## Running it
 
 ```bash
@@ -31,7 +55,9 @@ npm run dev          # Tailwind + heft serve; open a page with ?debugManifestsFi
 
 Schema changes go through migrations: change the model in
 `src/speel/ProjectDashboardContext.ts` or `src/entities/`, run `npm run migrations:add -- <Name>`,
-commit the generated files, and apply from the Admin page.
+commit the generated files, and apply from the Admin page. On the Admin page,
+`window.pd.seed()` creates demo programs, customers and projects, each with tasks and
+milestones; it is safe to re-run.
 
 ## Layout
 

@@ -61,7 +61,7 @@ export default class AdminDashboardWebPart extends BaseClientSideWebPart<
           "  window.pd.migrations  — status() | up() | to(id)  (schema provisioning)",
         );
         console.log(
-          "  window.pd.seed()      — create demo Programs / Tags / Projects (people from the Members group)",
+          "  window.pd.seed()      — create demo Programs / Tags / Projects, with tasks and milestones (people from the Members group)",
         );
         console.log(
           "  window.pd.conformance.run() — provider conformance suite, live",
