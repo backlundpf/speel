@@ -219,25 +219,38 @@ const withIdentity =
 const root = document.getElementById("root")!;
 applyThemeTokens(root, getTheme());
 
-// `?host=flex|grid&w=<px>` puts the app in a column of that width whose child is sized to
-// its content unless the app says otherwise: a flex row's item, or a grid item that starts
-// at its own width. How SharePoint's canvas can host a web part. Inside the column sits the
-// web part's own chain: its element (as SPFx creates it, styled only by the web part) and
-// ProjectDashboard's <section> (its module styles, mirrored here).
+// `?host=flex|grid|page&w=<px>` puts the app in a column of that width whose child is sized
+// to its content unless the app says otherwise: a flex row's item, or a grid item that
+// starts at its own width. How SharePoint's canvas can host a web part. `page` is the chain
+// measured on a live modern page: the page content is a `flex: 0 1 auto` item of a row
+// (sized to the widest thing inside it, up to the row), and the canvas section inside it is
+// a float, which is sized the same way. Inside the column sits the web part's own chain: its
+// element (as SPFx creates it, styled only by the web part) and ProjectDashboard's <section>
+// (its module styles, mirrored here).
 const search = new URLSearchParams(window.location.search);
 const host = search.get("host");
 let mount = root;
-if (host === "flex" || host === "grid") {
+if (host === "flex" || host === "grid" || host === "page") {
   const column = document.createElement("div");
   column.id = "column";
   column.style.width = `${Number(search.get("w") ?? 1040)}px`;
-  column.style.display = host;
+  column.style.display = host === "grid" ? "grid" : "flex";
   if (host === "grid") column.style.justifyItems = "start";
   root.appendChild(column);
+  let parent: HTMLElement = column;
+  if (host === "page") {
+    const content = document.createElement("div");
+    content.style.flex = "0 1 auto";
+    column.appendChild(content);
+    const section = document.createElement("div");
+    section.style.float = "left";
+    content.appendChild(section);
+    parent = section;
+  }
   const webPart = document.createElement("div");
   webPart.id = "webpart";
   fillColumn(webPart); // as the web part's render() does
-  column.appendChild(webPart);
+  parent.appendChild(webPart);
   mount = webPart;
 }
 const section: React.CSSProperties = {

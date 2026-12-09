@@ -20,6 +20,16 @@ const t = {
   danger: "var(--danger, #a4262c)",
 };
 
+/**
+ * A modern SharePoint page sizes its content to the widest thing inside it (the content is
+ * a `flex: 0 1 auto` item of a row, and each canvas section a float), so an app as wide as
+ * its column needs two things. `.pt-app::before` is an invisible line that is thousands of
+ * pixels wide unwrapped but wraps to one letter: it asks for the whole row and can always
+ * give it back. `.pt-frame` is contained (`contain: inline-size`), so what it holds, a wide
+ * table say, never widens the page; the line beside it keeps the app from collapsing.
+ */
+const FILL_LINE = "x ".repeat(600).trim();
+
 /** Fluent's own font stack, so the app reads as Microsoft 365 in either skin. */
 const FONT =
   '"Segoe UI", "Segoe UI Web (West European)", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif';
@@ -40,6 +50,14 @@ export const APP_CSS = `
   color: ${t.foreground};
 }
 .pt-app * { box-sizing: border-box; }
+.pt-app::before {
+  content: "${FILL_LINE}";
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.pt-frame { contain: inline-size; }
 
 .pt-header {
   display: flex;
@@ -109,7 +127,7 @@ export const APP_CSS = `
 
 .pt-board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(200px, 1fr));
   gap: 16px;
   overflow-x: auto;
   align-items: stretch;

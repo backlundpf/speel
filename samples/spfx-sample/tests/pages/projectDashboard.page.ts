@@ -274,13 +274,15 @@ export class ProjectDashboardPage {
   workspaceHeading(title: string): Locator {
     return this.page.getByRole("heading", { name: title, exact: true });
   }
-  /** The workspace's section navigation. */
+  /** The workspace's section tabs. */
   workspaceSections(): Locator {
-    return this.page.getByRole("navigation", { name: "Project sections" });
+    return this.page.getByRole("tablist", { name: "Project sections" });
   }
-  /** The workspace's way back to the portfolio. */
+  /** The workspace's way back to the portfolio: the breadcrumb's Projects link. */
   allProjectsLink(): Locator {
-    return this.page.getByRole("link", { name: "All projects", exact: true });
+    return this.page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Projects", exact: true });
   }
   /** A per-row action icon button ('View' | 'Edit' | 'Delete'). */
   rowAction(title: string, action: "View" | "Edit" | "Delete"): Locator {

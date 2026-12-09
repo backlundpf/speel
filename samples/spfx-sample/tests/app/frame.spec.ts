@@ -20,7 +20,7 @@ const widths = (page: Page) =>
 
 // A column of a fixed width whose child (the app root) would otherwise be sized to its
 // content: a flex row's item, or a grid item that starts at its own width.
-for (const host of ["flex", "grid"] as const) {
+for (const host of ["flex", "grid", "page"] as const) {
   for (const w of [720, 1040, 1440]) {
     test(`the app fills a ${w}px column in a ${host} host`, async ({
       page,
@@ -72,6 +72,17 @@ for (const [w, stacked] of [
     else expect(progress).toBeGreaterThan(about! + 300);
   });
 }
+
+// A 1280px laptop with SharePoint's site navigation leaves the app about 894px: the board's
+// four lanes still fit side by side, with no sideways scroll.
+test("the task board's four lanes fit a 894px column", async ({ page }) => {
+  await page.setViewportSize({ width: 1094, height: 900 });
+  await openApp(page, "?host=page&w=894&project=1&tab=tasks");
+  const board = page.locator('[data-feature="tasks.board"]');
+  await expect(board.getByRole("heading", { name: /^Done/ })).toBeVisible();
+  const overflow = await board.evaluate((b) => b.scrollWidth - b.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
 
 test("the shadcn tokens stay inside the shadcn skin", async ({ page }) => {
   await openApp(page, "?showcase=1&skin=shadcn");
