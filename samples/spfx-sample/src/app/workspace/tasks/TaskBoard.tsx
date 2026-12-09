@@ -45,6 +45,10 @@ export const TaskBoard: React.FC<{
   // A card moved from its menu re-mounts in its new column, taking focus with it: this
   // puts focus back on that card's menu button once it has rendered there.
   const refocus = React.useRef<number | null>(null);
+  // A deleted card takes focus with it: this sends focus to the lane it left (its Add task,
+  // else the lane itself) once the card is gone. A neighbouring card goes via `refocus`.
+  const refocusLane = React.useRef<TaskStatus | null>(null);
+  const lanes = React.useRef(new Map<TaskStatus, HTMLElement>());
   const alive = React.useRef(true);
   React.useEffect(
     () => () => {
@@ -53,12 +57,20 @@ export const TaskBoard: React.FC<{
     [],
   );
   React.useEffect(() => {
-    if (refocus.current === null) return;
-    const card = cards.current.get(refocus.current);
-    refocus.current = null;
-    card
-      ?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')
-      ?.focus();
+    if (refocus.current !== null) {
+      const card = cards.current.get(refocus.current);
+      refocus.current = null;
+      card
+        ?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')
+        ?.focus();
+    }
+    if (refocusLane.current !== null) {
+      const lane = lanes.current.get(refocusLane.current);
+      refocusLane.current = null;
+      (
+        lane?.querySelector<HTMLElement>(".pt-lane-foot button") ?? lane
+      )?.focus();
+    }
   });
 
   const load = React.useCallback(async () => {
@@ -127,7 +139,12 @@ export const TaskBoard: React.FC<{
     }
   };
 
-  const remove = async (t: Tasks): Promise<void> => {
+  /** Deletes `t`; focus then goes to `next` (a card left in its lane), else to `lane`. */
+  const remove = async (
+    t: Tasks,
+    lane: TaskStatus,
+    next: number | undefined,
+  ): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete task?",
       message: `"${t.Title ?? "This task"}" and its comments go to the site recycle bin.`,
@@ -135,8 +152,11 @@ export const TaskBoard: React.FC<{
       run: (scope) => deleteTaskAsync(scope, t.Id ?? 0),
       done: "Task deleted",
     });
-    if (deleted && alive.current)
+    if (deleted && alive.current) {
+      if (next !== undefined) refocus.current = next;
+      else refocusLane.current = lane;
       setTasks((rows) => rows && rows.filter((r) => r.Id !== t.Id));
+    }
   };
 
   const onDrop = (e: React.DragEvent, status: TaskStatus): void => {
@@ -164,6 +184,12 @@ export const TaskBoard: React.FC<{
       {columns.map((col) => (
         <section
           key={col.status}
+          ref={(el) => {
+            if (el) lanes.current.set(col.status, el);
+            else lanes.current.delete(col.status);
+          }}
+          // Focusable from script only: where focus goes when its last card is deleted.
+          tabIndex={-1}
           aria-label={col.status}
           className="pt-lane"
           data-accent={col.status === "Blocked" ? "danger" : undefined}
@@ -185,7 +211,8 @@ export const TaskBoard: React.FC<{
               </span>
             </span>
           </h3>
-          {col.tasks.map(({ task }) => {
+          {col.tasks.map(({ task }, i) => {
+            const neighbour = (col.tasks[i + 1] ?? col.tasks[i - 1])?.task.Id;
             const id = task.Id ?? 0;
             const title = task.Title?.trim() || "(Untitled task)";
             const busy = !!saving[id];
@@ -243,7 +270,8 @@ export const TaskBoard: React.FC<{
                             text: "Delete",
                             iconName: "Delete",
                             disabled: busy,
-                            onClick: () => void remove(task),
+                            onClick: () =>
+                              void remove(task, col.status, neighbour),
                           },
                         ],
                       },

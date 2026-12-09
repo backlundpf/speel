@@ -138,6 +138,16 @@ test.describe("task detail", () => {
     await expect(panel.getByText("Notes", { exact: true })).toBeVisible();
   });
 
+  test("Edit puts focus in the form; Cancel puts it back on Edit", async ({
+    page,
+  }) => {
+    const panel = await openDetail(page);
+    await panel.getByRole("button", { name: "Edit" }).click();
+    await expect(panel.getByRole("textbox", { name: "Title" })).toBeFocused();
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await expect(panel.getByRole("button", { name: "Edit" })).toBeFocused();
+  });
+
   test("editing saves, then reads again", async ({ page }) => {
     const panel = await openDetail(page);
     await panel.getByRole("button", { name: "Edit" }).click();
@@ -147,7 +157,7 @@ test.describe("task detail", () => {
     await panel.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Task saved")).toBeVisible();
     const renamed = page.getByRole("dialog", { name: "Build the home page" });
-    await expect(renamed.getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(renamed.getByRole("button", { name: "Edit" })).toBeFocused();
   });
 
   test("More › Delete task deletes it and closes the panel", async ({
@@ -413,6 +423,40 @@ test.describe("task board", () => {
       .click();
     await expect(page.getByText("Task deleted")).toBeVisible();
     await expect(card(page, "Content audit")).toHaveCount(0);
+  });
+
+  const deleteCard = async (page: Page, title: string) => {
+    await moveButton(page, title).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page
+      .getByRole("dialog", { name: "Delete task?" })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.getByText("Task deleted").last()).toBeVisible();
+    await expect(card(page, title)).toHaveCount(0);
+  };
+
+  test("after a delete, focus goes to the next card in the lane", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await moveButton(page, "Build home page").click();
+    await page.getByRole("menuitemcheckbox", { name: "To Do" }).click();
+    await expect(column(page, "To Do").getByRole("group")).toHaveCount(2);
+    await deleteCard(page, "Content audit");
+    await expect(moveButton(page, "Build home page")).toBeFocused();
+  });
+
+  test("after deleting a lane's last card, focus goes to Add task, or to the lane", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await deleteCard(page, "Content audit");
+    await expect(
+      column(page, "To Do").getByRole("button", { name: "Add task" }),
+    ).toBeFocused();
+    await deleteCard(page, "Accessibility review");
+    await expect(column(page, "Blocked")).toBeFocused();
   });
 
   test("Add task at the foot of To Do adds a task there", async ({ page }) => {

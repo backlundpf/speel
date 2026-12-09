@@ -41,6 +41,36 @@ export const TaskDetailPanel: React.FC<{
   const [version, setVersion] = React.useState(0);
   React.useEffect(() => setMode("view"), [task]);
 
+  // The app switches view and edit, so it places focus too: into the form's first field on
+  // Edit, back onto Edit after Save or Cancel (the button it was on is gone by then).
+  const formArea = React.useRef<HTMLDivElement>(null);
+  const editButton = React.useRef<HTMLSpanElement>(null);
+  const focusOnView = React.useRef(false);
+  React.useEffect(() => {
+    if (mode === "view") {
+      if (!focusOnView.current) return undefined;
+      focusOnView.current = false;
+      editButton.current?.querySelector("button")?.focus();
+      return undefined;
+    }
+    // The form renders its fields a frame or two after it mounts.
+    let frame = 0;
+    let tries = 0;
+    const focusFirst = (): void => {
+      const field = formArea.current?.querySelector<HTMLElement>(
+        "input:not([type=hidden]):not([disabled]), textarea:not([disabled]), [role=combobox]",
+      );
+      if (field) field.focus();
+      else if (++tries < 30) frame = requestAnimationFrame(focusFirst);
+    };
+    focusFirst();
+    return () => cancelAnimationFrame(frame);
+  }, [mode]);
+  const backToView = (): void => {
+    focusOnView.current = true;
+    setMode("view");
+  };
+
   const remove = async (t: Tasks): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete task?",
@@ -71,12 +101,14 @@ export const TaskDetailPanel: React.FC<{
             <StatusPill status={task.Status} />
             <div className="pt-toolbar-end">
               {mode === "view" && (
-                <ui.Button
-                  text="Edit"
-                  iconName="Edit"
-                  appearance="secondary"
-                  onClick={() => setMode("edit")}
-                />
+                <span ref={editButton}>
+                  <ui.Button
+                    text="Edit"
+                    iconName="Edit"
+                    appearance="secondary"
+                    onClick={() => setMode("edit")}
+                  />
+                </span>
               )}
               <ui.Menu
                 open={moreOpen}
@@ -107,31 +139,33 @@ export const TaskDetailPanel: React.FC<{
               />
             </div>
           </div>
-          {mode === "edit" ? (
-            <SpeelForm
-              key={`edit:${version}`}
-              entity={task}
-              mode="edit"
-              sections={TASK_SECTIONS}
-              onSaved={() => {
-                toast.success("Task saved");
-                setVersion((v) => v + 1);
-                setMode("view");
-                onChanged();
-              }}
-              onCancel={() => setMode("view")}
-            />
-          ) : sections.length > 0 ? (
-            <SpeelForm
-              key={`view:${version}`}
-              entity={task}
-              mode="view"
-              allowEdit={false}
-              sections={sections}
-            />
-          ) : (
-            <p className="pt-meta">Nothing else recorded yet.</p>
-          )}
+          <div ref={formArea}>
+            {mode === "edit" ? (
+              <SpeelForm
+                key={`edit:${version}`}
+                entity={task}
+                mode="edit"
+                sections={TASK_SECTIONS}
+                onSaved={() => {
+                  toast.success("Task saved");
+                  setVersion((v) => v + 1);
+                  backToView();
+                  onChanged();
+                }}
+                onCancel={backToView}
+              />
+            ) : sections.length > 0 ? (
+              <SpeelForm
+                key={`view:${version}`}
+                entity={task}
+                mode="view"
+                allowEdit={false}
+                sections={sections}
+              />
+            ) : (
+              <p className="pt-meta">Nothing else recorded yet.</p>
+            )}
+          </div>
           <TaskComments taskId={task.Id ?? 0} />
         </div>
       )}
