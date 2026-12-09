@@ -1,5 +1,7 @@
 # Project Tracker 3a — risks and mitigations
 
+> Status: **approved** by the owner (2026-12-09). Next: the implementation plan.
+
 Branch `feat/tracker-risks`. Delivery step 3a of
 [the tracker design](2026-12-08-project-tracker-app-design.md). That spec holds the rules (the
 rating grid, risk IDs, which rows the report takes), and this page does not repeat them. It

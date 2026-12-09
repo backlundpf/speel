@@ -115,7 +115,8 @@ The pack management receives today, and where each section comes from:
    pre-filled with numbers (tasks done, milestones hit, a suggested % Complete) and the owner
    sets G/Y/R, Key Update, Progress This Month, Issues/Blockers, Next Steps. Draft → Submitted.
 2. The Reports screen shows, for a chosen month, which open projects have submitted.
-3. A report manager finalises the month. Finalising writes one MonthlyReport row holding a
+3. A report manager finalises the month. Finalising writes one MonthlyReport row (with a
+   child row per project; see the 3c design for why the snapshot is split) holding a
    frozen snapshot (JSON) of **all seven sections** — including each project's Title, Owner
    and Objective as they stood — and locks that month's submitted statuses. Later edits to
    anything never change a finalised month; the finalised print layout renders only from the
@@ -280,11 +281,16 @@ Several branches, one after another, each its own spec→plan cycle against this
 2. Project workspace: Overview, Tasks board/list + comments, Milestones, Files — **done**
    (#140)
    - 2a. Styling pass (app): a layout system for stages 1–2, before more screens build on it.
-     See [the styling design](2026-12-09-tracker-styling-design.md).
+     See [the styling design](2026-12-09-tracker-styling-design.md). — **done** (#141)
    - 2b. `@speel/react` polish found by the styling review: table row height and alignment,
      view-mode labels, the modal footer separator, empty-table chrome, `aria-pressed`.
      Separate PR with a changeset.
-3. Risks + mitigations, Status entries, Reports (finalise, snapshot, print layout)
+3. Risks + mitigations, Status entries, Reports (finalise, snapshot, print layout), split into
+   three branches built in order. The three designs ride on `feat/tracker-risks`:
+   - 3a. Risks and mitigations — [design](2026-12-09-tracker-3a-risks-design.md), approved.
+   - 3b. Monthly status — [design](2026-12-09-tracker-3b-status-design.md), approved.
+   - 3c. Reports — [design](2026-12-09-tracker-3c-reports-design.md), **working draft**: not
+     yet reviewed by the owner.
 4. Access: customer groups and folders, customer read-only experience, My Work
 5. Templates, preferences, caching polish
 

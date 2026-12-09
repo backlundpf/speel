@@ -1,5 +1,8 @@
 # Project Tracker 3b — monthly status
 
+> Status: **approved** by the owner (2026-12-09; the calls were agreed before it was
+> written). Planned after 3a ships.
+
 Branch `feat/tracker-status`, after 3a. Delivery step 3b of
 [the tracker design](2026-12-08-project-tracker-app-design.md). That spec holds the reporting
 cycle and its rules (one status per project per month, % Complete suggested from tasks, the
