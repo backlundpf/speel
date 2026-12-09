@@ -20,7 +20,7 @@ export const HealthBadge: React.FC<{ health: Health }> = ({ health }) => {
       {icon && (
         <FontIcon iconName={icon} className="pt-health-icon" aria-hidden />
       )}
-      {HEALTH_LABEL[health]}
+      <span>{HEALTH_LABEL[health]}</span>
     </span>
   );
 };

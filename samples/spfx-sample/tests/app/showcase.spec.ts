@@ -55,7 +55,9 @@ test("a shadcn link to a project opens it in the shadcn skin", async ({
     }),
   ).toBeVisible();
   await expect(
-    page.locator('.speel-shadcn nav[aria-label="Project sections"]'),
+    page
+      .locator(".speel-shadcn")
+      .getByRole("tablist", { name: "Project sections" }),
   ).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

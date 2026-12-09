@@ -53,6 +53,20 @@ export const APP_CSS = `
 .pt-app-name { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 .pt-nav { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
 
+.pt-ws-header { display: grid; gap: 8px; margin-bottom: 16px; }
+.pt-breadcrumb { display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; }
+.pt-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.pt-title { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.pt-facts {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px;
+  list-style: none; margin: 0; padding: 0;
+  font-size: 12px; line-height: 16px;
+}
+.pt-facts > li { display: flex; align-items: center; gap: 4px; }
+.pt-fact-label { color: ${t.mutedForeground}; }
+.pt-tabs { border-bottom: 1px solid ${t.border}; margin-bottom: 16px; }
+.pt-tabpanel { min-width: 0; }
+
 .pt-meta { font-size: 12px; line-height: 16px; color: ${t.mutedForeground}; }
 .pt-prose { max-width: 72ch; white-space: pre-wrap; margin: 0; }
 .pt-sr-only {

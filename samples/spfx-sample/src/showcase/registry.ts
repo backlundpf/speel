@@ -106,6 +106,31 @@ export const FEATURES: readonly FeatureEntry[] = [
     ],
   },
   {
+    id: "workspace.header",
+    title: "Project header",
+    capabilities: [
+      {
+        pkg: "@speel/core",
+        api: "where(Id eq) + include (Owner, Reviewers, Program)",
+      },
+      {
+        pkg: "@speel/react",
+        api: "useOverlays().showForm (edit in a panel), confirm",
+      },
+      { pkg: "@speel/react", api: "adapter Menu, IconButton, Link" },
+      {
+        pkg: "@speel/core",
+        api: "createScope (delete a project with its records)",
+      },
+    ],
+    docs: [
+      "packages/speel-core/docs/loading.md",
+      "packages/speel-react/docs/surfaces.md",
+      "packages/speel-react/docs/feedback.md",
+      "packages/speel-core/docs/scopes.md",
+    ],
+  },
+  {
     id: "workspace.sections",
     title: "Project sections and links",
     capabilities: [
@@ -113,7 +138,6 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/react",
         api: "useUrlState (history push for places, replace for corrections)",
       },
-      { pkg: "@speel/react", api: "ButtonProps.ariaCurrent" },
     ],
     docs: ["packages/speel-react/docs/url-state.md"],
   },

@@ -1,30 +1,24 @@
 import * as React from "react";
+// Speel gap "NavTabs": the adapter has no tab strip; Fluent's Pivot in both skins.
+import { Pivot, PivotItem } from "@fluentui/react";
 import { useOverlays, useSpeelContext, useSpeelUI } from "@speel/react";
 import { Project } from "../../entities/Project";
 import { WORKSPACE_TABS, type WorkspaceTab } from "../route";
 import { useAppRoute } from "../useAppRoute";
-import { HEALTH_LABEL, projectHealth } from "../projects/health";
+import { projectHealth } from "../projects/health";
+import { PROJECT_SECTIONS } from "../projects/projectForm";
+import { deleteProjectAsync } from "../projects/deleteProject";
 import { errMsg } from "../shared/errors";
 import { hrefWith } from "../shared/href";
+import { useConfirmDelete } from "../shared/useConfirmDelete";
+import { StatusPill } from "../shared/StatusPill";
+import { HealthBadge } from "../shared/HealthBadge";
+import { PersonaName } from "../shared/PersonaName";
+import { shortDate } from "../shared/dates";
 import { OverviewTab } from "./OverviewTab";
 import { TasksTab } from "./tasks/TasksTab";
 import { MilestonesTab } from "./MilestonesTab";
 import { FilesTab } from "./FilesTab";
-
-const sectionList: React.CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: 4,
-  listStyle: "none",
-  margin: "12px 0 16px",
-  padding: 0,
-};
-const meta: React.CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: 16,
-  opacity: 0.8,
-};
 
 /** One project: its header, its sections, and the open section. */
 export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
@@ -32,8 +26,10 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
 }) => {
   const ui = useSpeelUI();
   const db = useSpeelContext();
-  const { toast } = useOverlays();
+  const { toast, showForm } = useOverlays();
+  const confirmDelete = useConfirmDelete();
   const [route, navigate] = useAppRoute();
+  const [moreOpen, setMoreOpen] = React.useState(false);
   const [project, setProject] = React.useState<Project | null>(null);
   // Bumped after a save: the entity is edited in place, so the header re-reads it.
   const [, setVersion] = React.useState(0);
@@ -47,6 +43,8 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
     db.set(Project)
       .where((p) => p.Id.eq(projectId))
       .include((p) => p.Owner)
+      .include((p) => p.Reviewers)
+      .include((p) => p.Program)
       .toArrayAsync()
       .then(([p]) => {
         if (!live) return;
@@ -68,46 +66,171 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
 
   const tab: WorkspaceTab = route.tab ?? "overview";
   const today = new Date();
+  const title = project.Title?.trim() || "(Untitled project)";
+  const toPortfolio = (opts?: { replace?: boolean }): void =>
+    navigate({ project: undefined, tab: undefined }, opts);
+
+  // The portfolio's edit flow: the project form in a panel.
+  const editProject = async (): Promise<void> => {
+    const { action } = await showForm({
+      surface: "panel",
+      title: `Edit: ${project.Title ?? ""}`,
+      entity: project,
+      mode: "edit",
+      sections: PROJECT_SECTIONS,
+    });
+    if (action === "submit") {
+      toast.success("Project saved");
+      setVersion((v) => v + 1);
+    }
+  };
+  const removeProject = async (): Promise<void> => {
+    const deleted = await confirmDelete({
+      title: "Delete project?",
+      message: `"${project.Title ?? "This project"}" and its tasks, milestones and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
+      label: "Deleting project…",
+      run: (scope) => deleteProjectAsync(scope, projectId),
+      done: "Project deleted",
+    });
+    // The project is gone: its link is replaced, not left one Back step away.
+    if (deleted) toPortfolio({ replace: true });
+  };
+  const copyLink = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(
+        hrefWith({ project: String(projectId), tab: null, tasks: null }),
+      );
+      toast.success("Link copied");
+    } catch (e) {
+      toast.error(errMsg(e), { title: "Could not copy the link" });
+    }
+  };
+
   return (
     <>
-      <ui.Link
-        href={hrefWith({ project: null, tab: null })}
-        text="All projects"
-        onClick={() => navigate({ project: undefined, tab: undefined })}
-      />
-      <h2 style={{ margin: "8px 0 4px" }}>
-        {project.Title?.trim() || "(Untitled project)"}
-      </h2>
-      <div style={meta}>
-        {project.Status && <span>{project.Status}</span>}
-        <span>{HEALTH_LABEL[projectHealth(project, today)]}</span>
-        {project.Owner?.Title && <span>Owner: {project.Owner.Title}</span>}
-      </div>
-      {/* Each section is a place in the URL, so this is navigation (aria-current), not ARIA
-          tabs — the same semantics as the main navigation. */}
-      <nav aria-label="Project sections" data-feature="workspace.sections">
-        <ul style={sectionList}>
-          {WORKSPACE_TABS.map((s) => (
-            <li key={s.tab}>
+      <div data-feature="workspace.header" className="pt-ws-header">
+        <nav aria-label="Breadcrumb" className="pt-breadcrumb">
+          <ui.Link
+            href={hrefWith({ project: null, tab: null, tasks: null })}
+            text="Projects"
+            onClick={() => toPortfolio()}
+          />
+          <span aria-hidden className="pt-meta">
+            ›
+          </span>
+        </nav>
+        <div className="pt-title-row">
+          <h2 className="pt-title">{title}</h2>
+          <StatusPill status={project.Status} />
+          <HealthBadge health={projectHealth(project, today)} />
+          <div className="pt-toolbar-end">
+            <span data-feature="project.form">
               <ui.Button
-                text={s.label}
-                appearance={s.tab === tab ? "primary" : "subtle"}
-                {...(s.tab === tab ? { ariaCurrent: "page" as const } : {})}
-                onClick={() => navigate({ tab: s.tab })}
+                text="Edit project"
+                iconName="Edit"
+                appearance="secondary"
+                onClick={() => void editProject()}
               />
-            </li>
-          ))}
+            </span>
+            <ui.Menu
+              open={moreOpen}
+              onOpenChange={setMoreOpen}
+              sections={[
+                {
+                  key: "project",
+                  items: [
+                    {
+                      key: "copy",
+                      text: "Copy link",
+                      iconName: "Link",
+                      onClick: () => void copyLink(),
+                    },
+                    {
+                      key: "delete",
+                      text: "Delete project",
+                      iconName: "Delete",
+                      onClick: () => void removeProject(),
+                    },
+                  ],
+                },
+              ]}
+              trigger={
+                <ui.IconButton
+                  iconName="More"
+                  title="More"
+                  ariaLabel="More project actions"
+                  ariaHasPopup="menu"
+                  ariaExpanded={moreOpen}
+                  onClick={() => setMoreOpen(!moreOpen)}
+                />
+              }
+            />
+          </div>
+        </div>
+        <ul aria-label="Project facts" className="pt-facts">
+          <li>
+            <PersonaName person={project.Owner} empty="No owner yet" />
+          </li>
+          <Fact label="Due">
+            {project.DueDate ? shortDate(project.DueDate, today) : "—"}
+          </Fact>
+          <Fact label="Priority">{project.Priority ?? "—"}</Fact>
+          <Fact label="Program">{project.Program?.Title ?? "—"}</Fact>
         </ul>
-      </nav>
-      {tab === "overview" && (
-        <OverviewTab
-          project={project}
-          onSaved={() => setVersion((v) => v + 1)}
-        />
-      )}
-      {tab === "tasks" && <TasksTab project={project} />}
-      {tab === "milestones" && <MilestonesTab project={project} />}
-      {tab === "files" && <FilesTab project={project} />}
+      </div>
+      <div data-feature="workspace.sections" className="pt-tabs">
+        <Pivot
+          aria-label="Project sections"
+          headersOnly
+          linkFormat="links"
+          overflowBehavior="menu"
+          overflowAriaLabel="More sections"
+          selectedKey={tab}
+          getTabId={(key) => `pt-section-${key}`}
+          // Each section is a place in the URL; switching replaces it (no Back step).
+          onLinkClick={(item) => {
+            const key = item?.props.itemKey as WorkspaceTab | undefined;
+            if (key && key !== tab) navigate({ tab: key });
+          }}
+        >
+          {WORKSPACE_TABS.map((s) => (
+            <PivotItem
+              key={s.tab}
+              itemKey={s.tab}
+              headerText={s.label}
+              headerButtonProps={{ "aria-controls": PANEL_ID }}
+            />
+          ))}
+        </Pivot>
+      </div>
+      <div
+        role="tabpanel"
+        id={PANEL_ID}
+        aria-labelledby={`pt-section-${tab}`}
+        className="pt-tabpanel"
+      >
+        {tab === "overview" && (
+          <OverviewTab
+            project={project}
+            onSaved={() => setVersion((v) => v + 1)}
+          />
+        )}
+        {tab === "tasks" && <TasksTab project={project} />}
+        {tab === "milestones" && <MilestonesTab project={project} />}
+        {tab === "files" && <FilesTab project={project} />}
+      </div>
     </>
   );
 };
+
+const PANEL_ID = "pt-section-panel";
+
+/** One of the header's facts: a muted label, then its value. */
+const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({
+  label,
+  children,
+}) => (
+  <li>
+    <span className="pt-fact-label">{label}</span> {children}
+  </li>
+);
