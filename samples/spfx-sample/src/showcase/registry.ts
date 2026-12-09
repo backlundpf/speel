@@ -204,4 +204,20 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-react/docs/tables.md",
     ],
   },
+  {
+    id: "files.library",
+    title: "Project files",
+    capabilities: [
+      { pkg: "@speel/core", api: "SpeelDocument (document library entity)" },
+      {
+        pkg: "@speel/react",
+        api: "showDocumentForm (upload, Folder placement via FileDirRef)",
+      },
+      { pkg: "@speel/react", api: "SpeelEntityTable custom columns" },
+    ],
+    docs: [
+      "packages/speel-core/docs/files.md",
+      "packages/speel-react/docs/forms.md",
+    ],
+  },
 ];
