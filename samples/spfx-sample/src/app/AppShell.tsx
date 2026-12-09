@@ -34,7 +34,7 @@ export const AppShell: React.FC = () => {
       route.project === undefined &&
       new URLSearchParams(window.location.search).has("project")
     )
-      navigate({ project: undefined });
+      navigate({ project: undefined }, { replace: true });
   }, [route.project, navigate]);
 
   const go = (view: View): void => {

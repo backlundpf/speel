@@ -11,11 +11,35 @@ test.describe("parseRoute", () => {
   });
 
   test("an unknown view falls back to Projects and keeps the rest", () => {
-    expect(parseRoute({ view: "nonsense", project: 3, tab: "x" })).toEqual({
+    expect(parseRoute({ view: "nonsense", project: 3, tab: "tasks" })).toEqual({
       view: "projects",
       project: 3,
-      tab: "x",
+      tab: "tasks",
     });
+  });
+
+  test("an open project with no tab opens its Overview", () => {
+    expect(parseRoute({ view: null, project: 3, tab: null }).tab).toBe(
+      "overview",
+    );
+  });
+
+  test("an unknown tab opens the project's Overview", () => {
+    expect(parseRoute({ view: null, project: 3, tab: "bogus" }).tab).toBe(
+      "overview",
+    );
+  });
+
+  test("a known tab opens that tab", () => {
+    expect(parseRoute({ view: null, project: 3, tab: "files" }).tab).toBe(
+      "files",
+    );
+  });
+
+  test("a tab without a project means nothing", () => {
+    expect(
+      parseRoute({ view: null, project: null, tab: "tasks" }).tab,
+    ).toBeUndefined();
   });
 
   test("a project id that is not a positive integer is dropped", () => {

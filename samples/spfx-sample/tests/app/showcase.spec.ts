@@ -47,13 +47,13 @@ test("a shadcn link to a project opens it in the shadcn skin", async ({
   page,
 }) => {
   await openApp(page, "?showcase=1&skin=shadcn&project=1");
-  // The open modal hides the page behind it from assistive tech, so find the nav by markup.
   await expect(
     page.locator('.speel-shadcn nav[aria-label="Main"]'),
   ).toBeAttached();
   await expect(
-    page.getByRole("dialog", { name: "Intranet refresh" }),
-  ).toBeAttached();
+    page.locator('.speel-shadcn nav[aria-label="Project sections"]'),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("Ctrl+Shift+F2 turns the showcase on and off", async ({ page }) => {

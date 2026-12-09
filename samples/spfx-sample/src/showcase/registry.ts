@@ -86,7 +86,6 @@ export const FEATURES: readonly FeatureEntry[] = [
     title: "Project form",
     capabilities: [
       { pkg: "@speel/react", api: "useOverlays().showForm (sections, modes)" },
-      { pkg: "@speel/react", api: "showDocumentForm (file upload)" },
       {
         pkg: "@speel/core",
         api: "hasValidation, conditional isRequired, isEnabled",
@@ -104,7 +103,30 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-react/docs/surfaces.md",
       "packages/speel-core/docs/forms.md",
       "packages/speel-core/docs/selection.md",
-      "packages/speel-core/docs/files.md",
+    ],
+  },
+  {
+    id: "workspace.sections",
+    title: "Project sections and links",
+    capabilities: [
+      {
+        pkg: "@speel/react",
+        api: "useUrlState (history push for places, replace for corrections)",
+      },
+      { pkg: "@speel/react", api: "ButtonProps.ariaCurrent" },
+    ],
+    docs: ["packages/speel-react/docs/url-state.md"],
+  },
+  {
+    id: "workspace.overview",
+    title: "Project overview",
+    capabilities: [
+      { pkg: "@speel/react", api: "SpeelForm (inline view → edit, sections)" },
+      { pkg: "@speel/core", api: "DbSet.findAsync (identity map first)" },
+    ],
+    docs: [
+      "packages/speel-react/docs/forms.md",
+      "packages/speel-core/docs/querying.md",
     ],
   },
 ];

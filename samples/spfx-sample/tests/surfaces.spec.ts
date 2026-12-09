@@ -13,7 +13,7 @@ test.use({ viewport: { width: 1600, height: 1000 } });
  * (it deletes the project it creates).
  */
 
-test("surfaces lifecycle: create (modal + sections) → view → edit (panel) → delete", async ({
+test("surfaces lifecycle: create (modal + sections) → open workspace → edit (panel) → delete", async ({
   authPage,
 }) => {
   test.setTimeout(180_000);
@@ -44,13 +44,12 @@ test("surfaces lifecycle: create (modal + sections) → view → edit (panel) �
   await expect(modal).toBeHidden();
   await expect(dash.titleLink(title)).toBeVisible({ timeout: 45_000 });
 
-  // --- View via showForm({ surface: 'modal', mode: 'view' }) ---
+  // --- Open the project's workspace, then back to the portfolio ---
   await dash.titleLink(title).click();
-  const viewModal = dash.modal();
-  await expect(viewModal).toBeVisible();
-  await expect(viewModal.getByText(title).first()).toBeVisible();
-  await dash.modalClose(viewModal).click();
-  await expect(viewModal).toBeHidden();
+  await expect(dash.workspaceHeading(title)).toBeVisible({ timeout: 45_000 });
+  await expect(dash.workspaceSections()).toBeVisible();
+  await dash.allProjectsLink().click();
+  await expect(dash.titleLink(title)).toBeVisible({ timeout: 45_000 });
 
   // --- Edit via showForm({ surface: 'panel', mode: 'edit' }) ---
   await dash.rowAction(title, "Edit").click();

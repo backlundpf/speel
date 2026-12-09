@@ -2,28 +2,48 @@ import * as React from "react";
 import { useUrlState, urlNumber, urlString } from "@speel/react";
 import { parseRoute, type AppRoute } from "./route";
 
+// Changing screen or opening a project is a place the user can go Back from: those push a
+// history entry. Switching a project's section replaces.
+const NAVIGATING = {
+  view: urlString({ history: "push" }),
+  project: urlNumber({ history: "push" }),
+  tab: urlString(),
+};
+// The same parameters, every one replacing: how the app corrects a URL it was handed (a
+// project that does not exist) without leaving the bad link one Back step away.
+const CORRECTING = {
+  view: urlString(),
+  project: urlNumber(),
+  tab: urlString(),
+};
+
+export type Navigate = (
+  next: Partial<AppRoute>,
+  opts?: { replace?: boolean },
+) => void;
+
 /**
  * The app's place, read from and written to the URL (`?view=&project=&tab=`), so a link
- * reproduces it and Back returns to the previous screen. Changing screen pushes a history
- * entry; opening a project or tab within a screen replaces.
+ * reproduces it and Back returns to the previous place. `{ replace: true }` rewrites the
+ * current entry instead of adding one.
  */
-export function useAppRoute(): [AppRoute, (next: Partial<AppRoute>) => void] {
-  const [raw, setRaw] = useUrlState({
-    view: urlString({ history: "push" }),
-    project: urlNumber(),
-    tab: urlString(),
-  });
+export function useAppRoute(): [AppRoute, Navigate] {
+  const [raw, setNavigating] = useUrlState(NAVIGATING);
+  // `useUrlState` pushes whenever any key in a change pushes, so replacing needs a second
+  // view of the same parameters whose codecs never do.
+  const [, setCorrecting] = useUrlState(CORRECTING);
   const route = parseRoute(raw);
-  const navigate = React.useCallback(
-    (next: Partial<AppRoute>) => {
+  const navigate = React.useCallback<Navigate>(
+    (next, opts) => {
       const out: Partial<typeof raw> = {};
       if ("view" in next)
         out.view = next.view === "projects" ? null : (next.view ?? null);
       if ("project" in next) out.project = next.project ?? null;
-      if ("tab" in next) out.tab = next.tab ?? null;
-      setRaw(out);
+      if ("tab" in next)
+        out.tab = next.tab === "overview" ? null : (next.tab ?? null);
+      (opts?.replace ? setCorrecting : setNavigating)(out);
     },
-    [setRaw],
+    [setNavigating, setCorrecting],
   );
   return [route, navigate];
 }

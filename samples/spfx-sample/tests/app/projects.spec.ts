@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openApp } from "./harness";
+import { historyAdded, openApp, trackHistory } from "./harness";
 
 test("the default view lists open projects and leaves completed ones out", async ({
   page,
@@ -28,9 +28,10 @@ test("an overdue project reads Late", async ({ page }) => {
   await expect(row.getByText("Late", { exact: true })).toBeVisible();
 });
 
-test("a link to a project that does not exist opens the portfolio, not a dialog", async ({
+test("a link to a project that does not exist opens the portfolio, and Back leaves", async ({
   page,
 }) => {
+  await trackHistory(page);
   await openApp(page, "?project=999");
   await expect(
     page
@@ -38,15 +39,15 @@ test("a link to a project that does not exist opens the portfolio, not a dialog"
       .getByText("Intranet refresh"),
   ).toBeVisible();
   await expect(page).not.toHaveURL(/project=/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Dropped in place: no history entry for Back to return to the bad link through.
+  expect(await historyAdded(page)).toBe(0);
 });
 
 test("a link to a project opens it", async ({ page }) => {
   await openApp(page, "?project=1");
-  // Attached rather than visible: Fluent's modal root has no box of its own off SharePoint.
   await expect(
-    page.getByRole("dialog", { name: "Intranet refresh" }),
-  ).toBeAttached();
+    page.getByRole("heading", { name: "Intranet refresh" }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/project=1/);
 });
 
@@ -123,10 +124,12 @@ for (const bad of ["abc", "0", "1.5"]) {
   test(`a project link that cannot name a project (?project=${bad}) is dropped`, async ({
     page,
   }) => {
+    await trackHistory(page);
     await openApp(page, `?project=${bad}`);
     await expect(
       page.getByRole("button", { name: "New project" }),
     ).toBeVisible();
     await expect(page).not.toHaveURL(/project=/);
+    expect(await historyAdded(page)).toBe(0);
   });
 }

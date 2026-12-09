@@ -49,3 +49,19 @@ export async function openApp(page: Page, search: string): Promise<void> {
   ]);
   if (error) throw new Error(`The app threw: ${error.stack ?? error.message}`);
 }
+
+/**
+ * How many entries the app has added to the session history since its document loaded.
+ * The baseline is read by an init script — before the app's first render — so a link the
+ * app rewrites on arrival counts too. Call `trackHistory` before `openApp`.
+ */
+export async function trackHistory(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __history0: number }).__history0 = history.length;
+  });
+}
+export const historyAdded = (page: Page): Promise<number> =>
+  page.evaluate(
+    () =>
+      history.length - (window as unknown as { __history0: number }).__history0,
+  );
