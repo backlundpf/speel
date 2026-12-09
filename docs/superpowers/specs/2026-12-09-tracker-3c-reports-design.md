@@ -1,10 +1,7 @@
 # Project Tracker 3c — monthly reports
 
-> Status: **working draft** (2026-12-09). Written on calls delegated by the owner and not yet
-> reviewed by them. Before planning, walk the owner through it, chiefly: the split snapshot
-> storage, finalise/reopen and the Report Managers group, the print window, and the size note
-> (3c-i / 3c-ii). The parent spec's MonthlyReport and ReportProject rows follow this draft
-> and change with it.
+> Status: **approved for implementation** by the owner (2026-12-09), who delegated its
+> calls. Planned after 3b ships.
 
 Branch `feat/tracker-reports`, after 3b. Delivery step 3c of
 [the tracker design](2026-12-08-project-tracker-app-design.md). That spec defines the pack's
