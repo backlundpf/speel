@@ -124,7 +124,7 @@ const vendor = provider.seedRow(projects, {
   Status: "Active",
   DueDate: inDays(-3),
 });
-provider.seedRow(projects, {
+const legacy = provider.seedRow(projects, {
   ...base,
   Title: "Legacy archive",
   Status: "Complete",
@@ -192,6 +192,73 @@ provider.seedRow(title("ProjectArtifacts"), {
   FileDirRef: "/sites/x/ProjectArtifacts/Specs",
   FileRef: "/sites/x/ProjectArtifacts/Specs/brief.docx",
   ProjectId: intranet,
+});
+
+// Risks across the bands, on three projects (ids R-01 to R-05 in this order): two open and
+// one closed on Intranet refresh, one on Vendor audit, and one open risk on a Complete
+// project, which the register leaves out. R-01 has an overdue mitigation; R-02's has a
+// written-in strategy.
+const risks = title("Risks");
+const vendorDelays = provider.seedRow(risks, {
+  Title: "Vendor delays",
+  Likelihood: "High",
+  Impact: "High",
+  OwnerId: 7,
+  IsOpen: true,
+  ProjectId: intranet,
+});
+const contentLate = provider.seedRow(risks, {
+  Title: "Content not ready",
+  Likelihood: "Medium",
+  Impact: "Low",
+  IsOpen: true,
+  ProjectId: intranet,
+});
+provider.seedRow(risks, {
+  Title: "Budget overrun",
+  Likelihood: "Low",
+  Impact: "High",
+  OwnerId: 7,
+  IsOpen: false,
+  ClosedDate: inDays(-2),
+  ProjectId: intranet,
+});
+provider.seedRow(risks, {
+  Title: "Missing contracts",
+  Likelihood: "Medium",
+  Impact: "Medium",
+  IsOpen: true,
+  ProjectId: vendor,
+});
+provider.seedRow(risks, {
+  Title: "Archive format obsolete",
+  Likelihood: "High",
+  Impact: "Medium",
+  IsOpen: true,
+  ProjectId: legacy,
+});
+const mitigations = title("Mitigations");
+provider.seedRow(mitigations, {
+  Strategy: "Reduce",
+  ActionPlan: "Weekly vendor check-in",
+  DueDate: inDays(-3),
+  Status: "In progress",
+  OwnerId: 7,
+  RiskId: vendorDelays,
+});
+provider.seedRow(mitigations, {
+  Strategy: "Transfer",
+  ActionPlan: "Penalty clause in the contract",
+  DueDate: inDays(10),
+  Status: "Not started",
+  RiskId: vendorDelays,
+});
+provider.seedRow(mitigations, {
+  Strategy: "Escalate to the sponsor",
+  ActionPlan: "Raise at the steering meeting",
+  DueDate: inDays(5),
+  Status: "Not started",
+  RiskId: contentLate,
 });
 
 const ctx = initSpeelDbContext(ProjectDashboardContext, (b) =>
