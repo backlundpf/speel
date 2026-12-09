@@ -53,4 +53,11 @@ describe("ShadRichTextInput", () => {
     fireEvent.click(screen.getByLabelText("Bold"));
     expect(editorRef.current!.getHTML()).toBe("<p><strong>word</strong></p>");
   });
+
+  it("tags the link popover speel-shadcn, so it keeps the skin's tokens outside the host", async () => {
+    renderEditor("<p>word</p>");
+    fireEvent.click(screen.getByLabelText("Link"));
+    const url = await screen.findByLabelText("Link URL");
+    expect(url.closest(".speel-shadcn")).not.toBeNull();
+  });
 });
