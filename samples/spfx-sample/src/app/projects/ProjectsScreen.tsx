@@ -38,7 +38,9 @@ const DEFAULT_VIEWS: readonly AppDefaultView[] = [
     name: "Open projects",
     descriptor: {
       columns: hideDescription,
-      filters: { Status: { kind: "select", selected: [...OPEN_PROJECT_STATUSES] } },
+      filters: {
+        Status: { kind: "select", selected: [...OPEN_PROJECT_STATUSES] },
+      },
     },
   },
   { name: "All projects", descriptor: { columns: hideDescription } },
@@ -131,12 +133,12 @@ const Portfolio: React.FC = () => {
       reload();
     }
   };
-  // Deleting asks first, and takes the project's tasks, milestones and files with it in one
+  // Deleting asks first, and takes the project's tasks, milestones, risks and files with it in one
   // scoped save; the project goes last, only once all of them have.
   const removeProject = async (p: Project): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete project?",
-      message: `"${p.Title ?? "This project"}" and its tasks, milestones and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
+      message: `"${p.Title ?? "This project"}" and its tasks, milestones, risks and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
       label: "Deleting project…",
       run: (scope) => deleteProjectAsync(scope, idOf(p)),
       done: "Project deleted",

@@ -99,7 +99,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   const removeProject = async (): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete project?",
-      message: `"${project.Title ?? "This project"}" and its tasks, milestones and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
+      message: `"${project.Title ?? "This project"}" and its tasks, milestones, risks and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
       label: "Deleting project…",
       run: (scope) => deleteProjectAsync(scope, projectId),
       done: "Project deleted",
