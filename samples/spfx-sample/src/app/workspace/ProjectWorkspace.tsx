@@ -19,6 +19,7 @@ import { OverviewTab } from "./OverviewTab";
 import { TasksTab } from "./tasks/TasksTab";
 import { MilestonesTab } from "./MilestonesTab";
 import { FilesTab } from "./FilesTab";
+import { RisksTab } from "./RisksTab";
 
 const PANEL_ID = "pt-section-panel";
 
@@ -121,7 +122,12 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
       <div data-feature="workspace.header" className="pt-ws-header">
         <nav aria-label="Breadcrumb" className="pt-breadcrumb">
           <ui.Link
-            href={hrefWith({ project: null, tab: null, tasks: null })}
+            href={hrefWith({
+              project: null,
+              tab: null,
+              tasks: null,
+              risks: null,
+            })}
             text="Projects"
             onClick={() => toPortfolio()}
           />
@@ -224,6 +230,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
         )}
         {tab === "tasks" && <TasksTab project={project} />}
         {tab === "milestones" && <MilestonesTab project={project} />}
+        {tab === "risks" && <RisksTab project={project} />}
         {tab === "files" && <FilesTab project={project} />}
       </div>
     </>

@@ -267,4 +267,28 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-react/docs/tables.md",
     ],
   },
+  {
+    id: "risks.table",
+    title: "Project risks",
+    capabilities: [
+      {
+        pkg: "@speel/core",
+        api: "@OneToMany / @ManyToOne decorators (Risk ↔ Mitigation)",
+      },
+      {
+        pkg: "@speel/core",
+        api: "where … in (chunked), expand (person), include (lookup)",
+      },
+      {
+        pkg: "@speel/react",
+        api: "SpeelTable items mode: computed columns with sort and export values",
+      },
+    ],
+    docs: [
+      "packages/speel-core/docs/relationships.md",
+      "packages/speel-core/docs/loading.md",
+      "packages/speel-react/docs/tables.md",
+      "packages/speel-react/docs/table-columns.md",
+    ],
+  },
 ];

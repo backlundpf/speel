@@ -36,6 +36,12 @@ test.describe("parseRoute", () => {
     );
   });
 
+  test("the Risks tab opens Risks", () => {
+    expect(parseRoute({ view: null, project: 3, tab: "risks" }).tab).toBe(
+      "risks",
+    );
+  });
+
   test("a tab without a project means nothing", () => {
     expect(
       parseRoute({ view: null, project: null, tab: "tasks" }).tab,

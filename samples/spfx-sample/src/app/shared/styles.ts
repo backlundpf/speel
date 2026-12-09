@@ -196,6 +196,13 @@ export const APP_CSS = `
 .pt-health[data-health="due-soon"] { color: ${t.foreground}; }
 .pt-health[data-health="due-soon"] .pt-health-icon { color: ${t.warning}; }
 .pt-health[data-health="none"] { color: ${t.mutedForeground}; font-weight: 400; }
+.pt-rating { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.pt-rating[data-band="High"] { color: ${t.danger}; }
+.pt-rating[data-band="Medium"] { color: ${t.foreground}; }
+.pt-rating[data-band="Medium"] .pt-rating-icon { color: ${t.warning}; }
+.pt-rating[data-band="Low"] { color: ${t.mutedForeground}; }
+.pt-rating[data-band="none"] { color: ${t.mutedForeground}; font-weight: 400; }
+.pt-cell-row { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .pt-count {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 20px; padding: 0 4px; border-radius: 999px;

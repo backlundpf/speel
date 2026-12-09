@@ -4,13 +4,15 @@ export type View = "projects";
 export const VIEWS: readonly View[] = ["projects"];
 
 /** A project workspace's sections, as named in the URL's `tab` parameter. */
-export type WorkspaceTab = "overview" | "tasks" | "milestones" | "files";
+export type WorkspaceTab =
+  "overview" | "tasks" | "milestones" | "risks" | "files";
 
 /** The workspace's sections in navigation order. */
 export const WORKSPACE_TABS: readonly { tab: WorkspaceTab; label: string }[] = [
   { tab: "overview", label: "Overview" },
   { tab: "tasks", label: "Tasks" },
   { tab: "milestones", label: "Milestones" },
+  { tab: "risks", label: "Risks" },
   { tab: "files", label: "Files" },
 ];
 
