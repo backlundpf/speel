@@ -25,8 +25,7 @@ import { ProjectWorkspace } from "../workspace/ProjectWorkspace";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
 import { deleteProjectAsync } from "./deleteProject";
 import { hrefWith } from "../shared/href";
-
-const OPEN_STATUSES = ["Planning", "Active", "On Hold"];
+import { OPEN_PROJECT_STATUSES } from "./openProjects";
 
 /** The portfolio's own views. The first is what a bare link opens. Priority and Description
  *  are off by default — the column chooser brings them back. */
@@ -39,7 +38,7 @@ const DEFAULT_VIEWS: readonly AppDefaultView[] = [
     name: "Open projects",
     descriptor: {
       columns: hideDescription,
-      filters: { Status: { kind: "select", selected: OPEN_STATUSES } },
+      filters: { Status: { kind: "select", selected: [...OPEN_PROJECT_STATUSES] } },
     },
   },
   { name: "All projects", descriptor: { columns: hideDescription } },
