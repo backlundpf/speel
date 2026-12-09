@@ -237,7 +237,10 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/core",
         api: "conditional required (Actual date once Complete)",
       },
-      { pkg: "@speel/react", api: "SpeelEntityTable query (orderBy)" },
+      {
+        pkg: "@speel/react",
+        api: "SpeelEntityTable query (orderBy), toolbar slot, width",
+      },
     ],
     docs: [
       "packages/speel-core/docs/modeling.md",
@@ -253,11 +256,15 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/react",
         api: "showDocumentForm (upload, Folder placement via FileDirRef)",
       },
-      { pkg: "@speel/react", api: "SpeelEntityTable custom columns" },
+      {
+        pkg: "@speel/react",
+        api: "SpeelTable over the app's own query (custom columns, toolbar slot)",
+      },
     ],
     docs: [
       "packages/speel-core/docs/files.md",
       "packages/speel-react/docs/forms.md",
+      "packages/speel-react/docs/tables.md",
     ],
   },
 ];

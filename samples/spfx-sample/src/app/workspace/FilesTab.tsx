@@ -1,23 +1,57 @@
 import * as React from "react";
+// Speel gap "Icon": file-type and empty-state glyphs from Fluent's icon font.
+import { FontIcon } from "@fluentui/react";
 import {
-  SpeelEntityTable,
+  SpeelTable,
   useOverlays,
+  useSpeelContext,
   useSpeelUI,
-  type SpeelEntityTableHandle,
 } from "@speel/react";
 import type { Project } from "../../entities/Project";
 import { ProjectArtifact } from "../../entities/ProjectArtifact";
+import { errMsg } from "../shared/errors";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
 import { relativeFolder } from "./folders";
+import { fileIconName } from "./fileType";
 
-/** A project's files: what is there, where, and a way to add, describe and remove them. */
+/**
+ * A project's files: what is there, where, and a way to add, describe and remove them. It
+ * loads its own rows so that, with none, it can show one quiet block instead of an empty
+ * table's search box and count.
+ */
 export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
   const ui = useSpeelUI();
+  const db = useSpeelContext();
   const { showDocumentForm, toast } = useOverlays();
   const confirmDelete = useConfirmDelete();
-  const tableRef = React.useRef<SpeelEntityTableHandle>(null);
-  const reload = (): void => void tableRef.current?.reload();
+  const [files, setFiles] = React.useState<ProjectArtifact[] | null>(null);
   const projectId = project.Id ?? 0;
+
+  const alive = React.useRef(true);
+  React.useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+  const reload = React.useCallback(async (): Promise<void> => {
+    try {
+      const rows = await db
+        .set(ProjectArtifact)
+        .where((a) => a.ProjectId.eq(projectId))
+        .orderBy((a) => a.FileDirRef, "asc")
+        .toArrayAsync();
+      if (alive.current) setFiles([...rows]);
+    } catch (e) {
+      if (alive.current) {
+        toast.error(errMsg(e), { title: "Could not load files" });
+        setFiles((f) => f ?? []);
+      }
+    }
+  }, [db, projectId]);
+  React.useEffect(() => {
+    void reload();
+  }, [reload]);
 
   const upload = async (): Promise<void> => {
     // Pre-set nav + FK: relationship fixup carries the project at save (nav wins). The
@@ -34,7 +68,7 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
     });
     if (action === "submit") {
       toast.success("File uploaded");
-      reload();
+      void reload();
     }
   };
   const edit = async (a: ProjectArtifact): Promise<void> => {
@@ -46,7 +80,7 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
     });
     if (action === "submit") {
       toast.success("File saved");
-      reload();
+      void reload();
     }
   };
   const remove = async (a: ProjectArtifact): Promise<void> => {
@@ -60,58 +94,90 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
       },
       done: "File deleted",
     });
-    if (deleted) reload();
+    // The deleted row stays tracked by this context until re-read; drop it here.
+    if (deleted) setFiles((f) => f && f.filter((r) => r.Id !== a.Id));
   };
+
+  const uploadButton = (
+    <ui.Button
+      text="Upload file"
+      iconName="Upload"
+      appearance="primary"
+      onClick={() => void upload()}
+    />
+  );
 
   return (
     <div data-feature="files.library">
-      <div style={{ marginBottom: 12 }}>
-        <ui.Button
-          text="Upload file"
-          appearance="primary"
-          onClick={() => void upload()}
-        />
-      </div>
-      <SpeelEntityTable
-        ref={tableRef}
-        of={ProjectArtifact}
-        query={(s) =>
-          s
-            .where((a) => a.ProjectId.eq(projectId))
-            .orderBy((a) => a.FileDirRef, "asc")
-        }
-        search={{ placeholder: "Search files" }}
-        columns={(a) => [
-          a.Title,
-          {
-            key: "file",
-            header: "File",
-            render: (r) =>
-              r.FileLeafRef && r.FileRef ? (
-                <ui.Link
-                  href={r.FileRef}
-                  text={r.FileLeafRef}
-                  target="_blank"
-                />
-              ) : (
-                <span>—</span>
+      {files === null ? (
+        <ui.Spinner label="Loading files…" />
+      ) : files.length === 0 ? (
+        <div className="pt-empty">
+          <FontIcon
+            iconName="FabricFolder"
+            className="pt-empty-icon"
+            aria-hidden
+          />
+          <h3 className="pt-card-title">No files yet</h3>
+          <p className="pt-meta">
+            Briefs, specs and sign-offs for this project live here.
+          </p>
+          {uploadButton}
+        </div>
+      ) : (
+        <SpeelTable
+          of={ProjectArtifact}
+          items={files}
+          width="100%"
+          toolbar={uploadButton}
+          search={{ placeholder: "Search files" }}
+          columns={(a) => [
+            {
+              key: "file",
+              header: "File",
+              render: (r) => (
+                <span className="pt-file">
+                  <FontIcon
+                    iconName={fileIconName(r.FileLeafRef)}
+                    className="pt-file-icon"
+                    aria-hidden
+                  />
+                  {r.FileLeafRef && r.FileRef ? (
+                    <ui.Link
+                      href={r.FileRef}
+                      text={r.FileLeafRef}
+                      target="_blank"
+                    />
+                  ) : (
+                    <span>—</span>
+                  )}
+                  {relativeFolder(r.FileDirRef) && (
+                    <span className="pt-meta">
+                      {relativeFolder(r.FileDirRef)}
+                    </span>
+                  )}
+                </span>
               ),
-          },
-          {
-            key: "folder",
-            header: "Folder",
-            render: (r) => relativeFolder(r.FileDirRef) || "(top level)",
-            sortValue: (r) => relativeFolder(r.FileDirRef),
-          },
-          a.Modified,
-        ]}
-        rowActions={{
-          onEdit: (a) => void edit(a),
-          onDelete: (a) => void remove(a),
-        }}
-        emptyMessage="No files yet — upload one."
-        loadingMessage="Loading files…"
-      />
+              // The folder reads as a muted path beside the name; files sort by it.
+              exportValue: (r) =>
+                [relativeFolder(r.FileDirRef), r.FileLeafRef]
+                  .filter(Boolean)
+                  .join("/"),
+              sortValue: (r) =>
+                `${relativeFolder(r.FileDirRef)}/${r.FileLeafRef ?? ""}`,
+              defaultWidth: 320,
+              grow: 2,
+              cellTitle: false,
+            },
+            a.Title,
+            a.Modified,
+          ]}
+          rowActions={{
+            onEdit: (a) => void edit(a),
+            onDelete: (a) => void remove(a),
+          }}
+        />
+      )}
     </div>
   );
 };

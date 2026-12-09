@@ -12,6 +12,7 @@ test("lists the project's files with their folder and a link to each", async ({
   const brief = rowOf(page, "Brief");
   await expect(brief).toHaveCount(1);
   await expect(brief.getByText("Specs", { exact: true })).toBeVisible();
+  await expect(brief.locator('[data-icon-name="WordDocument"]')).toHaveCount(1);
   await expect(brief.getByRole("link", { name: "brief.docx" })).toHaveAttribute(
     "href",
     /\/ProjectArtifacts\/Specs\/brief\.docx$/,
@@ -42,4 +43,25 @@ test("deleting a file asks first", async ({ page }) => {
     .click();
   await expect(page.getByText("File deleted")).toBeVisible();
   await expect(rowOf(page, "Brief")).toHaveCount(0);
+});
+
+test("with no files, one block says so and offers the upload", async ({
+  page,
+}) => {
+  await openApp(page, "?project=1&tab=files");
+  await rowOf(page, "Brief").getByRole("button", { name: "Delete" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete file?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("File deleted")).toBeVisible();
+  const empty = library(page);
+  await expect(empty.getByText("No files yet")).toBeVisible();
+  await expect(empty.getByRole("searchbox")).toHaveCount(0);
+  await expect(empty.getByRole("table")).toHaveCount(0);
+  await expect(empty.getByRole("grid")).toHaveCount(0);
+  await empty.getByRole("button", { name: "Upload file" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Upload file" }),
+  ).toBeAttached();
 });

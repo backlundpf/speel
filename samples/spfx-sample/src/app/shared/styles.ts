@@ -155,6 +155,17 @@ export const APP_CSS = `
 .pt-comment-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
 .pt-comment-name { font-size: 14px; line-height: 20px; font-weight: 600; }
 
+.pt-file { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.pt-file-icon { font-size: 16px; color: ${t.mutedForeground}; }
+.pt-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  border: 1px dashed ${t.border};
+  border-radius: 4px;
+}
+.pt-empty-icon { font-size: 32px; line-height: 32px; color: ${t.mutedForeground}; }
+
 .pt-pill {
   display: inline-flex; align-items: center;
   padding: 0 8px;
