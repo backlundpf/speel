@@ -7,6 +7,7 @@ import { HEALTH_LABEL, projectHealth } from "../projects/health";
 import { errMsg } from "../shared/errors";
 import { hrefWith } from "../shared/href";
 import { OverviewTab } from "./OverviewTab";
+import { TasksTab } from "./tasks/TasksTab";
 
 const sectionList: React.CSSProperties = {
   display: "flex",
@@ -97,6 +98,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
           onSaved={() => setVersion((v) => v + 1)}
         />
       )}
+      {tab === "tasks" && <TasksTab project={project} />}
     </>
   );
 };

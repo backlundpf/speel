@@ -129,4 +129,42 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-core/docs/querying.md",
     ],
   },
+  {
+    id: "tasks.list",
+    title: "Task list",
+    capabilities: [
+      {
+        pkg: "@speel/react",
+        api: "SpeelEntityTable query (where, orderBy), search, Excel export",
+      },
+      { pkg: "@speel/core", api: "@ManyToOne to Principal (Assigned to)" },
+      {
+        pkg: "@speel/core",
+        api: "createScope (delete a task with its comments)",
+      },
+    ],
+    docs: [
+      "packages/speel-react/docs/tables.md",
+      "packages/speel-core/docs/relationships.md",
+      "packages/speel-core/docs/scopes.md",
+    ],
+  },
+  {
+    id: "task.detail",
+    title: "Task detail and comments",
+    capabilities: [
+      { pkg: "@speel/react", api: "SpeelPanel (content variant)" },
+      { pkg: "@speel/react", api: "SpeelForm (inline view → edit)" },
+      {
+        pkg: "@speel/core",
+        api: "include(c => c.Author) (system person field)",
+      },
+      { pkg: "@speel/core", api: "createScope (insert a comment)" },
+    ],
+    docs: [
+      "packages/speel-react/docs/surfaces.md",
+      "packages/speel-core/docs/loading.md",
+      "packages/speel-core/docs/scopes.md",
+    ],
+  },
 ];
