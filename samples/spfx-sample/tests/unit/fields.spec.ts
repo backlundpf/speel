@@ -12,12 +12,9 @@ test("filled fields keep their order and drop empty values", () => {
     G: ["t"],
     H: "  ",
   };
-  expect(filledFields(entity, ["G", "A", "B", "C", "D", "E", "F", "H"])).toEqual([
-    "G",
-    "A",
-    "E",
-    "F",
-  ]);
+  expect(
+    filledFields(entity, ["G", "A", "B", "C", "D", "E", "F", "H"]),
+  ).toEqual(["G", "A", "E", "F"]);
 });
 
 test("a navigation not loaded yet counts as filled when its key is set", () => {

@@ -304,6 +304,13 @@ Each such use is listed here, to be folded into the adapter (both skins) at a la
 | Icon (Fluent `FontIcon`)    | health glyphs, file types, empty states        | Fluent icon font in both skins      |
 | Skeleton (Fluent `Shimmer`) | loading states that keep the layout            | Fluent Shimmer, or `ui.Spinner`     |
 
+As built by the styling pass (2026-12-09): Pivot (`ProjectWorkspace`), Persona (`PersonaName`)
+and FontIcon (`HealthBadge`, `FilesTab`) are the only direct Fluent imports under `src/app/`;
+Badge is app CSS (`.pt-pill`, `.pt-health`, `.pt-count`); Shimmer is not used — loading
+states use `ui.Spinner`. A skin-side gap surfaced alongside: the shadcn skin's `iconFor` map
+has no entry for some Fluent names the app and the table pass (`More`, `ExcelDocument`,
+`Print`), so those IconButtons print their icon name instead of a glyph.
+
 ## Constraints
 
 - SPFx 1.22, React 17, Fluent v8 as SharePoint's shared singleton; no second Fluent runtime.

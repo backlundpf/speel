@@ -24,12 +24,19 @@ SharePoint Framework 1.22, React 17, Fluent UI v8.
 
 ## Using it
 
-- **Projects** lists the portfolio. A project's title opens its workspace; Back returns to the
-  list.
-- A **project workspace** has four sections, each its own link:
-  - **Overview**: the project form, read first; Edit changes it in place.
-  - **Tasks**: a board by status, where a card moves by drag and drop or by its Move menu, or
-    the same tasks as a list. Opening a task shows its form and its comments.
+- **Projects** lists the portfolio: a toolbar (New project, saved views, Group), then one row
+  per project with its status, health, owner and due date. A project's title opens its
+  workspace; Back, or the **Projects** breadcrumb, returns to the list.
+- A **project workspace** opens on a header: the title with its status and health, the owner,
+  due date, priority and program, **Edit project** (a panel), and a More menu (Copy link,
+  Delete project). Below it are four section tabs, each its own link (arrow keys move between
+  them; switching adds no Back step):
+  - **Overview**: a summary, not a form — the objective, the details that hold something,
+    task progress by status, the next milestones, and the team.
+  - **Tasks**: a board by status, or the same tasks as a list. On the board, a filter box
+    narrows the cards by title or assignee; each card's More menu moves it (Move to), opens
+    it or deletes it, and a card also moves by drag and drop. Opening a task shows a panel:
+    its status, Edit and More, the fields that hold something, and its comments.
   - **Milestones**: planned, forecast and actual dates. A Complete milestone needs its actual
     date, and the significant ones feed the monthly report.
   - **Files**: the project's documents, uploaded into folders.
@@ -63,7 +70,8 @@ milestones; it is safe to re-run.
 ## Layout
 
 ```
-src/app/          the tracker (ships standalone)
+src/app/          the tracker (ships standalone); shared/styles.ts holds its CSS, shared/tokens.ts
+                  bridges the SharePoint theme into it
 src/showcase/     the showcase layer and the Lab web part (removable)
 src/entities/     the model's entity classes
 src/speel/        the DbContext and people search
@@ -245,9 +253,10 @@ sidecar's preflight is isolated behind cascade layers rather than shipped at ful
   `tailwindcss/preflight.css` into the lowest `preflight` layer, plus `theme.css`,
   `utilities.css`, and `tw-animate-css`. Because cascade layers always lose to unlayered
   rules and SharePoint's own CSS is unlayered, the global preflight is overridden across
-  the SharePoint page — in practice it only takes effect on the skin's own elements. Tokens
-  go on `:root`; the skin's base styling plus component-scoped resets live under
-  `.speel-shadcn` in `@layer base`. Without the resets shadcn borders disappear and the box
+  the SharePoint page — in practice it only takes effect on the skin's own elements. This
+  sample scopes the tokens to `.speel-shadcn` rather than `:root`, so they never reach the
+  page or a Fluent-skinned web part beside it; the skin's base styling plus component-scoped
+  resets live under `.speel-shadcn` in `@layer base` too. Without the resets shadcn borders disappear and the box
   model inflates.
 - Compile to `lib/styles/speel-shadcn.css` — a **build artifact** under the gitignored
   `lib/`, not a committed source file:

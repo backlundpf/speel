@@ -72,7 +72,12 @@
           "required": true,
           "kind": "Choice",
           "multi": false,
-          "choices": ["Planned", "On Track", "At Risk", "Complete"],
+          "choices": [
+            "Planned",
+            "On Track",
+            "At Risk",
+            "Complete"
+          ],
           "fillIn": false,
           "displayAs": "Dropdown"
         },
@@ -162,7 +167,11 @@
           "displayName": "Category",
           "kind": "Choice",
           "multi": false,
-          "choices": ["eng", "ops", "mkt"],
+          "choices": [
+            "eng",
+            "ops",
+            "mkt"
+          ],
           "fillIn": false,
           "displayAs": "Dropdown"
         },
@@ -193,7 +202,12 @@
           "displayName": "Labels",
           "kind": "Choice",
           "multi": true,
-          "choices": ["Compliance", "Security", "Finance", "HR"],
+          "choices": [
+            "Compliance",
+            "Security",
+            "Finance",
+            "HR"
+          ],
           "fillIn": false,
           "displayAs": "Dropdown"
         },
@@ -219,7 +233,12 @@
           "required": true,
           "kind": "Choice",
           "multi": false,
-          "choices": ["Low", "Medium", "High", "Critical"],
+          "choices": [
+            "Low",
+            "Medium",
+            "High",
+            "Critical"
+          ],
           "fillIn": false,
           "displayAs": "Dropdown"
         },
@@ -259,7 +278,12 @@
           "required": true,
           "kind": "Choice",
           "multi": false,
-          "choices": ["Planning", "Active", "On Hold", "Complete"],
+          "choices": [
+            "Planning",
+            "Active",
+            "On Hold",
+            "Complete"
+          ],
           "fillIn": false,
           "displayAs": "Dropdown"
         },
@@ -435,7 +459,12 @@
           "displayName": "Labels",
           "kind": "Choice",
           "multi": true,
-          "choices": ["frontend", "backend", "design", "ops"],
+          "choices": [
+            "frontend",
+            "backend",
+            "design",
+            "ops"
+          ],
           "fillIn": false,
           "displayAs": "Dropdown"
         },
@@ -453,7 +482,12 @@
           "required": true,
           "kind": "Choice",
           "multi": false,
-          "choices": ["To Do", "In Progress", "Blocked", "Done"],
+          "choices": [
+            "To Do",
+            "In Progress",
+            "Blocked",
+            "Done"
+          ],
           "fillIn": false,
           "displayAs": "RadioButtons"
         },
