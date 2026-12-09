@@ -97,3 +97,40 @@ test("the Fluent skin reads its tokens from the theme", async ({ page }) => {
   );
   expect(border).not.toBe("");
 });
+
+test("inside the shadcn skin, default borders, outlines and the background use its tokens", async ({
+  page,
+}) => {
+  await openApp(page, "?showcase=1&skin=shadcn");
+  await expect(page.locator(".pt-app.speel-shadcn")).toBeAttached();
+  const seen = await page.evaluate(() => {
+    const skin = document.querySelector<HTMLElement>(".pt-app.speel-shadcn")!;
+    // A bordered box with no colour of its own takes the skin's default border colour.
+    const box = document.createElement("div");
+    box.style.borderStyle = "solid";
+    box.style.borderWidth = "1px";
+    // Each token, resolved to a colour the same way.
+    const token = (name: string) => {
+      const probe = document.createElement("div");
+      probe.style.color = `var(${name})`;
+      skin.appendChild(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    };
+    skin.appendChild(box);
+    const out = {
+      border: getComputedStyle(box).borderTopColor,
+      borderToken: token("--border"),
+      foreground: getComputedStyle(skin).color,
+      foregroundToken: token("--foreground"),
+      background: getComputedStyle(skin).backgroundColor,
+      backgroundToken: token("--background"),
+    };
+    box.remove();
+    return out;
+  });
+  expect(seen.border).toBe(seen.borderToken);
+  expect(seen.foreground).toBe(seen.foregroundToken);
+  expect(seen.background).toBe(seen.backgroundToken);
+});
