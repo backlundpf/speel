@@ -70,7 +70,7 @@ list (Projects, Tasks, Milestones, ProjectArtifacts, ProjectStatuses). Inheritan
 once on each customer folder: the team group keeps its access and the customer's group gets
 Read. Items inherit from their folder. Internal projects (no customer) live at the list root,
 which only the team can read. Internal-only lists (Risks, Mitigations, TaskComments,
-MonthlyReports) never grant customer access. Customer groups also get Read on the app page.
+MonthlyReports, ReportProjects) never grant customer access. Customer groups also get Read on the app page.
 
 Draft statuses must not be visible to the customer even though they belong to a customer
 project. _Call:_ a draft is created in the customer folder with its own unique permissions
@@ -155,20 +155,21 @@ The pack management receives today, and where each section comes from:
 Existing entities stay and are extended; new ones are added through migrations (the existing
 `speel-migrations` workflow — each step a migration, snapshot committed).
 
-| Entity (list)                               | State        | Key fields / relationships                                                                                                                          | Customer-visible    |
-| ------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Customer (Customers)                        | extend       | + Group (SiteGroup nav)                                                                                                                             | —                   |
-| Programs                                    | keep         | Customer, OwnedProjects                                                                                                                             | —                   |
-| Project (Projects)                          | extend       | + Objective; + Customer (direct nav, optional — empty = internal project, read-only after create); entity validation: Program's customer must match | yes (folder)        |
-| Tasks                                       | extend       | + AssignedTo (person); Status drives the board                                                                                                      | yes (folder)        |
-| TaskComment (TaskComments)                  | keep         | Task                                                                                                                                                | no                  |
-| ProjectArtifact (ProjectArtifacts, library) | keep         | Project                                                                                                                                             | yes (folder)        |
-| Milestone (Milestones)                      | new          | Project, PlannedDate, ForecastDate, ActualDate, Status, Significant                                                                                 | yes (folder)        |
-| Risk (Risks)                                | new          | Project, RiskId (R-nn), Description, Likelihood, Impact, Owner, IsOpen; Rating computed                                                             | no                  |
-| Mitigation (Mitigations)                    | new          | Risk, Strategy, ActionPlan, Owner, DueDate, Status                                                                                                  | no                  |
-| ProjectStatus (ProjectStatuses)             | new          | Project, Month, Rag, PercentComplete, KeyUpdate, Progress, Issues, NextSteps, State (Draft/Submitted/Locked)                                        | yes, once submitted |
-| MonthlyReport (MonthlyReports)              | new          | Month, FinalisedBy/At, Snapshot (JSON shape)                                                                                                        | no                  |
-| UserSetting, SharedTableView                | via identity | table views and preferences                                                                                                                         | —                   |
+| Entity (list)                               | State        | Key fields / relationships                                                                                                                                   | Customer-visible    |
+| ------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| Customer (Customers)                        | extend       | + Group (SiteGroup nav)                                                                                                                                      | —                   |
+| Programs                                    | keep         | Customer, OwnedProjects                                                                                                                                      | —                   |
+| Project (Projects)                          | extend       | + Objective; + Customer (direct nav, optional — empty = internal project, read-only after create); entity validation: Program's customer must match          | yes (folder)        |
+| Tasks                                       | extend       | + AssignedTo (person); Status drives the board                                                                                                               | yes (folder)        |
+| TaskComment (TaskComments)                  | keep         | Task                                                                                                                                                         | no                  |
+| ProjectArtifact (ProjectArtifacts, library) | keep         | Project                                                                                                                                                      | yes (folder)        |
+| Milestone (Milestones)                      | new          | Project, PlannedDate, ForecastDate, ActualDate, Status, Significant                                                                                          | yes (folder)        |
+| Risk (Risks)                                | new          | Project, RiskId (R-nn), Description, Likelihood, Impact, Owner, IsOpen; Rating computed                                                                      | no                  |
+| Mitigation (Mitigations)                    | new          | Risk, Strategy, ActionPlan, Owner, DueDate, Status                                                                                                           | no                  |
+| ProjectStatus (ProjectStatuses)             | new          | Project, Month, Rag, PercentComplete, KeyUpdate, Progress, Issues, NextSteps, State (Draft/Submitted/Locked)                                                 | yes, once submitted |
+| MonthlyReport (MonthlyReports)              | new          | Month, State (Finalising/Finalised/Reopened), FinalisedBy/At, one Json field per section (Summary, Risks, Mitigations, Milestones, Tasks); see the 3c design | no                  |
+| ReportProject (ReportProjects)              | new          | Report, ProjectId (plain number), Entry (Json: the project's section 2 row + section 3 page)                                                                 | no                  |
+| UserSetting, SharedTableView                | via identity | table views and preferences                                                                                                                                  | —                   |
 
 Decorators vs fluent: the sample already demonstrates both. New entities use decorators;
 Project stays fluent. Builder decides per entity, keeping both styles represented.
