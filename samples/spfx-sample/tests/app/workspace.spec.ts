@@ -137,7 +137,8 @@ test("More › Copy link copies the project's link", async ({ page }) => {
       },
     });
   });
-  await openApp(page, "?project=1&tab=files");
+  // The showcase's parameters are a viewer's choice, not part of the project's link.
+  await openApp(page, "?showcase=1&skin=shadcn&project=1&tab=files&tasks=list");
   await header(page)
     .getByRole("button", { name: "More project actions" })
     .click();
@@ -147,7 +148,7 @@ test("More › Copy link copies the project's link", async ({ page }) => {
     () => (window as unknown as { __copied: string }).__copied,
   );
   expect(copied).toMatch(/[?&]project=1(&|$)/);
-  expect(copied).not.toMatch(/tab=/);
+  expect(copied).not.toMatch(/tab=|tasks=|showcase=|skin=/);
 });
 
 test("Back to a project deleted since opens the portfolio, not a stale copy", async ({
@@ -191,7 +192,21 @@ test("a link to a project that does not exist drops its section too", async ({
 
 test.describe("overview", () => {
   const card = (page: Page, name: string) =>
-    page.getByRole("tabpanel").getByRole("region", { name, exact: true });
+    page.getByRole("tabpanel").getByRole("group", { name, exact: true });
+
+  test("its cards are titled groups, not page landmarks", async ({ page }) => {
+    await openApp(page, "?project=1");
+    await expect(card(page, "About")).toBeVisible();
+    await expect(page.getByRole("tabpanel").getByRole("region")).toHaveCount(0);
+  });
+
+  test("a project with no tasks says so in Progress", async ({ page }) => {
+    await openApp(page, "?project=3");
+    const progress = card(page, "Progress");
+    await expect(progress).toContainText("No tasks yet.");
+    await expect(progress.getByRole("progressbar")).toHaveCount(0);
+    await expect(progress.getByRole("link")).toHaveCount(0);
+  });
 
   test("is a summary: about, details, progress, milestones and team", async ({
     page,

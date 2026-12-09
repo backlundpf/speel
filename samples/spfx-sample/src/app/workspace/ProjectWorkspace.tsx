@@ -9,7 +9,7 @@ import { projectHealth } from "../projects/health";
 import { PROJECT_SECTIONS } from "../projects/projectForm";
 import { deleteProjectAsync } from "../projects/deleteProject";
 import { errMsg } from "../shared/errors";
-import { hrefWith } from "../shared/href";
+import { hrefWith, projectLink } from "../shared/href";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
 import { StatusPill } from "../shared/StatusPill";
 import { HealthBadge } from "../shared/HealthBadge";
@@ -109,9 +109,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   };
   const copyLink = async (): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(
-        hrefWith({ project: String(projectId), tab: null, tasks: null }),
-      );
+      await navigator.clipboard.writeText(projectLink(projectId));
       toast.success("Link copied");
     } catch (e) {
       toast.error(errMsg(e), { title: "Could not copy the link" });

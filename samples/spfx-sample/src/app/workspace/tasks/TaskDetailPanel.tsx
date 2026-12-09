@@ -92,7 +92,7 @@ export const TaskDetailPanel: React.FC<{
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={task?.Title ?? "Task"}
+      title={task ? task.Title?.trim() || "(Untitled task)" : "Task"}
       size="large"
     >
       {task && (

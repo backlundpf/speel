@@ -109,6 +109,8 @@ export const OverviewTab: React.FC<{
         <Card title="Progress">
           {!progress ? (
             <ui.Spinner label="Loading tasks…" />
+          ) : progress.total === 0 ? (
+            <p className="pt-meta">No tasks yet.</p>
           ) : (
             <>
               <ui.ProgressBar

@@ -459,6 +459,34 @@ test.describe("task board", () => {
     await expect(column(page, "Blocked")).toBeFocused();
   });
 
+  test("a task with a blank title opens as (Untitled task)", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=2");
+    await expect(
+      page.getByRole("heading", { name: "Vendor audit", level: 2 }),
+    ).toBeVisible();
+    await page.evaluate(() => {
+      (
+        window as unknown as {
+          __provider: {
+            seedRow: (list: object, row: object) => number;
+          };
+        }
+      ).__provider.seedRow(
+        { kind: "title", value: "Tasks" },
+        { Title: "  ", Status: "To Do", ProjectId: 2 },
+      );
+    });
+    await page.getByRole("tab", { name: "Tasks" }).click();
+    await card(page, "(Untitled task)")
+      .getByRole("button", { name: "(Untitled task)", exact: true })
+      .click();
+    const panel = page.getByRole("dialog", { name: "(Untitled task)" });
+    await expect(panel).toBeAttached();
+    await expect(panel.getByRole("button", { name: "Edit" })).toBeVisible();
+  });
+
   test("Add task at the foot of To Do adds a task there", async ({ page }) => {
     await openApp(page, "?project=1&tab=tasks");
     await column(page, "To Do")

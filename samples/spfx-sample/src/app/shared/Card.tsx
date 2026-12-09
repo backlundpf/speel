@@ -2,8 +2,8 @@ import * as React from "react";
 
 let nextId = 0;
 
-/** A titled surface: `--card`, a 1px border, radius 4, padding 16, no shadow. A landmark
- *  named by its own heading. */
+/** A titled surface: `--card`, a 1px border, radius 4, padding 16, no shadow. A group named
+ *  by its own heading — not a region: a page of cards would otherwise be a page of landmarks. */
 export const Card: React.FC<{
   title: string;
   /** Beside the title, at the end — a link or a quiet button. */
@@ -13,7 +13,8 @@ export const Card: React.FC<{
 }> = ({ title, actions, className, children }) => {
   const [id] = React.useState(() => `pt-card-${++nextId}`);
   return (
-    <section
+    <div
+      role="group"
       className={className ? `pt-card ${className}` : "pt-card"}
       aria-labelledby={id}
     >
@@ -24,6 +25,6 @@ export const Card: React.FC<{
         {actions}
       </div>
       {children}
-    </section>
+    </div>
   );
 };
