@@ -32,7 +32,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [project, setProject] = React.useState<Project | null>(null);
   // Bumped after a save: the entity is edited in place, so the header re-reads it.
-  const [, setVersion] = React.useState(0);
+  const [version, setVersion] = React.useState(0);
 
   // A link to a project that is gone (or cannot load) lands on the portfolio, and the bad
   // link is replaced rather than left one Back step away.
@@ -210,10 +210,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
         className="pt-tabpanel"
       >
         {tab === "overview" && (
-          <OverviewTab
-            project={project}
-            onSaved={() => setVersion((v) => v + 1)}
-          />
+          <OverviewTab project={project} version={version} />
         )}
         {tab === "tasks" && <TasksTab project={project} />}
         {tab === "milestones" && <MilestonesTab project={project} />}

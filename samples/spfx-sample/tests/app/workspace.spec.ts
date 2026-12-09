@@ -188,3 +188,76 @@ test("a link to a project that does not exist drops its section too", async ({
     .poll(() => new URL(page.url()).searchParams.has("tab"))
     .toBe(false);
 });
+
+test.describe("overview", () => {
+  const card = (page: Page, name: string) =>
+    page.getByRole("tabpanel").getByRole("region", { name, exact: true });
+
+  test("is a summary: about, details, progress, milestones and team", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1");
+    await expect(card(page, "About")).toContainText(
+      "Replace the intranet home page",
+    );
+    // The header already shows these; Details does not repeat them.
+    for (const label of ["Title", "Status", "Owner"])
+      await expect(
+        card(page, "Details").getByText(label, { exact: true }),
+      ).toHaveCount(0);
+    await expect(card(page, "Progress")).toContainText("1 of 4 tasks done");
+    await expect(card(page, "Next milestones")).toContainText("Go live");
+    await expect(card(page, "Next milestones")).not.toContainText(
+      "Design sign-off",
+    );
+    await expect(card(page, "Team")).toContainText("Avery Park");
+    await expect(card(page, "Team")).toContainText("Owner");
+    // Nothing editable on a summary: editing is the header's Edit project.
+    await expect(
+      page.getByRole("tabpanel").getByRole("button", { name: "Edit" }),
+    ).toHaveCount(0);
+  });
+
+  test("a status count opens the board", async ({ page }) => {
+    await openApp(page, "?project=1");
+    await card(page, "Progress")
+      .getByRole("link", { name: "In Progress (1)" })
+      .click();
+    await expect(page).toHaveURL(/tab=tasks/);
+    await expect(page.locator('[data-feature="tasks.board"]')).toBeVisible();
+  });
+
+  test("details shows only what is recorded", async ({ page }) => {
+    await openApp(page, "?project=3");
+    await expect(
+      card(page, "Details").getByText("Budget", { exact: true }),
+    ).toBeVisible();
+    await openApp(page, "?project=1");
+    await expect(
+      card(page, "Details").getByText("Budget", { exact: true }),
+    ).toHaveCount(0);
+  });
+
+  test("a project with little recorded reads as such, not as an error", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=2");
+    await expect(card(page, "Next milestones")).toContainText(
+      "No milestones coming up",
+    );
+    await expect(card(page, "Team")).toContainText("No owner yet");
+    await expect(card(page, "About")).toContainText("No objective yet");
+    await expect(card(page, "Progress")).toContainText("0 of 1 tasks done");
+  });
+
+  test("an edit from the header shows in the summary", async ({ page }) => {
+    await openApp(page, "?project=1");
+    await header(page).getByRole("button", { name: "Edit project" }).click();
+    const form = page.getByRole("dialog", { name: "Edit: Intranet refresh" });
+    await form
+      .getByRole("textbox", { name: "Objective" })
+      .fill("A faster home page");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(card(page, "About")).toContainText("A faster home page");
+  });
+});

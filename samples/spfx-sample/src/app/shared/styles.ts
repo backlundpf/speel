@@ -94,6 +94,16 @@ export const APP_CSS = `
   .pt-grid2 { grid-template-columns: minmax(0, 1fr); }
 }
 
+.pt-gap-top { margin-top: 12px; }
+.pt-grow { flex: 1 1 auto; min-width: 0; }
+.pt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pt-list-row { display: flex; align-items: center; gap: 8px; }
+.pt-counts {
+  list-style: none; margin: 12px 0 0; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 4px 16px;
+  font-size: 12px; line-height: 16px;
+}
+
 .pt-pill {
   display: inline-flex; align-items: center;
   padding: 0 8px;

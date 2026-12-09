@@ -145,15 +145,21 @@ export const FEATURES: readonly FeatureEntry[] = [
     id: "workspace.overview",
     title: "Project overview",
     capabilities: [
-      { pkg: "@speel/react", api: "SpeelForm (inline view → edit, sections)" },
+      {
+        pkg: "@speel/react",
+        api: "SpeelForm (view mode, allowEdit false, chosen fields)",
+      },
+      { pkg: "@speel/react", api: "adapter ProgressBar, Link, Spinner" },
       {
         pkg: "@speel/core",
-        api: "where(Id eq) — asks storage, so a deleted project is not shown",
+        api: "where (ProjectId eq) over Tasks and Milestones",
       },
+      { pkg: "@speel/core", api: "include (Reviewers): a multi-person nav" },
     ],
     docs: [
       "packages/speel-react/docs/forms.md",
       "packages/speel-core/docs/querying.md",
+      "packages/speel-core/docs/loading.md",
     ],
   },
   {
