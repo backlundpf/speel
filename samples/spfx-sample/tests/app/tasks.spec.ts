@@ -39,6 +39,27 @@ test.describe("task list", () => {
     await expect(rowOf(page, "Write release notes")).toHaveCount(1);
   });
 
+  test("a new task that fails to save and is cancelled leaves nothing pending", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks&tasks=list");
+    await flip(page, "failInserts");
+    await page.getByRole("button", { name: "New task" }).click();
+    const form = page.getByRole("dialog", { name: "New task" });
+    await form.getByRole("textbox", { name: "Title" }).fill("Ghost task");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form.getByRole("alert").first()).toBeVisible();
+    await form.getByRole("button", { name: "Cancel" }).click();
+    const pending = await page.evaluate(() =>
+      (
+        window as unknown as {
+          __ctx: { changeTracker: { hasChanges(): boolean } };
+        }
+      ).__ctx.changeTracker.hasChanges(),
+    );
+    expect(pending).toBe(false);
+  });
+
   test("deleting a task asks first", async ({ page }) => {
     await openApp(page, "?project=1&tab=tasks&tasks=list");
     await rowOf(page, "Content audit")

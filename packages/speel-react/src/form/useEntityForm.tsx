@@ -17,7 +17,7 @@ import type {
   IAddOptions,
   DbContext,
 } from "@speel/core";
-import { SaveAbortedException } from "@speel/core";
+import { EntityState, SaveAbortedException } from "@speel/core";
 import { useSpeelContext } from "../context.js";
 import {
   projectEntityToValues,
@@ -25,6 +25,37 @@ import {
   consumeFolderValue,
 } from "./projection.js";
 import { buildFormErrors } from "./validators.js";
+
+/** Every column and navigation value of `entity`, as the form found it. */
+function captureValues(
+  et: EntityType,
+  entity: object,
+): Map<string, { present: boolean; value: unknown }> {
+  const e = entity as Record<string, unknown>;
+  const out = new Map<string, { present: boolean; value: unknown }>();
+  const keep = (name: string) => {
+    const v = e[name];
+    out.set(name, {
+      present: name in e,
+      value: Array.isArray(v) ? [...(v as unknown[])] : v,
+    });
+  };
+  for (const p of et.properties) keep(p.propertyName);
+  for (const n of et.navigations()) keep(n.name);
+  return out;
+}
+
+/** Puts back what captureValues recorded, removing members that were not there. */
+function restoreValues(
+  entity: object,
+  saved: Map<string, { present: boolean; value: unknown }>,
+): void {
+  const e = entity as Record<string, unknown>;
+  for (const [name, { present, value }] of saved) {
+    if (present) e[name] = value;
+    else delete e[name];
+  }
+}
 
 /**
  * Replace bare stubs — untracked targets carrying nothing but an Id — in a
@@ -177,6 +208,10 @@ export function useEntityForm<T extends IEntity>(
         toGlobalError(buildFormErrors(et, value, mode)),
     },
     onSubmit: async ({ value }: { value: Record<string, unknown> }) => {
+      // What this submit staged on the shared context, undone if its save fails: a draft
+      // left Added, or edits left on a tracked row, would otherwise ride along with the
+      // next, unrelated save.
+      let undoStaged: (() => void) | undefined;
       const controller = new AbortController();
       abortRef.current = controller;
       setSubmitError(undefined);
@@ -206,17 +241,43 @@ export function useEntityForm<T extends IEntity>(
           const id = (entity as { Id?: number }).Id;
           const unsaved = id === undefined || id === null || id === 0;
           if (mode === "create" && unsaved) {
+            const prior = ctx.changeTracker.entryFor(entity);
+            const callerAdded =
+              prior !== undefined && prior.state !== EntityState.Detached;
             // add() validates options before tracking (a bad folder/file throws
             // without tracking) and is idempotent for an already-tracked Added
             // instance: each retry RE-STAGES the current options, so a file or
             // folder changed after an aborted/failed attempt is what uploads.
             set.add(entity, composeAddOptions());
             applyValuesToEntity(et, entity, values);
+            // A draft the caller added is the caller's to drop; one this form added
+            // goes, and a retry adds it again.
+            if (!callerAdded)
+              undoStaged = () => {
+                const e = ctx.changeTracker.entryFor(entity);
+                if (e?.state === EntityState.Added)
+                  ctx.changeTracker.untrack(e);
+              };
           } else if (unsaved) {
             // An id-less entity in a non-create form: the caller tracks it.
             applyValuesToEntity(et, entity, values);
           } else {
             const tracked = ctx.changeTracker.findEntry(ctor, id);
+            const row = (tracked?.entity as T | undefined) ?? entity;
+            const before = captureValues(et, row);
+            undoStaged = () => {
+              const e = ctx.changeTracker.entryFor(row);
+              // Unchanged: this row saved and something else failed. Nothing to undo.
+              if (
+                !e ||
+                (e.state !== EntityState.Modified &&
+                  e.state !== EntityState.Added)
+              )
+                return;
+              restoreValues(row, before);
+              if (tracked === undefined) ctx.changeTracker.untrack(e);
+              else ctx.changeTracker.detectChanges();
+            };
             // A loaded row nothing tracks (asNoTracking, a hand-built or
             // deserialized instance) would save nothing. The draft has not
             // touched it yet, so attaching now snapshots the loaded values and
@@ -232,6 +293,7 @@ export function useEntityForm<T extends IEntity>(
         }
         options?.onSaved?.(entity);
       } catch (e) {
+        undoStaged?.();
         if (e instanceof SaveAbortedException) {
           // A user cancellation, not a failure: neutral notice, draft intact.
           setSubmitNotice("Save canceled.");
