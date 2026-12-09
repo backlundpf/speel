@@ -29,3 +29,16 @@ export function boardColumns<T extends BoardTask>(
       .sort(byDueThenTitle),
   }));
 }
+
+/** Whether a task matches the board's filter box: its title or its assignee's name
+ *  contains the text, ignoring case and surrounding spaces. Empty matches all. */
+export function matchesFilter(
+  t: { Title: string | null; AssignedTo?: { Title?: string | null } | null },
+  query: string,
+): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [t.Title, t.AssignedTo?.Title].some((s) =>
+    (s ?? "").toLowerCase().includes(q),
+  );
+}

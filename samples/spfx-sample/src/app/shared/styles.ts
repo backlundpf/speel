@@ -104,6 +104,48 @@ export const APP_CSS = `
   font-size: 12px; line-height: 16px;
 }
 
+.pt-section-toolbar { margin-bottom: 16px; }
+.pt-filter { width: 240px; max-width: 100%; }
+.pt-toggles { display: flex; gap: 4px; }
+.pt-toggle { display: inline-flex; border-radius: 4px; box-shadow: inset 0 -2px 0 transparent; }
+.pt-toggle[data-on] { background: ${t.muted}; box-shadow: inset 0 -2px 0 ${t.primary}; }
+
+.pt-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  gap: 16px;
+  overflow-x: auto;
+  align-items: stretch;
+}
+.pt-lane {
+  display: flex; flex-direction: column; gap: 8px;
+  min-height: 360px;
+  padding: 12px;
+  border-radius: 4px;
+  background: ${t.muted};
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+.pt-lane[data-accent="danger"] { box-shadow: inset 0 2px 0 ${t.danger}; }
+.pt-lane[data-drop] { outline: 2px dashed ${t.ring}; }
+.pt-lane-title { margin: 0 0 4px; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.pt-lane-foot { margin-top: auto; padding-top: 4px; }
+.pt-task {
+  display: grid; gap: 8px;
+  padding: 12px;
+  border-radius: 4px;
+  border: 1px solid ${t.border};
+  background: ${t.card};
+  color: ${t.cardForeground};
+  cursor: grab;
+}
+.pt-task[data-busy] { cursor: progress; }
+.pt-task[data-busy] .pt-task-title { color: ${t.mutedForeground}; }
+.pt-task-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.pt-task-title { min-width: 0; padding-top: 6px; overflow-wrap: anywhere; }
+.pt-task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pt-coin { display: inline-flex; }
+
 .pt-pill {
   display: inline-flex; align-items: center;
   padding: 0 8px;

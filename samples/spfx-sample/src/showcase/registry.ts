@@ -171,6 +171,8 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/react",
         api: "SpeelEntityTable query (where, orderBy), search, Excel export",
       },
+      { pkg: "@speel/react", api: "toolbar slot, width" },
+      { pkg: "@speel/migrations", api: "alterField (due date to date-only)" },
       { pkg: "@speel/core", api: "@ManyToOne to Principal (Assigned to)" },
       {
         pkg: "@speel/core",
@@ -211,7 +213,11 @@ export const FEATURES: readonly FeatureEntry[] = [
         api: "createScope: a tracked status change saved on its own",
       },
       { pkg: "@speel/core", api: "ctx.entry(e).reload() after a scope save" },
-      { pkg: "@speel/react", api: "adapter Menu (keyboard move), IconButton" },
+      {
+        pkg: "@speel/react",
+        api: "adapter Menu (keyboard move, open, delete), IconButton, SearchBox",
+      },
+      { pkg: "@speel/core", api: "@DateTimeField displayFormat DateOnly" },
     ],
     docs: [
       "packages/speel-core/docs/scopes.md",

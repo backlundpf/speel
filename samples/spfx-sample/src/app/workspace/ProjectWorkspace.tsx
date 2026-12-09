@@ -20,6 +20,18 @@ import { TasksTab } from "./tasks/TasksTab";
 import { MilestonesTab } from "./MilestonesTab";
 import { FilesTab } from "./FilesTab";
 
+const PANEL_ID = "pt-section-panel";
+
+/** One of the header's facts: a muted label, then its value. */
+const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({
+  label,
+  children,
+}) => (
+  <li>
+    <span className="pt-fact-label">{label}</span> {children}
+  </li>
+);
+
 /** One project: its header, its sections, and the open section. */
 export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   projectId,
@@ -219,15 +231,3 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
     </>
   );
 };
-
-const PANEL_ID = "pt-section-panel";
-
-/** One of the header's facts: a muted label, then its value. */
-const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({
-  label,
-  children,
-}) => (
-  <li>
-    <span className="pt-fact-label">{label}</span> {children}
-  </li>
-);

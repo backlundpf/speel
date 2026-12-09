@@ -27,6 +27,13 @@ test.describe("task list", () => {
     await expect(list(page).getByText("Collect contracts")).toHaveCount(0);
   });
 
+  test("due dates read as dates, without a time", async ({ page }) => {
+    await openApp(page, "?project=1&tab=tasks&tasks=list");
+    const row = rowOf(page, "Build home page");
+    await expect(row).toHaveCount(1);
+    expect(await row.textContent()).not.toMatch(/\d:\d\d/);
+  });
+
   test("New task adds a task to this project", async ({ page }) => {
     await openApp(page, "?project=1&tab=tasks&tasks=list");
     await page.getByRole("button", { name: "New task" }).click();
@@ -141,7 +148,9 @@ test.describe("task board", () => {
   const card = (page: Page, title: string) =>
     board(page).getByRole("group", { name: title, exact: true });
   const moveButton = (page: Page, title: string) =>
-    card(page, title).getByRole("button", { name: `Move "${title}"` });
+    card(page, title).getByRole("button", {
+      name: `More actions for "${title}"`,
+    });
   const slowWrites = (page: Page, delays: number[]) =>
     page.evaluate((d) => {
       (
@@ -229,7 +238,7 @@ test.describe("task board", () => {
     expect(await storedStatus(page, "Content audit")).toBe("Done");
   });
 
-  test("moving by keyboard keeps focus on the card's Move button and announces it", async ({
+  test("moving by keyboard keeps focus on the card's menu button and announces it", async ({
     page,
   }) => {
     await openApp(page, "?project=1&tab=tasks");
@@ -264,7 +273,7 @@ test.describe("task board", () => {
     await card(page, "Content audit").dragTo(column(page, "In Progress"));
     await expect(column(page, "In Progress")).toContainText("Content audit");
     await expect(column(page, "In Progress").getByRole("heading")).toHaveText(
-      "In Progress (2)",
+      /^In Progress\s*2/,
     );
     // Saved, not just redrawn: the list reads it back from storage.
     await page.getByRole("button", { name: "List", exact: true }).click();
@@ -308,5 +317,84 @@ test.describe("task board", () => {
     await expect(page).toHaveURL(/tasks=list/);
     await expect(list(page)).toBeVisible();
     await expect(board(page)).toHaveCount(0);
+  });
+  test("a card shows its assignee, a short due date and how it stands", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    const build = card(page, "Build home page");
+    await expect(build.getByRole("img", { name: "Avery Park" })).toBeVisible();
+    const due = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    await expect(build).toContainText(
+      due.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    );
+    await expect(build).toContainText("Due soon");
+    expect(await build.textContent()).not.toMatch(/\d:\d\d/);
+  });
+
+  test("More › Open shows the task", async ({ page }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await moveButton(page, "Build home page").click();
+    await page.getByRole("menuitem", { name: "Open" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Build home page" }),
+    ).toBeAttached();
+  });
+
+  test("More › Delete asks, then removes the card", async ({ page }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await moveButton(page, "Content audit").click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page
+      .getByRole("dialog", { name: "Delete task?" })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.getByText("Task deleted")).toBeVisible();
+    await expect(card(page, "Content audit")).toHaveCount(0);
+  });
+
+  test("Add task at the foot of To Do adds a task there", async ({ page }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await column(page, "To Do")
+      .getByRole("button", { name: "Add task" })
+      .click();
+    const form = page.getByRole("dialog", { name: "New task" });
+    await form.getByRole("textbox", { name: "Title" }).fill("Plan launch");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Task created")).toBeVisible();
+    await expect(column(page, "To Do")).toContainText("Plan launch");
+  });
+
+  test("the filter box narrows the board by title or assignee", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    const filter = page.getByRole("searchbox", { name: "Filter tasks" });
+    await filter.fill("avery");
+    await expect(card(page, "Build home page")).toBeVisible();
+    await expect(card(page, "Content audit")).toHaveCount(0);
+    await filter.fill("audit");
+    await expect(card(page, "Content audit")).toBeVisible();
+    await expect(card(page, "Build home page")).toHaveCount(0);
+  });
+
+  test("only the Blocked lane carries an accent", async ({ page }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await expect(column(page, "Blocked")).toHaveAttribute(
+      "data-accent",
+      "danger",
+    );
+    await expect(column(page, "To Do")).not.toHaveAttribute("data-accent");
+  });
+
+  test("Board and List say which one is showing", async ({ page }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await expect(
+      page.getByRole("button", { name: "Board", exact: true }),
+    ).toHaveAttribute("aria-current", "true");
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "List", exact: true }),
+    ).toHaveAttribute("aria-current", "true");
   });
 });

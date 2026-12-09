@@ -64,7 +64,7 @@ export class Tasks extends SpeelEntity {
   })
   public Cost: number | null = null;
 
-  @DateTimeField({ displayName: "Due Date" })
+  @DateTimeField({ displayName: "Due Date", displayFormat: "DateOnly" })
   public DueDate: Date | null = null;
 
   @BooleanField({ displayName: "Billable" })
