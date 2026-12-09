@@ -46,16 +46,18 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
     // deleted through a scope since this context loaded it is still there.
     db.set(Project)
       .where((p) => p.Id.eq(projectId))
+      .include((p) => p.Owner)
       .toArrayAsync()
       .then(([p]) => {
         if (!live) return;
         if (p) setProject(p);
-        else navigate({ project: undefined }, { replace: true });
+        else
+          navigate({ project: undefined, tab: undefined }, { replace: true });
       })
       .catch((e) => {
         if (!live) return;
         toast.error(errMsg(e), { title: "Could not open project" });
-        navigate({ project: undefined }, { replace: true });
+        navigate({ project: undefined, tab: undefined }, { replace: true });
       });
     return () => {
       live = false;

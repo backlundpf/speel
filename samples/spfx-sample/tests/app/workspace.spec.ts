@@ -103,3 +103,20 @@ test("Back to a project deleted since opens the portfolio, not a stale copy", as
   );
   await expect(page).not.toHaveURL(/project=/);
 });
+
+test("a project link shows the project's owner in the header", async ({
+  page,
+}) => {
+  await openApp(page, "?project=1");
+  await expect(page.getByText("Owner: Avery Park")).toBeVisible();
+});
+
+test("a link to a project that does not exist drops its section too", async ({
+  page,
+}) => {
+  await openApp(page, "?project=999&tab=files");
+  await expect(page.locator('[data-feature="portfolio.table"]')).toBeVisible();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.has("tab"))
+    .toBe(false);
+});

@@ -209,3 +209,32 @@ test("a project delete that fails removes none of its records", async ({
     comments: 1,
   });
 });
+
+test("a project whose file cannot be deleted is kept, so the file is not orphaned", async ({
+  page,
+}) => {
+  await openApp(page, "");
+  await page.evaluate(() => {
+    (
+      window as unknown as { __provider: { failDeletesIn: string | null } }
+    ).__provider.failDeletesIn = "ProjectArtifacts";
+  });
+  await rowOf(page, "Intranet refresh")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Delete project?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("Delete failed")).toBeVisible();
+  const projectStillThere = await page.evaluate(async () => {
+    const ctx = (
+      window as unknown as {
+        __ctx: { projects: { toArrayAsync(): Promise<{ Id?: number }[]> } };
+      }
+    ).__ctx;
+    return (await ctx.projects.toArrayAsync()).some((p) => p.Id === 1);
+  });
+  expect(projectStillThere).toBe(true);
+  expect((await recordsOf(page, 1)).files).toBe(1);
+});

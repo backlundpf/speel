@@ -24,19 +24,28 @@ export const TaskComments: React.FC<{ taskId: number }> = ({ taskId }) => {
   const [text, setText] = React.useState("");
   const [posting, setPosting] = React.useState(false);
 
+  const alive = React.useRef(true);
+  React.useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
   const load = React.useCallback(async () => {
     const rows = await db
       .set(TaskComment)
       .where((c) => c.TaskId.eq(taskId))
       .include((c) => c.Author)
       .toArrayAsync();
-    setComments([...rows].sort(byCreated));
+    if (alive.current) setComments([...rows].sort(byCreated));
   }, [db, taskId]);
 
   React.useEffect(() => {
-    load().catch((e) =>
-      toast.error(errMsg(e), { title: "Could not load comments" }),
-    );
+    load().catch((e) => {
+      if (alive.current)
+        toast.error(errMsg(e), { title: "Could not load comments" });
+    });
   }, [load]);
 
   // Through a scope: a post that fails leaves nothing pending, and keeps the text to retry.
@@ -51,13 +60,24 @@ export const TaskComments: React.FC<{ taskId: number }> = ({ taskId }) => {
         }),
       );
       await scope.saveChangesAsync();
-      setText("");
-      toast.success("Comment posted");
+    } catch (e) {
+      if (alive.current) {
+        toast.error(errMsg(e), { title: "Could not post comment" });
+        setPosting(false);
+      }
+      return;
+    }
+    if (!alive.current) return;
+    setText("");
+    toast.success("Comment posted");
+    try {
       await load();
     } catch (e) {
-      toast.error(errMsg(e), { title: "Could not post comment" });
+      // Posted all the same: say so, rather than invite a second post.
+      if (alive.current)
+        toast.error(errMsg(e), { title: "Could not refresh comments" });
     } finally {
-      setPosting(false);
+      if (alive.current) setPosting(false);
     }
   };
 

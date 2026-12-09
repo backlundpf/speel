@@ -124,7 +124,7 @@ export const FEATURES: readonly FeatureEntry[] = [
       { pkg: "@speel/react", api: "SpeelForm (inline view → edit, sections)" },
       {
         pkg: "@speel/core",
-        api: "where(Id eq) — reads storage, not the identity map",
+        api: "where(Id eq) — asks storage, so a deleted project is not shown",
       },
     ],
     docs: [

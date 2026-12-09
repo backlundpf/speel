@@ -14,8 +14,10 @@ Four layers:
   `FakeStorageProvider`, identity's `FakeIdentityProvider`, settings in localStorage — served at
   `http://app.test/` so URL state behaves as on SharePoint. The fixture seeds a portfolio and
   one full workspace (Intranet refresh: tasks in every board column, a comment, milestones, a
-  file), and exposes `window.__provider` (flip `failDeletes`, `failUpdates` or `failInserts` to
-  make that kind of write fail) and `window.__ctx`. No tenant, no serve. Run:
+  file), and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
+  `failInserts`, or `failDeletesIn` for one list's deletes inside an otherwise good batch),
+  slow them (`writeDelays`), or fail reads once a write lands (`failReadsAfterWrite`), and
+  `window.__ctx`. No tenant, no serve. Run:
   `npm run test:app` (builds the Tailwind CSS first); also the last step of the root
   `npm run verify`.
 - **E2E** (`tests/*.spec.ts`) — opens one of the web part pages under `SP_BASE_URL`

@@ -33,8 +33,9 @@ SharePoint Framework 1.22, React 17, Fluent UI v8.
   - **Milestones**: planned, forecast and actual dates. A Complete milestone needs its actual
     date, and the significant ones feed the monthly report.
   - **Files**: the project's documents, uploaded into folders.
-- Deleting a project also deletes its tasks, comments, milestones and files, in one save, into
-  the site recycle bin.
+- Deleting a project also deletes its tasks, comments, milestones and files into the site
+  recycle bin. The project goes last: if one of them cannot be deleted (a locked file, say),
+  the project stays, and deleting it again finishes the job.
 
 The URL carries the place, so any of it can be linked:
 

@@ -26,15 +26,50 @@ const day = 24 * 60 * 60 * 1000;
 const inDays = (n: number): Date => new Date(Date.now() + n * day);
 
 /** The fake, plus switches a test flips to make every write of one kind fail as a network
- *  error would. */
+ *  error would, to slow writes down, or to make reads fail once a write has landed. */
 class FlakyProvider extends FakeStorageProvider {
   failDeletes = false;
   failUpdates = false;
   failInserts = false;
-  override executeBatchAsync(
+  /** A list title: each delete in it fails on its own inside the batch (as SharePoint
+   *  reports a locked file), while the batch's other operations go through. */
+  failDeletesIn: string | null = null;
+  /** Each write batch first waits the next delay (ms) taken from this queue. */
+  writeDelays: number[] = [];
+  /** Once a write succeeds, every read fails: a save that lands while its refresh does not. */
+  failReadsAfterWrite = false;
+  /** Set by `failReadsAfterWrite`; a test clears it to read storage back. */
+  readsFail = false;
+  private readGate<T>(read: () => Promise<T>): Promise<T> {
+    return this.readsFail
+      ? Promise.reject(new Error("Simulated network failure"))
+      : read();
+  }
+  override getItemsByIdsAsync(
+    ...args: Parameters<FakeStorageProvider["getItemsByIdsAsync"]>
+  ): ReturnType<FakeStorageProvider["getItemsByIdsAsync"]> {
+    return this.readGate(() => super.getItemsByIdsAsync(...args));
+  }
+  override getItemsPagedAsync(
+    ...args: Parameters<FakeStorageProvider["getItemsPagedAsync"]>
+  ): ReturnType<FakeStorageProvider["getItemsPagedAsync"]> {
+    return this.readGate(() => super.getItemsPagedAsync(...args));
+  }
+  override executeReadBatchAsync(
+    ...args: Parameters<FakeStorageProvider["executeReadBatchAsync"]>
+  ): ReturnType<FakeStorageProvider["executeReadBatchAsync"]> {
+    return this.readGate(() => super.executeReadBatchAsync(...args));
+  }
+  override async executeBatchAsync(
     ...args: Parameters<FakeStorageProvider["executeBatchAsync"]>
   ): ReturnType<FakeStorageProvider["executeBatchAsync"]> {
     const [ops] = args;
+    for (const op of ops)
+      if (op.kind === "delete" && op.list.value === this.failDeletesIn)
+        this.failOn(op.clientToken, {
+          status: 423,
+          body: { error: { message: "The file is locked for editing." } },
+        });
     const failing = (kind: string): boolean =>
       ops.some((op) => op.kind === kind);
     if (
@@ -42,8 +77,12 @@ class FlakyProvider extends FakeStorageProvider {
       (this.failUpdates && failing("update")) ||
       (this.failInserts && failing("insert"))
     )
-      return Promise.reject(new Error("Simulated network failure"));
-    return super.executeBatchAsync(...args);
+      throw new Error("Simulated network failure");
+    const delay = this.writeDelays.shift();
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    const results = await super.executeBatchAsync(...args);
+    if (this.failReadsAfterWrite) this.readsFail = true;
+    return results;
   }
 }
 
@@ -66,6 +105,7 @@ const intranet = provider.seedRow(projects, {
   Title: "Intranet refresh",
   Objective: "Replace the intranet home page",
   Status: "Active",
+  OwnerId: 7,
   DueDate: inDays(30),
 });
 const vendor = provider.seedRow(projects, {

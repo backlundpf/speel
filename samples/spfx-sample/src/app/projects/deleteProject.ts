@@ -5,11 +5,18 @@ import { TaskComment } from "../../entities/TaskComment";
 import { Milestone } from "../../entities/Milestone";
 import { ProjectArtifact } from "../../entities/ProjectArtifact";
 
+/** Ids per `in` filter: each id is one `TaskId eq n` clause in the request's URL. */
+const IDS_PER_QUERY = 50;
+
 /**
- * Stages the removal of a project and everything that belongs to it — its tasks and their
- * comments, its milestones and its files — on `scope`, so one save takes them all or none.
- * SharePoint lookups do not cascade: without this the children would stay behind, pointing
- * at nothing. Does not save.
+ * Removes a project and everything that belongs to it — its tasks and their comments, its
+ * milestones and its files. SharePoint lookups do not cascade: without this the children
+ * would stay behind, pointing at nothing.
+ *
+ * A SharePoint batch is not a transaction: one locked file fails on its own while the rest
+ * go. So this is two saves. The first deletes the children; only when every one of them
+ * has gone does it stage the project, which the caller's save then deletes. A failure
+ * keeps the project, and deleting it again finishes the job.
  */
 export async function deleteProjectAsync(
   scope: DbContext,
@@ -22,12 +29,16 @@ export async function deleteProjectAsync(
     .where((t) => t.ProjectId.eq(projectId))
     .toArrayAsync();
   const taskIds = tasks.map((t) => t.Id).filter((id): id is number => !!id);
-  const comments = taskIds.length
-    ? await scope
+  const comments: TaskComment[] = [];
+  for (let i = 0; i < taskIds.length; i += IDS_PER_QUERY) {
+    const ids = taskIds.slice(i, i + IDS_PER_QUERY);
+    comments.push(
+      ...(await scope
         .set(TaskComment)
-        .where((c) => c.TaskId.in(taskIds))
-        .toArrayAsync()
-    : [];
+        .where((c) => c.TaskId.in(ids))
+        .toArrayAsync()),
+    );
+  }
   const milestones = await scope
     .set(Milestone)
     .where((m) => m.ProjectId.eq(projectId))
@@ -41,5 +52,6 @@ export async function deleteProjectAsync(
   for (const t of tasks) scope.set(Tasks).remove(t);
   for (const m of milestones) scope.set(Milestone).remove(m);
   for (const f of files) scope.set(ProjectArtifact).remove(f);
+  if (scope.changeTracker.hasChanges()) await scope.saveChangesAsync(); // throws on any failure
   scope.set(Project).remove(project);
 }

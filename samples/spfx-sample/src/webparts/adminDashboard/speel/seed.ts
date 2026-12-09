@@ -295,9 +295,12 @@ export function buildSeed(
       let filled = 0;
       for (const p of await ctx.projects.toArrayAsync()) {
         if (!p.Title || !seededTitles.has(p.Title) || p.Id == null) continue;
+        const needsTasks = !withTasks.has(p.Id);
+        const needsMilestones = !withMilestones.has(p.Id);
+        if (!p.Objective || needsTasks || needsMilestones) filled++;
         if (!p.Objective)
           p.Objective = `Deliver ${p.Title} by its due date, within budget.`;
-        if (!withTasks.has(p.Id))
+        if (needsTasks)
           for (const t of TASK_SEEDS) {
             const task = new Tasks();
             task.Title = t.Title;
@@ -309,7 +312,7 @@ export function buildSeed(
             if (who != null) task.AssignedToId = who;
             ctx.tasks.add(task);
           }
-        if (!withMilestones.has(p.Id))
+        if (needsMilestones)
           for (const m of MILESTONE_SEEDS) {
             const ms = new Milestone();
             ms.Title = m.Title;
@@ -321,10 +324,11 @@ export function buildSeed(
             ms.ProjectId = p.Id;
             ctx.milestones.add(ms);
           }
-        filled++;
       }
       await ctx.saveChangesAsync();
-      console.log(`  filled ${filled} project workspace(s).`);
+      console.log(
+        `  filled ${filled} project workspace(s); the rest had theirs.`,
+      );
     } finally {
       console.groupEnd();
     }

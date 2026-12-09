@@ -4,7 +4,10 @@ import { openApp } from "./harness";
 const list = (page: Page) => page.locator('[data-feature="tasks.list"]');
 const rowOf = (page: Page, title: string) =>
   list(page).getByRole("row").filter({ hasText: title });
-const flip = (page: Page, flag: "failInserts" | "failUpdates") =>
+const flip = (
+  page: Page,
+  flag: "failInserts" | "failUpdates" | "failReadsAfterWrite",
+) =>
   page.evaluate((f) => {
     (window as unknown as { __provider: Record<string, boolean> }).__provider[
       f
@@ -85,6 +88,20 @@ test.describe("task detail", () => {
     await expect(box).toHaveValue("");
   });
 
+  test("a comment that posted but could not refresh is not reported as failed", async ({
+    page,
+  }) => {
+    const panel = await openDetail(page);
+    await flip(page, "failReadsAfterWrite");
+    const box = panel.getByRole("textbox", { name: "Add a comment" });
+    await box.fill("Ship Friday");
+    await panel.getByRole("button", { name: "Post comment" }).click();
+    await expect(page.getByText("Comment posted")).toBeVisible();
+    await expect(page.getByText("Could not refresh comments")).toBeVisible();
+    await expect(page.getByText("Could not post comment")).toHaveCount(0);
+    await expect(box).toHaveValue("");
+  });
+
   test("a comment that fails to post keeps its text", async ({ page }) => {
     const panel = await openDetail(page);
     await flip(page, "failInserts");
@@ -102,6 +119,116 @@ test.describe("task board", () => {
     board(page).getByRole("region", { name: status, exact: true });
   const card = (page: Page, title: string) =>
     board(page).getByRole("group", { name: title, exact: true });
+  const moveButton = (page: Page, title: string) =>
+    card(page, title).getByRole("button", { name: `Move "${title}"` });
+  const slowWrites = (page: Page, delays: number[]) =>
+    page.evaluate((d) => {
+      (
+        window as unknown as { __provider: { writeDelays: number[] } }
+      ).__provider.writeDelays = d;
+    }, delays);
+  const storedStatus = (page: Page, title: string) =>
+    page.evaluate(async (t) => {
+      const ctx = (
+        window as unknown as {
+          __provider: {
+            readsFail: boolean;
+            getItemsPagedAsync(
+              s: unknown,
+              f: string[],
+              n: number,
+            ): Promise<{ items: Record<string, unknown>[] }>;
+          };
+        }
+      ).__provider;
+      ctx.readsFail = false;
+      const { items } = await ctx.getItemsPagedAsync(
+        { kind: "title", value: "Tasks" },
+        ["Title", "Status"],
+        500,
+      );
+      return items.find((i) => i.Title === t)?.Status;
+    }, title);
+
+  test("a second move while the first is saving keeps both cards where they went", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await expect(card(page, "Content audit")).toBeVisible();
+    await slowWrites(page, [1000, 6000]);
+    await card(page, "Content audit").dragTo(column(page, "Done"));
+    await card(page, "Accessibility review").dragTo(
+      column(page, "In Progress"),
+    );
+    // The first save lands at ~1s and refreshes; the second is in flight until ~6s.
+    await page.waitForTimeout(2500);
+    // Read once, now: a retrying assertion would wait out the second save.
+    expect(await column(page, "In Progress").textContent()).toContain(
+      "Accessibility review",
+    );
+    expect(await column(page, "Done").textContent()).toContain("Content audit");
+  });
+
+  test("a card cannot be moved again until its move has saved", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await expect(card(page, "Content audit")).toBeVisible();
+    await slowWrites(page, [1500]);
+    await card(page, "Content audit").dragTo(column(page, "Done"));
+    await expect(card(page, "Content audit")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    await moveButton(page, "Content audit").click();
+    const inProgress = page.getByRole("menuitemcheckbox", {
+      name: "In Progress",
+    });
+    await expect(inProgress).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(card(page, "Content audit")).not.toHaveAttribute(
+      "aria-busy",
+      "true",
+      { timeout: 5000 },
+    );
+    await moveButton(page, "Content audit").click();
+    await expect(inProgress).toBeEnabled();
+  });
+
+  test("a move that saved but could not refresh stays moved and says so", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await expect(card(page, "Content audit")).toBeVisible();
+    await flip(page, "failReadsAfterWrite");
+    await card(page, "Content audit").dragTo(column(page, "Done"));
+    await expect(page.getByText("Moved, but could not refresh")).toBeVisible();
+    await expect(page.getByText("Could not move task")).toHaveCount(0);
+    await expect(column(page, "Done")).toContainText("Content audit");
+    expect(await storedStatus(page, "Content audit")).toBe("Done");
+  });
+
+  test("moving by keyboard keeps focus on the card's Move button and announces it", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=tasks");
+    await moveButton(page, "Content audit").focus();
+    await page.keyboard.press("Enter");
+    // The menu opens with focus on its first status (To Do); Done is three down.
+    await expect(
+      page.getByRole("menuitemcheckbox", { name: "To Do" }),
+    ).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+    await expect(
+      page.getByRole("menuitemcheckbox", { name: "Done" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(column(page, "Done")).toContainText("Content audit");
+    await expect(moveButton(page, "Content audit")).toBeFocused();
+    await expect(board(page).getByRole("status")).toHaveText(
+      'Moved "Content audit" to Done.',
+    );
+  });
 
   test("places each task in its status column", async ({ page }) => {
     await openApp(page, "?project=1&tab=tasks");
@@ -127,9 +254,7 @@ test.describe("task board", () => {
 
   test("the Move menu moves a task without a mouse drag", async ({ page }) => {
     await openApp(page, "?project=1&tab=tasks");
-    await card(page, "Accessibility review")
-      .getByRole("button", { name: "Move task" })
-      .click();
+    await moveButton(page, "Accessibility review").click();
     await page.getByRole("menuitemcheckbox", { name: "Done" }).click();
     await expect(column(page, "Done")).toContainText("Accessibility review");
   });
