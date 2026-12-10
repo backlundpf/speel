@@ -448,6 +448,37 @@ test.describe("past months", () => {
     await openApp(page, "?project=2&tab=status");
     await expect(history(page)).toContainText("No earlier months yet.");
   });
+
+  test("a finalised month closes: its status moves to Past months", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1");
+    // Finalised elsewhere: the tab reads the finalised months when it opens.
+    await page.evaluate(
+      (Month) =>
+        (
+          window as unknown as {
+            __provider: { seedRow: (list: object, row: object) => number };
+          }
+        ).__provider.seedRow(
+          { kind: "title", value: "MonthlyReports" },
+          { Title: `Report ${Month}`, Month, State: "Finalised" },
+        ),
+      M1,
+    );
+    await page
+      .getByRole("tablist", { name: "Project sections" })
+      .getByRole("tab", { name: "Status" })
+      .click();
+    const stack = page.locator('[data-feature="status.month"]');
+    await expect(stack.locator(".pt-card-title")).toHaveText([
+      `${name(M)} status`,
+    ]);
+    const rows = history(page).getByRole("row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toContainText(name(M1));
+    await expect(rows.nth(2)).toContainText(name(M2));
+  });
 });
 
 test.describe("health follows what is submitted", () => {

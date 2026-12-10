@@ -12,6 +12,8 @@ const NAVIGATING = {
   // place they were set in, so going to another screen or project leaves them behind.
   tasks: urlString(),
   risks: urlString(),
+  // The Reports screen's month: chosen there, left behind on leaving it.
+  month: urlString(),
 };
 // The same parameters, every one replacing: how the app corrects a URL it was handed (a
 // project that does not exist) without leaving the bad link one Back step away.
@@ -21,6 +23,7 @@ const CORRECTING = {
   tab: urlString(),
   tasks: urlString(),
   risks: urlString(),
+  month: urlString(),
 };
 
 export type Navigate = (
@@ -54,6 +57,7 @@ export function useAppRoute(): [AppRoute, Navigate] {
       ) {
         out.tasks = null;
         out.risks = null;
+        out.month = null;
       }
       (opts?.replace ? setCorrecting : setNavigating)(out);
     },

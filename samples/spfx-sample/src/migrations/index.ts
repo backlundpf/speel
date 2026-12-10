@@ -10,5 +10,20 @@ import m8 from "./20261209T1917_AddWorkspace.js";
 import m9 from "./20261209T2145_TaskDueDateOnly.js";
 import m10 from "./20261209T2342_AddRisks.js";
 import m11 from "./20261210T1456_AddStatuses.js";
+import m12 from "./20261210T1648_AddReports.js";
 
-export const migrations = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11];
+export const migrations = [
+  m0,
+  m1,
+  m2,
+  m3,
+  m4,
+  m5,
+  m6,
+  m7,
+  m8,
+  m9,
+  m10,
+  m11,
+  m12,
+];

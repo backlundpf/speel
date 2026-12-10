@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { IEntity, EntityCtor, EntityType } from "@speel/core";
+import type { IEntity, EntityType } from "@speel/core";
 import { useSpeelContext, useSpeelUI, useFiscalYearStart } from "../context.js";
 import {
   resolveColumns,
@@ -79,8 +79,10 @@ export interface RowAction<T> {
   onClick: (row: T) => void;
 }
 
-export interface SpeelTableProps<T extends IEntity = IEntity> {
-  of: EntityCtor<T>;
+// `object`, not `IEntity`: a JSON shape (no `Id`) is a valid `of` too.
+export interface SpeelTableProps<T extends object = IEntity> {
+  /** The entity — or JSON shape — the rows are. */
+  of: new () => T;
   items: readonly T[];
   columns?:
     | ColumnSpec<T>[]
@@ -177,7 +179,7 @@ export interface SpeelTableHandle {
   collapseAllGroups: () => void;
 }
 
-function SpeelTableInner<T extends IEntity>(
+function SpeelTableInner<T extends object>(
   props: SpeelTableProps<T>,
   ref: Ref<SpeelTableHandle>,
 ): JSX.Element {
@@ -518,11 +520,17 @@ function SpeelTableInner<T extends IEntity>(
     collapseAllGroups: () => collapse.setAll(true),
   }));
 
-  const keyName = et.key.propertyName;
+  // A shape (rows that live inside a column) has no key of its own: its rows key by
+  // `getRowKey`, else by position.
+  const keyName = et.isEmbedded ? undefined : et.key.propertyName;
   const rowKey = getRowKey
     ? (row: unknown): string => getRowKey(row as T)
     : (row: unknown, i: number): string =>
-        String((row as Record<string, unknown>)[keyName] ?? i);
+        String(
+          (keyName !== undefined
+            ? (row as Record<string, unknown>)[keyName]
+            : undefined) ?? i,
+        );
 
   // A view picker in the toolbar slot adopts the chooser into its own menu; the standalone
   // button stays for tables that enable the chooser without a picker.
@@ -652,7 +660,7 @@ function SpeelTableInner<T extends IEntity>(
 }
 
 export const SpeelTable = forwardRef(SpeelTableInner) as unknown as <
-  T extends IEntity,
+  T extends object,
 >(
   props: SpeelTableProps<T> & { ref?: Ref<SpeelTableHandle> },
 ) => JSX.Element;

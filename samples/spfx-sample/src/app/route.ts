@@ -1,7 +1,7 @@
 /** The app's screens, as named in the URL's `view` parameter. */
-export type View = "projects" | "risks";
+export type View = "projects" | "risks" | "reports";
 
-export const VIEWS: readonly View[] = ["projects", "risks"];
+export const VIEWS: readonly View[] = ["projects", "risks", "reports"];
 
 /** A project workspace's sections, as named in the URL's `tab` parameter. */
 export type WorkspaceTab =

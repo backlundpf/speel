@@ -86,6 +86,8 @@ export const APP_CSS = `
 .pt-tabs { border-bottom: 1px solid ${t.border}; margin-bottom: 16px; }
 .pt-tabpanel { min-width: 0; }
 
+/* A bulleted list, whatever the skin's reset does to lists. */
+.pt-bullets { list-style: disc; margin: 0; padding-left: 20px; }
 .pt-meta { font-size: 12px; line-height: 16px; color: ${t.mutedForeground}; }
 /* A small heading over muted facts (a status's "From the tracker"). */
 .pt-label { font-size: 12px; line-height: 16px; font-weight: 600; color: ${t.foreground}; }
@@ -97,6 +99,9 @@ export const APP_CSS = `
 
 .pt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .pt-toolbar-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* The Reports bar: the month picker beside its state pill, sitting on the field's baseline. */
+.pt-month-picker { width: 200px; max-width: 100%; }
+.pt-month-state { align-self: flex-end; padding-bottom: 6px; }
 
 .pt-card {
   background: ${t.card};
@@ -109,6 +114,9 @@ export const APP_CSS = `
 .pt-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .pt-card-note { margin: 0 0 12px; }
 .pt-card-title:focus { outline: none; }
+/* A heading focus is moved to after an action: no ring for a click, a ring for the keyboard. */
+.pt-focus-target:focus { outline: none; }
+.pt-focus-target:focus-visible { outline: 2px solid ${t.ring}; outline-offset: 2px; }
 .pt-card-title:focus-visible { outline: 2px solid ${t.ring}; outline-offset: 2px; }
 .pt-card-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 .pt-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
@@ -127,6 +135,16 @@ export const APP_CSS = `
 }
 
 .pt-section-toolbar { margin-bottom: 16px; }
+
+/* The monthly report: a section is a heading over its table (never a card), one bounded column. */
+.pt-report-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pt-tiles {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px;
+  margin: 0;
+}
+.pt-tile { border: 1px solid ${t.border}; border-radius: 4px; padding: 12px; display: grid; gap: 4px; }
+.pt-tile > dt { margin: 0; }
+.pt-tile-value { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; }
 .pt-filter { width: 240px; max-width: 100%; }
 .pt-toggles { display: flex; gap: 4px; }
 .pt-toggle { display: inline-flex; border-radius: 4px; box-shadow: inset 0 -2px 0 transparent; }
