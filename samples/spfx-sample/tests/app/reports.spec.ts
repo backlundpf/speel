@@ -233,3 +233,24 @@ test.describe("Reports: the pack", () => {
     );
   });
 });
+
+test("the Finalise confirm lists the missing projects as a bulleted list, in either skin", async ({
+  page,
+}) => {
+  for (const skin of ["", "&showcase=1&skin=shadcn"]) {
+    await openApp(page, `?view=reports&month=${M1}${skin}`);
+    const finalise = header(page).getByRole("button", {
+      name: "Finalise",
+      exact: true,
+    });
+    await expect(finalise).toBeEnabled();
+    await finalise.click();
+    const item = page.getByRole("dialog").getByRole("listitem").first();
+    await expect(item).toBeVisible();
+    expect(
+      await item.evaluate(
+        (li) => getComputedStyle(li.parentElement!).listStyleType,
+      ),
+    ).toBe("disc");
+  }
+});
