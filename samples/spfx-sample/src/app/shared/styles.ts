@@ -97,6 +97,9 @@ export const APP_CSS = `
 
 .pt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .pt-toolbar-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* The Reports bar: the month picker beside its state pill, sitting on the field's baseline. */
+.pt-month-picker { width: 200px; max-width: 100%; }
+.pt-month-state { align-self: flex-end; padding-bottom: 6px; }
 
 .pt-card {
   background: ${t.card};

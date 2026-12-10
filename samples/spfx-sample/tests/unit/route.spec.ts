@@ -68,6 +68,14 @@ test.describe("parseRoute", () => {
     });
   });
 
+  test("view=reports opens Reports, with no project or tab", () => {
+    expect(parseRoute({ view: "reports", project: 3, tab: "tasks" })).toEqual({
+      view: "reports",
+      project: undefined,
+      tab: undefined,
+    });
+  });
+
   test("a project id that is not a positive integer is dropped", () => {
     for (const bad of [0, -2, 1.5]) {
       expect(

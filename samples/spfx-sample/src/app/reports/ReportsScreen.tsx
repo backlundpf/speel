@@ -1,0 +1,103 @@
+import * as React from "react";
+import { useSpeelUI, useUrlState, urlString } from "@speel/react";
+import type { MonthlyReport } from "../../entities/MonthlyReport";
+import { openMonths } from "../status/months";
+import { ReportHeader } from "./ReportHeader";
+import { SubmissionProgress } from "./SubmissionProgress";
+import {
+  defaultMonth,
+  finalisedSet,
+  offeredMonths,
+  reportState,
+} from "./reportMonths";
+import { useMonthlyReports } from "./useMonthlyReports";
+import { useReportView } from "./useReportView";
+
+/** One month: its header, who has submitted, and its pack. */
+const ReportMonth: React.FC<{
+  rows: readonly MonthlyReport[];
+  today: Date;
+}> = ({ rows, today }) => {
+  const ui = useSpeelUI();
+  const [{ month: asked }, setUrl] = useUrlState({ month: urlString() });
+  const months = offeredMonths(today, rows);
+  const month =
+    asked !== null && months.includes(asked)
+      ? asked
+      : defaultMonth(today, rows);
+  // A missing, malformed or unoffered month is corrected in place: no Back step to it.
+  React.useEffect(() => {
+    if (asked !== month) setUrl({ month });
+  }, [asked, month, setUrl]);
+
+  const report = rows.find((r) => r.Month === month) ?? null;
+  const state = reportState(
+    month,
+    report,
+    openMonths(today, finalisedSet(rows)),
+  );
+  const { view, failed, reload } = useReportView(month, report, state);
+
+  return (
+    <>
+      <ReportHeader
+        months={months}
+        month={month}
+        onMonth={(m) => setUrl({ month: m })}
+        state={state}
+        report={report}
+        today={today}
+      />
+      {failed && !view ? (
+        <div className="pt-empty">
+          <p className="pt-prose">Could not load the report.</p>
+          <ui.Button
+            text="Retry"
+            iconName="Refresh"
+            appearance="secondary"
+            onClick={reload}
+          />
+        </div>
+      ) : !view ? (
+        <ui.Spinner label="Loading report…" />
+      ) : (
+        view.progress && <SubmissionProgress progress={view.progress} />
+      )}
+    </>
+  );
+};
+
+/** The monthly report: pick a month, see who has submitted, and read its pack. */
+export const ReportsScreen: React.FC = () => {
+  const ui = useSpeelUI();
+  const reports = useMonthlyReports();
+  const [today] = React.useState(() => new Date());
+  const [retrying, setRetrying] = React.useState(false);
+
+  let body: React.ReactNode;
+  if (!reports.rows) body = <ui.Spinner label="Loading reports…" />;
+  else if (reports.failed && reports.rows.length === 0)
+    body = (
+      <div className="pt-empty">
+        <p className="pt-prose">Could not load reports.</p>
+        <ui.Button
+          text="Retry"
+          iconName="Refresh"
+          appearance="secondary"
+          disabled={retrying}
+          onClick={() => {
+            setRetrying(true);
+            void reports.reload().finally(() => setRetrying(false));
+          }}
+        />
+      </div>
+    );
+  else body = <ReportMonth rows={reports.rows} today={today} />;
+
+  return (
+    <div className="pt-stack">
+      <h2 className="pt-title">Reports</h2>
+      {body}
+    </div>
+  );
+};
