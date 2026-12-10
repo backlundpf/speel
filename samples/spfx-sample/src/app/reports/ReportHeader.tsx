@@ -14,7 +14,7 @@ export const ReportHeader: React.FC<{
   state: MonthReportState;
   report: MonthlyReport | null;
   today: Date;
-  /** Finalise and Reopen, at the end of the bar. */
+  /** Print, Finalise and Reopen, at the end of the bar. */
   actions?: React.ReactNode;
   /** Under the bar: what the actions need to say (who may use them, a stuck finalise). */
   children?: React.ReactNode;

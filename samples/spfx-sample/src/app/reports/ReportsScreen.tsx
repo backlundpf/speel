@@ -1,16 +1,19 @@
 import * as React from "react";
-import { useSpeelUI, useUrlState, urlString } from "@speel/react";
+import { useOverlays, useSpeelUI, useUrlState, urlString } from "@speel/react";
 import type { MonthlyReport } from "../../entities/MonthlyReport";
-import { openMonths } from "../status/months";
+import { monthName, openMonths } from "../status/months";
 import { ReportHeader } from "./ReportHeader";
 import { SubmissionProgress } from "./SubmissionProgress";
 import { ReportSections } from "./ReportSections";
 import {
+  canFinalise,
   defaultMonth,
   finalisedSet,
   offeredMonths,
   reportState,
 } from "./reportMonths";
+import { PrintToolbar, PrintWindow } from "./print/PrintWindow";
+import { usePrintWindow } from "./print/usePrintWindow";
 import { useMonthlyReports } from "./useMonthlyReports";
 import { useReportView } from "./useReportView";
 import { useReportActions } from "./useReportActions";
@@ -27,6 +30,7 @@ const ReportMonth: React.FC<{
   focusHeading: () => void;
 }> = ({ rows, today, reloadReports, reportsFailed, focusHeading }) => {
   const ui = useSpeelUI();
+  const { toast } = useOverlays();
   const [{ month: asked }, setUrl] = useUrlState({ month: urlString() });
   const months = offeredMonths(today, rows);
   const month =
@@ -57,6 +61,12 @@ const ReportMonth: React.FC<{
     },
   });
 
+  // The print window shows the month it was opened on: another month closes it.
+  const print = usePrintWindow(`Report ${month}`);
+  const closePrint = print.close;
+  React.useEffect(() => closePrint, [month, closePrint]);
+  const label = monthName(month, today);
+
   return (
     <>
       <ReportHeader
@@ -66,7 +76,26 @@ const ReportMonth: React.FC<{
         state={state}
         report={report}
         today={today}
-        actions={actions}
+        actions={
+          <>
+            <span data-feature="report.print">
+              <ui.Button
+                text="Print"
+                iconName="Print"
+                // The month's main action once there is nothing to finalise.
+                appearance={canFinalise(state) ? "secondary" : "primary"}
+                disabled={!view}
+                onClick={() => {
+                  if (!print.open())
+                    toast.error(
+                      "The browser blocked the print window. Allow pop-ups for this site, then try again.",
+                    );
+                }}
+              />
+            </span>
+            {actions}
+          </>
+        }
       >
         {notes}
       </ReportHeader>
@@ -105,6 +134,12 @@ const ReportMonth: React.FC<{
           {view.progress && <SubmissionProgress progress={view.progress} />}
           <ReportSections snapshot={view.snapshot} month={month} />
         </>
+      )}
+      {print.target && (
+        <PrintWindow target={print.target}>
+          <PrintToolbar month={label} state={state} />
+          <h1>Monthly report — {label}</h1>
+        </PrintWindow>
       )}
     </>
   );
