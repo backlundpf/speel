@@ -15,8 +15,8 @@ const M1 = addMonths(M, -1);
 const M2 = addMonths(M, -2);
 const name = (key: string) => monthName(key, today, L);
 
-type Switch = "failUpdates" | "failInserts";
-const flip = (page: Page, key: Switch, value = true) =>
+type Switch = "failUpdates" | "failInserts" | "failReadsIn" | "writeDelays";
+const flip = (page: Page, key: Switch, value: unknown = true) =>
   page.evaluate(
     ([k, v]) => {
       (window as unknown as { __provider: Record<string, unknown> }).__provider[
@@ -100,11 +100,15 @@ test.describe("workspace Status tab", () => {
   });
 
   test("opening it never creates a status", async ({ page }) => {
+    // Each openApp starts the fixture afresh, so each project is checked on its own.
     for (const id of [1, 2, 3]) {
       await openApp(page, `?project=${id}&tab=status`);
       await expect(card(page, M)).toBeVisible();
+      await expect(
+        page.locator('[data-feature="status.history"]'),
+      ).toBeVisible();
+      expect(await stored(page)).toHaveLength(4);
     }
-    expect(await stored(page)).toHaveLength(4);
   });
 
   test("shows each open month, newest first", async ({ page }) => {
@@ -336,6 +340,10 @@ test.describe("submitting a status", () => {
     await c.getByRole("button", { name: "Submit" }).click();
     await expect(c.getByText("Simulated network failure")).toBeVisible();
     await expect(c.locator(".pt-pill")).toHaveText("Draft");
+    // Health doesn't move: the header still reads the schedule.
+    await expect(
+      page.locator('[data-feature="workspace.header"] .pt-health'),
+    ).toContainText("Late");
     await expect(c.getByRole("textbox", { name: "Key update" })).toHaveValue(
       "Typed here",
     );
@@ -345,6 +353,53 @@ test.describe("submitting a status", () => {
     await c.getByRole("button", { name: "Submit" }).click();
     await expect(page.getByText("Status submitted")).toBeVisible();
     await expect(c.locator(".pt-pill")).toHaveText("Submitted");
+  });
+
+  test("a Back to draft that fails keeps it submitted, and can be retried", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=status");
+    const c = card(page, M1);
+    await flip(page, "failUpdates");
+    await c.getByRole("button", { name: "Back to draft" }).click();
+    await expect(c.getByText("Simulated network failure")).toBeVisible();
+    await expect(c.locator(".pt-pill")).toHaveText("Submitted");
+    expect(await pending(page)).toBe(false);
+    await expect(
+      page.locator('[data-feature="workspace.header"] .pt-rag'),
+    ).toContainText("Yellow");
+    await flip(page, "failUpdates", false);
+    await c.getByRole("button", { name: "Back to draft" }).click();
+    await expect(page.getByText("Status back to draft")).toBeVisible();
+    await expect(c.locator(".pt-pill")).toHaveText("Draft");
+  });
+
+  test("while a save runs, the buttons wait", async ({ page }) => {
+    await openApp(page, "?project=2&tab=status");
+    const c = card(page, M);
+    await c.getByRole("textbox", { name: "Key update" }).fill("Slow save");
+    await flip(page, "writeDelays", [800]);
+    await c.getByRole("button", { name: "Save draft" }).click();
+    await expect(c.getByRole("button", { name: "Submit" })).toBeDisabled();
+    await expect(c.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    await expect(page.getByText("Status saved")).toBeVisible();
+    await expect(c.getByRole("button", { name: "Submit" })).toBeEnabled();
+  });
+
+  test("focus stays in the card after a save, and after Start", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=status");
+    const inCard = (key: string) =>
+      card(page, key).evaluate((el) => el.contains(document.activeElement));
+    await card(page, M)
+      .getByRole("button", { name: `Start ${name(M)} status` })
+      .click();
+    await expect(page.getByText("Status started")).toBeVisible();
+    await expect.poll(() => inCard(M)).toBe(true);
+    await card(page, M1).getByRole("button", { name: "Back to draft" }).click();
+    await expect(page.getByText("Status back to draft")).toBeVisible();
+    await expect.poll(() => inCard(M1)).toBe(true);
   });
 
   test("a locked month is shown, not edited", async ({ page }) => {
@@ -419,5 +474,70 @@ test.describe("health follows what is submitted", () => {
     await expect(page.getByText("Status back to draft")).toBeVisible();
     await expect(header(page).locator(".pt-health")).toContainText("Late");
     await expect(header(page).locator(".pt-rag")).toHaveCount(0);
+  });
+});
+
+test.describe("when something cannot load", () => {
+  test("statuses that cannot load say so, with a retry, instead of offering Start", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=status&failReadsIn=ProjectStatuses");
+    await expect(
+      page.getByText("Could not load statuses").first(),
+    ).toBeVisible();
+    const tab = page.getByRole("tabpanel");
+    await expect(tab.getByRole("button", { name: /^Start/ })).toHaveCount(0);
+    await expect(tab).not.toContainText("No earlier months yet.");
+    // Retry once the list reads again.
+    await flip(page, "failReadsIn", null);
+    await tab.getByRole("button", { name: "Retry" }).click();
+    await expect(card(page, M1).locator(".pt-pill")).toHaveText("Submitted");
+  });
+
+  test("the Overview does not claim nothing was submitted", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&failReadsIn=ProjectStatuses");
+    const latest = page
+      .getByRole("tabpanel")
+      .getByRole("group", { name: "Latest status", exact: true });
+    await expect(latest).toContainText("Could not load statuses.");
+    await expect(latest).not.toContainText("No status submitted yet.");
+  });
+
+  test("tasks that cannot load leave Start working, with nothing suggested", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=status&failReadsIn=Tasks");
+    const c = card(page, M);
+    await expect(c).toContainText("Could not load tasks.");
+    await c.getByRole("button", { name: `Start ${name(M)} status` }).click();
+    await expect(page.getByText("Status started")).toBeVisible();
+    await expect(c.getByRole("spinbutton", { name: "% complete" })).toHaveValue(
+      "",
+    );
+  });
+
+  test("two statuses for one month: the first made shows, with a warning", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=status");
+    await expect(card(page, M1).locator(".pt-pill")).toHaveText("Submitted");
+    await seedStatus(page, {
+      Title: `Intranet refresh — ${M1}`,
+      Month: M1,
+      State: "Draft",
+      KeyUpdate: "A second one",
+      ProjectId: 1,
+    });
+    // A Start elsewhere re-reads the statuses.
+    await card(page, M)
+      .getByRole("button", { name: `Start ${name(M)} status` })
+      .click();
+    await expect(page.getByText("Status started")).toBeVisible();
+    await expect(card(page, M1)).toContainText("has 2 statuses");
+    await expect(
+      card(page, M1).getByRole("textbox", { name: "Key update" }),
+    ).toHaveValue("Build under way; content is late");
   });
 });

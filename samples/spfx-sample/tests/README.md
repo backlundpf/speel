@@ -19,7 +19,8 @@ Four layers:
   the current month M (Intranet refresh submitted M−2 Green and M−1 Yellow, Vendor audit an M
   draft only, Legacy archive's M−1 Locked); and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
   `failInserts`, or `failDeletesIn` for one list's deletes inside an otherwise good batch),
-  slow them (`writeDelays`), or fail reads once a write lands (`failReadsAfterWrite`), and
+  slow them (`writeDelays`), fail reads once a write lands (`failReadsAfterWrite`), or fail every read of one list
+  (`failReadsIn`), and
   `window.__ctx`. The fixture also registers Fluent's icon font (served from
   `@fluentui/font-icons-mdl2`) and the theme-token bridge, as the web part does; `?host=flex`,
   `?host=grid` or `?host=page` with `&w=<px>` wraps the app in a fixed-width column that would

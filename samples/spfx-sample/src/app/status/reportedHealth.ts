@@ -3,14 +3,15 @@ import type { Project } from "../../entities/Project";
 import { isRag, isSubmittedState, type Rag } from "../../entities/statusValues";
 import { HEALTH_LABEL, projectHealth, type Health } from "../projects/health";
 import { isMonthKey, monthShort } from "./months";
-import type { StatusRow } from "./statusRules";
+import { oneEachMonth, type StatusRow } from "./statusRules";
 
-/** The latest submitted (or locked) status with a valid RAG and month. A draft never counts. */
+/** The latest submitted (or locked) status with a valid RAG and month — each month's own
+ *  status only (see `statusFor`). A draft never counts. */
 export function latestSubmitted<T extends StatusRow>(
   rows: readonly T[],
 ): T | null {
   let best: T | null = null;
-  for (const r of rows)
+  for (const r of oneEachMonth(rows))
     if (
       isSubmittedState(r.State) &&
       isRag(r.Rag) &&

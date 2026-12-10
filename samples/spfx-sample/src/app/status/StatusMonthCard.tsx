@@ -46,9 +46,11 @@ const FromTheTracker: React.FC<{
   month: string;
   tasks: Tasks[] | null;
   milestones: Milestone[] | null;
-}> = ({ month, tasks, milestones }) => {
+  failed: boolean;
+}> = ({ month, tasks, milestones, failed }) => {
   const ui = useSpeelUI();
   const [id] = React.useState(() => `pt-tracker-${++nextId}`);
+  if (failed) return <p className="pt-meta">Could not load tasks.</p>;
   if (!tasks || !milestones) return <ui.Spinner label="Loading tasks…" />;
   const { done, total } = progressOf(tasks);
   const suggested = suggestPercent(tasks);
@@ -82,6 +84,10 @@ export const StatusMonthCard: React.FC<{
   previous: ProjectStatus | null;
   tasks: Tasks[] | null;
   milestones: Milestone[] | null;
+  /** The tasks could not load: Start goes ahead with nothing to suggest. */
+  tasksFailed: boolean;
+  /** How many statuses this month has: more than one is a race two Starts lost. */
+  count: number;
   /** The newest open month: its main button is the view's primary one. */
   emphasis: boolean;
   onChanged: () => Promise<void>;
@@ -92,6 +98,8 @@ export const StatusMonthCard: React.FC<{
   previous,
   tasks,
   milestones,
+  tasksFailed,
+  count,
   emphasis,
   onChanged,
 }) => {
@@ -99,6 +107,20 @@ export const StatusMonthCard: React.FC<{
   const db = useSpeelContext();
   const { toast } = useOverlays();
   const [starting, setStarting] = React.useState(false);
+  // A save in flight: the buttons wait for it.
+  const [busy, setBusy] = React.useState(false);
+  // After Start or a save the form is replaced, and the button that had focus with it: focus
+  // goes to the card's title, so the place on the page is kept.
+  const root = React.useRef<HTMLDivElement>(null);
+  const refocus = React.useRef(false);
+  React.useEffect(() => {
+    if (!refocus.current) return;
+    const title = root.current?.querySelector<HTMLElement>(".pt-card-title");
+    if (!title) return;
+    refocus.current = false;
+    title.tabIndex = -1;
+    title.focus();
+  });
   // Bumped after each save: the form remounts in edit mode over the saved row.
   const [formKey, setFormKey] = React.useState(0);
   const saving = React.useRef<{
@@ -113,9 +135,11 @@ export const StatusMonthCard: React.FC<{
   const saveAs = (ef: EntityForm, state: StatusState): Promise<void> => {
     if (saving.current || !status) return Promise.resolve(); // a double click saves once
     saving.current = { before: status.State, after: state };
+    setBusy(true);
     ef.form.setFieldValue("State", state);
     return ef.submit().finally(() => {
       saving.current = null;
+      setBusy(false);
     });
   };
   const onSaved = (): void => {
@@ -123,6 +147,7 @@ export const StatusMonthCard: React.FC<{
     toast.success(
       move ? savedMessage(move.before, move.after) : "Status saved",
     );
+    refocus.current = true;
     setFormKey((k) => k + 1);
     void onChanged();
   };
@@ -133,11 +158,13 @@ export const StatusMonthCard: React.FC<{
             key: "save",
             text: "Save",
             primary: emphasis,
+            disabled: busy,
             onClick: (ef) => void saveAs(ef, "Submitted"),
           },
           {
             key: "draft",
             text: "Back to draft",
+            disabled: busy,
             onClick: (ef) => void saveAs(ef, "Draft"),
           },
         ]
@@ -146,11 +173,13 @@ export const StatusMonthCard: React.FC<{
             key: "submit",
             text: "Submit",
             primary: emphasis,
+            disabled: busy,
             onClick: (ef) => void saveAs(ef, "Submitted"),
           },
           {
             key: "draft",
             text: "Save draft",
+            disabled: busy,
             onClick: (ef) => void saveAs(ef, "Draft"),
           },
         ];
@@ -168,6 +197,7 @@ export const StatusMonthCard: React.FC<{
       if (outcome === "started") toast.success("Status started");
       else toast.warning(`${label} already has a status`);
       await onChanged();
+      refocus.current = true;
     } catch (e) {
       toast.error(errMsg(e), { title: "Could not start the status" });
     } finally {
@@ -176,51 +206,72 @@ export const StatusMonthCard: React.FC<{
   };
 
   return (
-    <Card
-      title={`${label} status`}
-      actions={status ? <StatusPill status={status.State ?? "Draft"} /> : null}
-    >
-      {!status ? (
-        <div className="pt-stack">
-          <p className="pt-meta pt-prose">
-            {previous?.Month
-              ? `Starts a draft. % complete is suggested from the tasks; issues and next steps carry over from ${monthName(previous.Month, today)}; the key update and progress start blank.`
-              : "Starts a draft. % complete is suggested from the tasks; the rest starts blank."}
+    <div ref={root}>
+      <Card
+        title={`${label} status`}
+        actions={
+          status ? <StatusPill status={status.State ?? "Draft"} /> : null
+        }
+      >
+        {count > 1 && (
+          <p className="pt-meta pt-card-note">
+            {`${label} has ${count} statuses (started twice at once); this is the first one.`}
           </p>
-          <div>
-            <ui.Button
-              text={`Start ${label} status`}
-              iconName="Add"
-              appearance={emphasis ? "primary" : "secondary"}
-              disabled={starting || !tasks}
-              onClick={() => void start()}
+        )}
+        {!status ? (
+          <div className="pt-stack">
+            <p className="pt-meta pt-prose">
+              {previous?.Month
+                ? `Starts a draft. % complete is suggested from the tasks; issues and next steps carry over from ${monthName(previous.Month, today)}; the key update and progress start blank.`
+                : "Starts a draft. % complete is suggested from the tasks; the rest starts blank."}
+            </p>
+            {tasksFailed && (
+              <p className="pt-meta">
+                Could not load tasks. % complete starts blank.
+              </p>
+            )}
+            <div>
+              <ui.Button
+                text={`Start ${label} status`}
+                iconName="Add"
+                appearance={emphasis ? "primary" : "secondary"}
+                disabled={starting || !tasks}
+                onClick={() => void start()}
+              />
+            </div>
+          </div>
+        ) : status.State === "Locked" ? (
+          <div className="pt-stack">
+            <p className="pt-meta">
+              {"Locked — this month's report is final."}
+            </p>
+            <SpeelForm
+              key={`${status.Id}:${formKey}`}
+              entity={status}
+              mode="view"
+              allowEdit={false}
+              sections={filledSections(status)}
             />
           </div>
-        </div>
-      ) : status.State === "Locked" ? (
-        <div className="pt-stack">
-          <p className="pt-meta">{"Locked — this month's report is final."}</p>
-          <SpeelForm
-            key={`${status.Id}:${formKey}`}
-            entity={status}
-            mode="view"
-            allowEdit={false}
-            sections={filledSections(status)}
-          />
-        </div>
-      ) : (
-        <div className="pt-grid2">
-          <SpeelForm
-            key={`${status.Id}:${formKey}`}
-            entity={status}
-            mode="edit"
-            sections={STATUS_SECTIONS}
-            actions={actions(status.State)}
-            onSaved={onSaved}
-          />
-          <FromTheTracker month={month} tasks={tasks} milestones={milestones} />
-        </div>
-      )}
-    </Card>
+        ) : (
+          <div className="pt-grid2">
+            <SpeelForm
+              key={`${status.Id}:${formKey}`}
+              entity={status}
+              mode="edit"
+              sections={STATUS_SECTIONS}
+              actions={actions(status.State)}
+              onSaved={onSaved}
+            />
+            <FromTheTracker
+              month={month}
+              tasks={tasks}
+              milestones={milestones}
+              failed={tasksFailed}
+            />
+          </div>
+        )}
+      </Card>
+    </div>
   );
 };

@@ -11,9 +11,10 @@ import { StatusPill } from "../shared/StatusPill";
 import { monthName } from "./months";
 import { RagBadge } from "./RagBadge";
 import { filledSections } from "./StatusMonthCard";
+import { pastMonths } from "./statusRules";
 
 /**
- * The months no longer open for statuses, newest first. A month opens its status read-only in
+ * The months before the open ones, newest first, one status each. A month opens its status read-only in
  * a panel.
  */
 export const PastMonths: React.FC<{
@@ -24,9 +25,7 @@ export const PastMonths: React.FC<{
   const ui = useSpeelUI();
   const { showForm } = useOverlays();
   const today = new Date();
-  const past = rows
-    .filter((r) => !open.includes(r.Month ?? ""))
-    .sort((a, b) => (b.Month ?? "").localeCompare(a.Month ?? ""));
+  const past = pastMonths(rows, open, today);
   const label = (r: ProjectStatus): string =>
     r.Month ? monthName(r.Month, today) : "(No month)";
 

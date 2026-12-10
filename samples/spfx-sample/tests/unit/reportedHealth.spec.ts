@@ -59,6 +59,15 @@ test.describe("reported health", () => {
       ),
     ).toEqual({ kind: "reported", rag: "Green", month: "2026-10" });
   });
+  test("of two statuses for one month, only the month's own (lowest id) counts", () => {
+    expect(
+      latestSubmitted([
+        { ...row("2026-10", "Submitted", "Green"), Id: 1 },
+        { ...row("2026-11", "Draft", null), Id: 2 },
+        { ...row("2026-11", "Submitted", "Red"), Id: 3 },
+      ])?.Rag,
+    ).toBe("Green");
+  });
   test("a submitted status with no valid month is skipped", () => {
     expect(latestSubmitted([row("Nov", "Submitted", "Red")])).toBeNull();
   });

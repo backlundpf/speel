@@ -5,6 +5,8 @@ import {
   milestonesHit,
   monthState,
   newStatusValues,
+  pastMonths,
+  statusFor,
   suggestPercent,
   type StatusRow,
 } from "../../src/app/status/statusRules";
@@ -149,5 +151,47 @@ test.describe("a month's state", () => {
   });
   test("an unknown state reads Draft", () => {
     expect(monthState([row("2026-12", "Weird")], "2026-12")).toBe("Draft");
+  });
+});
+
+test.describe("one status per month, even when there are two", () => {
+  test("the month's status is its lowest id", () => {
+    const rows = [
+      row("2026-12", "Submitted", { Id: 9, Rag: "Red" }),
+      row("2026-12", "Draft", { Id: 4 }),
+    ];
+    expect(statusFor(rows, "2026-12")).toBe(rows[1]);
+    expect(monthState(rows, "2026-12")).toBe("Draft");
+  });
+  test("none for a month with no row", () => {
+    expect(
+      statusFor([row("2026-11", "Draft", { Id: 1 })], "2026-12"),
+    ).toBeNull();
+  });
+});
+
+test.describe("past months", () => {
+  const dec9 = new Date(2026, 11, 9);
+  test("months before the oldest open one, newest first, one row each", () => {
+    const rows = [
+      row("2026-09", "Submitted", { Id: 1 }),
+      row("2026-10", "Submitted", { Id: 2 }),
+      row("2026-10", "Draft", { Id: 7 }),
+      row("2026-11", "Draft", { Id: 3 }),
+      row("2026-12", "Draft", { Id: 4 }),
+      row("2027-02", "Draft", { Id: 5 }),
+      row("bogus", "Draft", { Id: 6 }),
+    ];
+    expect(
+      pastMonths(rows, ["2026-12", "2026-11"], dec9).map((r) => r.Id),
+    ).toEqual([2, 1]);
+  });
+  test("with no open month, every month up to this one is past", () => {
+    const rows = [
+      row("2026-09", "Submitted", { Id: 1 }),
+      row("2026-12", "Locked", { Id: 2 }),
+      row("2027-01", "Draft", { Id: 3 }),
+    ];
+    expect(pastMonths(rows, [], dec9).map((r) => r.Id)).toEqual([2, 1]);
   });
 });

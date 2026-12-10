@@ -52,25 +52,35 @@ class FlakyProvider extends FakeStorageProvider {
   failReadsAfterWrite = false;
   /** Set by `failReadsAfterWrite`; a test clears it to read storage back. */
   readsFail = false;
-  private readGate<T>(read: () => Promise<T>): Promise<T> {
-    return this.readsFail
+  /** A list title: every read of that list fails, while the rest of the app reads fine. */
+  failReadsIn: string | null = null;
+  private readGate<T>(
+    read: () => Promise<T>,
+    ...sources: { value?: unknown }[]
+  ): Promise<T> {
+    return this.readsFail ||
+      (this.failReadsIn !== null &&
+        sources.some((s) => s.value === this.failReadsIn))
       ? Promise.reject(new Error("Simulated network failure"))
       : read();
   }
   override getItemsByIdsAsync(
     ...args: Parameters<FakeStorageProvider["getItemsByIdsAsync"]>
   ): ReturnType<FakeStorageProvider["getItemsByIdsAsync"]> {
-    return this.readGate(() => super.getItemsByIdsAsync(...args));
+    return this.readGate(() => super.getItemsByIdsAsync(...args), args[0]);
   }
   override getItemsPagedAsync(
     ...args: Parameters<FakeStorageProvider["getItemsPagedAsync"]>
   ): ReturnType<FakeStorageProvider["getItemsPagedAsync"]> {
-    return this.readGate(() => super.getItemsPagedAsync(...args));
+    return this.readGate(() => super.getItemsPagedAsync(...args), args[0]);
   }
   override executeReadBatchAsync(
     ...args: Parameters<FakeStorageProvider["executeReadBatchAsync"]>
   ): ReturnType<FakeStorageProvider["executeReadBatchAsync"]> {
-    return this.readGate(() => super.executeReadBatchAsync(...args));
+    return this.readGate(
+      () => super.executeReadBatchAsync(...args),
+      ...args[0].map((op) => op.source),
+    );
   }
   override async executeBatchAsync(
     ...args: Parameters<FakeStorageProvider["executeBatchAsync"]>
@@ -99,6 +109,10 @@ class FlakyProvider extends FakeStorageProvider {
 }
 
 const provider = new FlakyProvider();
+// `?failReadsIn=<list>` fails that list's reads from the first one: a load that never worked.
+provider.failReadsIn = new URLSearchParams(window.location.search).get(
+  "failReadsIn",
+);
 const title = (value: string) => ({ kind: "title", value }) as const;
 const projects = title("Projects");
 const programs = title("Programs");

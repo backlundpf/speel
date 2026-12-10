@@ -388,6 +388,21 @@ test.describe("portfolio layout", () => {
     await expect(await monthCell(page, "Legacy archive")).toHaveText("—");
   });
 
+  test("statuses that cannot load leave the month's status blank, not None", async ({
+    page,
+  }) => {
+    await openApp(page, "?failReadsIn=ProjectStatuses");
+    await expect(table(page).getByText("Vendor audit")).toBeVisible();
+    await expect(
+      page.getByText("Could not load statuses").first(),
+    ).toBeVisible();
+    await expect(await monthCell(page, "Intranet refresh")).toHaveText("—");
+    // Health falls back to the schedule.
+    await expect(
+      rowOf(page, "Intranet refresh").locator(".pt-health"),
+    ).toContainText("On track");
+  });
+
   test("a status started in the workspace shows back on the portfolio", async ({
     page,
   }) => {

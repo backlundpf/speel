@@ -37,8 +37,9 @@ export const OverviewTab: React.FC<{
   project: Project;
   /** Bumped when the project is saved elsewhere, so Details re-reads it. */
   version: number;
-  /** The latest submitted status: null with none, undefined while loading. */
-  latest: ProjectStatus | null | undefined;
+  /** The latest submitted status: null with none, undefined while loading, "failed" when the
+   *  statuses could not load. */
+  latest: ProjectStatus | null | undefined | "failed";
 }> = ({ project, version, latest }) => {
   const ui = useSpeelUI();
   const db = useSpeelContext();
@@ -134,6 +135,8 @@ export const OverviewTab: React.FC<{
           >
             {latest === undefined ? (
               <ui.Spinner label="Loading status…" />
+            ) : latest === "failed" ? (
+              <p className="pt-meta">Could not load statuses.</p>
             ) : latest === null ? (
               <p className="pt-meta">No status submitted yet.</p>
             ) : (

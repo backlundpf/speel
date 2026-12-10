@@ -239,7 +239,13 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
           <OverviewTab
             project={project}
             version={version}
-            latest={statuses.rows ? latestSubmitted(statuses.rows) : undefined}
+            latest={
+              !statuses.rows
+                ? undefined
+                : statuses.failed && statuses.rows.length === 0
+                  ? "failed"
+                  : latestSubmitted(statuses.rows)
+            }
           />
         )}
         {tab === "tasks" && <TasksTab project={project} />}
@@ -251,6 +257,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
             project={project}
             statuses={statuses.rows}
             reload={statuses.reload}
+            failed={statuses.failed}
           />
         )}
       </div>

@@ -1,7 +1,7 @@
 // Plain data, no speel imports: what a monthly status starts from and how a month stands,
 // over plain rows, so the monthly report reads statuses the same way.
 import { STATUS_STATES, type StatusState } from "../../entities/statusValues";
-import { isMonthKey, monthKey } from "./months";
+import { addMonths, isMonthKey, monthKey } from "./months";
 
 /** A status as these rules read it: structural, so a loaded entity or a plain row fits. */
 export interface StatusRow {
@@ -114,12 +114,54 @@ export function newStatusValues(i: {
   };
 }
 
+/**
+ * The status of `month`. One per project per month is checked before creating, but two people
+ * starting the same month at once can still make two: then the first made (lowest id) is the
+ * month's, everywhere — the card, the health and the portfolio.
+ */
+export function statusFor<T extends StatusRow>(
+  rows: readonly T[],
+  month: string,
+): T | null {
+  let best: T | null = null;
+  for (const r of rows)
+    if (
+      r.Month === month &&
+      (!best || (r.Id ?? Infinity) < (best.Id ?? Infinity))
+    )
+      best = r;
+  return best;
+}
+
+/** Each month's own status (see `statusFor`), the others for the same month left out. */
+export function oneEachMonth<T extends StatusRow>(rows: readonly T[]): T[] {
+  return rows.filter((r) => r.Month !== null && statusFor(rows, r.Month) === r);
+}
+
+/**
+ * The months before the open ones, one status each, newest first: before the oldest open month,
+ * or — with none open — up to this month. A month in the future (written outside the app) is
+ * not past.
+ */
+export function pastMonths<T extends StatusRow>(
+  rows: readonly T[],
+  open: readonly string[],
+  today: Date,
+): T[] {
+  const before = open.length
+    ? [...open].sort()[0]!
+    : addMonths(monthKey(today), 1);
+  return oneEachMonth(rows)
+    .filter((r) => isMonthKey(r.Month) && r.Month < before)
+    .sort((a, b) => (b.Month ?? "").localeCompare(a.Month ?? ""));
+}
+
 /** How `month` stands: None with no status, else its state (an unknown one reads Draft). */
 export function monthState(
   rows: readonly StatusRow[],
   month: string,
 ): "None" | StatusState {
-  const r = rows.find((x) => x.Month === month);
+  const r = statusFor(rows, month);
   if (!r) return "None";
   return (STATUS_STATES as readonly unknown[]).includes(r.State)
     ? (r.State as StatusState)
