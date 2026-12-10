@@ -377,6 +377,108 @@
     },
     {
       "list": {
+        "title": "ProjectStatuses",
+        "template": "genericList"
+      },
+      "fields": [
+        {
+          "internalName": "Issues",
+          "displayName": "Issues / blockers",
+          "kind": "Text",
+          "multiline": true,
+          "richText": false,
+          "appendOnly": false,
+          "numberOfLines": 6
+        },
+        {
+          "internalName": "KeyUpdate",
+          "displayName": "Key update",
+          "kind": "Text",
+          "multiline": false,
+          "maxLength": 255
+        },
+        {
+          "internalName": "Month",
+          "displayName": "Month",
+          "required": true,
+          "kind": "Text",
+          "multiline": false,
+          "maxLength": 7
+        },
+        {
+          "internalName": "NextSteps",
+          "displayName": "Next steps",
+          "kind": "Text",
+          "multiline": true,
+          "richText": false,
+          "appendOnly": false,
+          "numberOfLines": 6
+        },
+        {
+          "internalName": "PercentComplete",
+          "displayName": "% complete",
+          "kind": "Number",
+          "min": 0,
+          "max": 100,
+          "decimalPlaces": 0
+        },
+        {
+          "internalName": "Progress",
+          "displayName": "Progress this month",
+          "kind": "Text",
+          "multiline": true,
+          "richText": false,
+          "appendOnly": false,
+          "numberOfLines": 6
+        },
+        {
+          "internalName": "Project",
+          "displayName": "Project",
+          "required": true,
+          "kind": "Lookup",
+          "list": "Projects",
+          "showField": "Title",
+          "multi": false
+        },
+        {
+          "internalName": "Rag",
+          "displayName": "RAG",
+          "kind": "Choice",
+          "multi": false,
+          "choices": [
+            "Green",
+            "Yellow",
+            "Red"
+          ],
+          "fillIn": false,
+          "displayAs": "RadioButtons"
+        },
+        {
+          "internalName": "State",
+          "displayName": "State",
+          "required": true,
+          "kind": "Choice",
+          "multi": false,
+          "choices": [
+            "Draft",
+            "Submitted",
+            "Locked"
+          ],
+          "fillIn": false,
+          "displayAs": "Dropdown"
+        },
+        {
+          "internalName": "Title",
+          "displayName": "Title",
+          "required": true,
+          "kind": "Text",
+          "multiline": false,
+          "maxLength": 255
+        }
+      ]
+    },
+    {
+      "list": {
         "title": "Risks",
         "template": "genericList"
       },
