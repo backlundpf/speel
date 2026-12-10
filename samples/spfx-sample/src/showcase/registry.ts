@@ -347,4 +347,13 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-core/docs/loading.md",
     ],
   },
+  {
+    id: "overview.topRisks",
+    title: "Top risks on the Overview",
+    capabilities: [
+      { pkg: "@speel/core", api: "where (a project's risks) in a Promise.all" },
+      { pkg: "@speel/react", api: "ui.Link, ui.Spinner" },
+    ],
+    docs: ["packages/speel-core/docs/querying.md"],
+  },
 ];
