@@ -86,6 +86,8 @@ export const APP_CSS = `
 .pt-tabs { border-bottom: 1px solid ${t.border}; margin-bottom: 16px; }
 .pt-tabpanel { min-width: 0; }
 
+/* A bulleted list, whatever the skin's reset does to lists. */
+.pt-bullets { list-style: disc; margin: 0; padding-left: 20px; }
 .pt-meta { font-size: 12px; line-height: 16px; color: ${t.mutedForeground}; }
 /* A small heading over muted facts (a status's "From the tracker"). */
 .pt-label { font-size: 12px; line-height: 16px; font-weight: 600; color: ${t.foreground}; }

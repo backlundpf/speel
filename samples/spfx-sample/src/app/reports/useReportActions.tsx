@@ -51,7 +51,7 @@ export function useReportActions(i: {
                 These open projects have no submitted status and will show
                 &quot;No status submitted&quot;:
               </p>
-              <ul>
+              <ul className="pt-bullets">
                 {missing.map((t) => (
                   <li key={t}>{t}</li>
                 ))}
