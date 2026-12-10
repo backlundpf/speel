@@ -54,14 +54,27 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
+      // The person-column probes run first and alone. The folder-placement
+      // and provider-conformance specs write Projects rows whose Reviewers hold
+      // raw principal ids (a group among them). While that row exists, any Projects read that projects
+      // Reviewers' EMail fails with a 500 ("Cannot get value for projected
+      // field"), so a spec loading the portfolio in parallel would see an
+      // empty table. `--project=e2e` still runs them: Playwright runs a
+      // dependency first. A failed probe skips the rest of the run.
+      name: "e2e-probes",
+      testMatch: /tests\/[^/]*(folderPlacement|providerConformance)\.spec\.ts$/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
       // E2E specs. Auth is handled by the worker-scoped storageState fixture
       // (tests/fixtures/auth.fixtures.ts), not a setup project. Desktop Chrome
       // UA so headless presents as real Chrome — Microsoft serves a different
       // MFA flow to the default "HeadlessChrome" UA.
       name: "e2e",
+      dependencies: ["e2e-probes"],
       testMatch:
         // Top-level files only: tests/app/risks.spec.ts and status.spec.ts are the offline app's.
-        /tests\/[^/]*(smoke|fieldDemo|surfaces|folderPlacement|ensureFolders|providerConformance|fixWave|modalSizing|risks|status)\.spec\.ts$/,
+        /tests\/[^/]*(smoke|fieldDemo|surfaces|ensureFolders|fixWave|modalSizing|risks|status)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
