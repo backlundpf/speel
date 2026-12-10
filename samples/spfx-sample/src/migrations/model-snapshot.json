@@ -93,6 +93,76 @@
     },
     {
       "list": {
+        "title": "Mitigations",
+        "template": "genericList"
+      },
+      "fields": [
+        {
+          "internalName": "ActionPlan",
+          "displayName": "Action plan",
+          "required": true,
+          "kind": "Text",
+          "multiline": true,
+          "richText": false,
+          "appendOnly": false,
+          "numberOfLines": 6
+        },
+        {
+          "internalName": "DueDate",
+          "displayName": "Due date",
+          "kind": "DateTime",
+          "displayFormat": "DateOnly",
+          "friendlyFormat": "Disabled"
+        },
+        {
+          "internalName": "Owner",
+          "displayName": "Owner",
+          "kind": "User",
+          "showField": "Title",
+          "multi": false
+        },
+        {
+          "internalName": "Risk",
+          "displayName": "Risk",
+          "required": true,
+          "kind": "Lookup",
+          "list": "Risks",
+          "showField": "Title",
+          "multi": false
+        },
+        {
+          "internalName": "Status",
+          "displayName": "Status",
+          "required": true,
+          "kind": "Choice",
+          "multi": false,
+          "choices": [
+            "Not started",
+            "In progress",
+            "Done"
+          ],
+          "fillIn": false,
+          "displayAs": "Dropdown"
+        },
+        {
+          "internalName": "Strategy",
+          "displayName": "Strategy",
+          "required": true,
+          "kind": "Choice",
+          "multi": false,
+          "choices": [
+            "Avoid",
+            "Reduce",
+            "Transfer",
+            "Accept"
+          ],
+          "fillIn": true,
+          "displayAs": "RadioButtons"
+        }
+      ]
+    },
+    {
+      "list": {
         "title": "Programs",
         "template": "genericList"
       },
@@ -302,6 +372,87 @@
           "kind": "Text",
           "multiline": false,
           "maxLength": 80
+        }
+      ]
+    },
+    {
+      "list": {
+        "title": "Risks",
+        "template": "genericList"
+      },
+      "fields": [
+        {
+          "internalName": "ClosedDate",
+          "displayName": "Closed date",
+          "kind": "DateTime",
+          "displayFormat": "DateOnly",
+          "friendlyFormat": "Disabled"
+        },
+        {
+          "internalName": "Description",
+          "displayName": "Description",
+          "kind": "Text",
+          "multiline": true,
+          "richText": false,
+          "appendOnly": false,
+          "numberOfLines": 6
+        },
+        {
+          "internalName": "Impact",
+          "displayName": "Impact",
+          "required": true,
+          "kind": "Choice",
+          "multi": false,
+          "choices": [
+            "High",
+            "Medium",
+            "Low"
+          ],
+          "fillIn": false,
+          "displayAs": "RadioButtons"
+        },
+        {
+          "internalName": "IsOpen",
+          "displayName": "Open",
+          "kind": "Boolean"
+        },
+        {
+          "internalName": "Likelihood",
+          "displayName": "Likelihood",
+          "required": true,
+          "kind": "Choice",
+          "multi": false,
+          "choices": [
+            "High",
+            "Medium",
+            "Low"
+          ],
+          "fillIn": false,
+          "displayAs": "RadioButtons"
+        },
+        {
+          "internalName": "Owner",
+          "displayName": "Owner",
+          "kind": "User",
+          "showField": "Title",
+          "multi": false
+        },
+        {
+          "internalName": "Project",
+          "displayName": "Project",
+          "required": true,
+          "kind": "Lookup",
+          "list": "Projects",
+          "showField": "Title",
+          "multi": false
+        },
+        {
+          "internalName": "Title",
+          "displayName": "Title",
+          "required": true,
+          "kind": "Text",
+          "multiline": false,
+          "maxLength": 120
         }
       ]
     },

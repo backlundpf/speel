@@ -1,5 +1,6 @@
 import {
   ChevronsDownUp,
+  CircleCheck,
   ChevronsUpDown,
   Ellipsis,
   Eye,
@@ -15,6 +16,7 @@ import {
   Plus,
   Printer,
   Trash2,
+  Undo2,
   X,
   icons,
   type LucideIcon,
@@ -51,6 +53,9 @@ const FLUENT_TO_LUCIDE: Record<string, LucideIcon> = {
   GridViewMedium: LayoutGrid,
   BulletedList: List,
   OpenPane: PanelRight,
+  // Complete and undo it (a risk's Close and Reopen).
+  Completed: CircleCheck,
+  Undo: Undo2,
 };
 
 export function iconFor(name: string): LucideIcon | undefined {

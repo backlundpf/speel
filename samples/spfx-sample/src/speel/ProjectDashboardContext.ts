@@ -19,6 +19,8 @@ import { ProjectArtifact } from "../entities/ProjectArtifact";
 import { Tasks } from "../entities/Tasks";
 import { TaskComment } from "../entities/TaskComment";
 import { Milestone } from "../entities/Milestone";
+import { Risk } from "../entities/Risk";
+import { Mitigation } from "../entities/Mitigation";
 
 // DbContext for the Project Dashboard. Maps the three user-defined entity
 // classes (Project, Programs, Tags) to their SharePoint lists, declares
@@ -54,6 +56,8 @@ export class ProjectDashboardContext extends IdentityDbContext {
   public taskComments = this.set(TaskComment);
   // Decorator-defined, like Tasks.
   public milestones = this.set(Milestone);
+  public risks = this.set(Risk);
+  public mitigations = this.set(Mitigation);
   // Table views published for everyone (the portfolio's "Shared views").
   public sharedViews = this.set(SharedTableView);
 

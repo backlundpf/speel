@@ -194,6 +194,54 @@ test.describe("overview", () => {
   const card = (page: Page, name: string) =>
     page.getByRole("tabpanel").getByRole("group", { name, exact: true });
 
+  test("Top risks lists the open risks, highest rated first", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1");
+    const top = page.locator('[data-feature="overview.topRisks"]');
+    await expect(card(page, "Top risks")).toBeVisible();
+    await expect(top.locator(".pt-list-row")).toHaveCount(2);
+    await expect(top.locator(".pt-list-row").nth(0)).toContainText("R-01");
+    await expect(top.locator(".pt-list-row").nth(0)).toContainText("High");
+    await expect(top.locator(".pt-list-row").nth(1)).toContainText("R-02");
+    await expect(top).not.toContainText("Budget overrun");
+  });
+
+  test("All risks opens the Risks tab without a Back step", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1");
+    const all = card(page, "Top risks").getByRole("link", {
+      name: "All risks",
+    });
+    await expect(all).toHaveAttribute("href", /tab=risks/);
+    const before = await historyLength(page);
+    await all.click();
+    await expect(tab(page, "Risks")).toHaveAttribute("aria-selected", "true");
+    expect(await historyLength(page)).toBe(before);
+  });
+
+  test("a project whose risks are all closed has no top risks", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=2&tab=risks");
+    await page
+      .locator('[data-feature="risks.table"]')
+      .getByRole("button", { name: "Missing contracts" })
+      .click();
+    const panel = page.locator(".ms-Panel-main");
+    await panel.getByRole("button", { name: "Close risk" }).click();
+    await page
+      .getByRole("dialog", { name: "Close R-04" })
+      .getByRole("button", { name: "Save" })
+      .click();
+    await expect(page.getByText("Risk closed")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await tab(page, "Overview").click();
+    await expect(card(page, "Top risks")).toContainText("No open risks.");
+  });
+
   test("its cards are titled groups, not page landmarks", async ({ page }) => {
     await openApp(page, "?project=1");
     await expect(card(page, "About")).toBeVisible();
@@ -275,4 +323,19 @@ test.describe("overview", () => {
     await form.getByRole("button", { name: "Save" }).click();
     await expect(card(page, "About")).toContainText("A faster home page");
   });
+});
+
+test("the breadcrumb back to Projects leaves the project's section settings behind", async ({
+  page,
+}) => {
+  await openApp(page, "?project=1&tab=tasks&tasks=list");
+  await expect(
+    page.getByRole("heading", { name: "Intranet refresh", level: 2 }),
+  ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Projects", exact: true })
+    .click();
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
+  await expect(page).not.toHaveURL(/tasks=list/);
 });

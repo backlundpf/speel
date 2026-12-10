@@ -60,7 +60,8 @@ export default defineConfig({
       // MFA flow to the default "HeadlessChrome" UA.
       name: "e2e",
       testMatch:
-        /(smoke|fieldDemo|surfaces|folderPlacement|ensureFolders|providerConformance|fixWave|modalSizing)\.spec\.ts$/,
+        // Top-level files only: tests/app/risks.spec.ts is the offline app's, not this one.
+        /tests\/[^/]*(smoke|fieldDemo|surfaces|folderPlacement|ensureFolders|providerConformance|fixWave|modalSizing|risks)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],

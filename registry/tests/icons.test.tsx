@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  CircleCheck,
   Ellipsis,
   FileSpreadsheet,
   LayoutGrid,
@@ -8,6 +9,7 @@ import {
   PanelRight,
   Plus,
   Printer,
+  Undo2,
 } from "lucide-react";
 import { iconFor } from "../src/speel-shadcn/icons";
 
@@ -26,5 +28,10 @@ describe("iconFor", () => {
     expect(iconFor("GridViewMedium")).toBe(LayoutGrid);
     expect(iconFor("BulletedList")).toBe(List);
     expect(iconFor("OpenPane")).toBe(PanelRight);
+  });
+
+  it("maps the Fluent names for complete and undo actions", () => {
+    expect(iconFor("Completed")).toBe(CircleCheck);
+    expect(iconFor("Undo")).toBe(Undo2);
   });
 });

@@ -3,7 +3,7 @@
 Four layers:
 
 - **Unit** (`tests/helpers/*.spec.ts`, `tests/unit/*.spec.ts`) — pure logic (`env`, `totp`, the
-  app's route, health, board and folder rules, the showcase registry and its import boundary). No browser, no
+  app's route, health, board, folder, rating and open-project rules, the showcase registry and its import boundary). No browser, no
   tenant.
   Run: `npm run test:unit`
 - **Layout** (`tests/layout/*.spec.ts`) — both table skins' real layout and line boxes in
@@ -14,7 +14,8 @@ Four layers:
   `FakeStorageProvider`, identity's `FakeIdentityProvider`, settings in localStorage — served at
   `http://app.test/` so URL state behaves as on SharePoint. The fixture seeds a portfolio and
   one full workspace (Intranet refresh: tasks in every board column, a comment, milestones, a
-  file), and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
+  file, and risks R-01 to R-03 with mitigations, one overdue and one written in), plus R-04 on
+  Vendor audit and an open R-05 on the Complete Legacy archive, and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
   `failInserts`, or `failDeletesIn` for one list's deletes inside an otherwise good batch),
   slow them (`writeDelays`), or fail reads once a write lands (`failReadsAfterWrite`), and
   `window.__ctx`. The fixture also registers Fluent's icon font (served from
@@ -39,6 +40,11 @@ Four layers:
   (headed: `npm run test:e2e:ui`).
   - `providerConformance.spec.ts` — the `@speel/core` provider conformance suite against the
     live provider: `PW_E2E=1 npx playwright test providerConformance --project e2e`.
+  - `risks.spec.ts` — a risk's life on a seeded project (raise, mitigate, find in the
+    register, close, delete; self-cleaning). Needs the `AddRisks` migration and the seed.
+  - The e2e project lists its spec files by name in `playwright.config.ts`, anchored to the
+    top of `tests/` (`tests/app/risks.spec.ts` is the app's). A new live spec joins that list;
+    `PW_E2E=1 npx playwright test --project=e2e --list` shows what it picks up.
 
 ## Layout tests
 
