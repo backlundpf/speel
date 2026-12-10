@@ -288,9 +288,9 @@ Several branches, one after another, each its own spec→plan cycle against this
 3. Risks + mitigations, Status entries, Reports (finalise, snapshot, print layout), split into
    three branches built in order. The three designs ride on `feat/tracker-risks`:
    - 3a. Risks and mitigations — [design](2026-12-09-tracker-3a-risks-design.md), approved.
-     — **done**
+     — **done** (#143)
    - 3b. Monthly status — [design](2026-12-09-tracker-3b-status-design.md), approved.
-     — **done**
+     — **done** (#144)
    - 3c. Reports — [design](2026-12-09-tracker-3c-reports-design.md), approved.
 
 4. Access: customer groups and folders, customer read-only experience, My Work
