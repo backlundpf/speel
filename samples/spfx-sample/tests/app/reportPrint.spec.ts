@@ -8,6 +8,8 @@ const today = new Date();
 const M = monthKey(today);
 const M3 = addMonths(M, -3);
 const name = (key: string) => monthName(key, today, L);
+/** A printed month carries its year, whatever year it is now. */
+const printed = (key: string) => monthName(key, new Date(0), L);
 
 const header = (page: Page) => page.locator('[data-feature="reports.month"]');
 const printButton = (page: Page) =>
@@ -32,10 +34,10 @@ test.describe("Print: the window", () => {
     const popup = await openPrint(page);
     await expect(popup).toHaveTitle(`Report ${M3}`);
     await expect(popup.locator("h1")).toHaveText(
-      `Monthly report — ${name(M3)}`,
+      `Monthly report — ${printed(M3)}`,
     );
     await expect(popup.getByRole("toolbar", { name: "Print" })).toContainText(
-      `${name(M3)} · Finalised`,
+      `${printed(M3)} · Finalised`,
     );
   });
 
@@ -112,8 +114,9 @@ test.describe("Print: the window", () => {
     await first.close();
     const second = await openPrint(page);
     await expect(second.locator("h1")).toHaveText(
-      `Monthly report — ${name(M3)}`,
+      `Monthly report — ${printed(M3)}`,
     );
+    await expect(second.locator("section[data-section]")).toHaveCount(7);
   });
 
   test("leaving Reports closes the window", async ({ page }) => {
@@ -151,5 +154,145 @@ test.describe("Print: the window", () => {
     expect(await primary(page)).toBe(true);
     await openApp(page, `?view=reports&month=${M}`);
     expect(await primary(page)).toBe(false);
+  });
+});
+
+const SECTIONS = [
+  "Executive summary",
+  "Project summaries",
+  "Project detail",
+  "Risk register",
+  "Mitigation strategies",
+  "Significant milestones",
+  "Upcoming tasks",
+];
+const printedSection = (popup: Page, n: number) =>
+  popup.locator(`section[data-section="${n}"]`);
+const watermark = (popup: Page) => popup.locator(".rp-watermark");
+
+test.describe("Print: the pack", () => {
+  test("a month in progress prints all seven sections, a page each, watermarked", async ({
+    page,
+  }) => {
+    await openApp(page, "?view=reports");
+    const popup = await openPrint(page);
+    await expect(popup.locator("section[data-section] > h2")).toHaveText(
+      SECTIONS,
+    );
+    await expect(popup.locator("article.rp-project")).toHaveCount(2);
+    await expect(watermark(popup)).toHaveText("Draft preview — not finalised");
+    await expect(popup.locator(".rp-cover")).toContainText("Generated");
+
+    const breaks = await popup.evaluate(() => ({
+      sections: [...document.querySelectorAll("section[data-section]")].map(
+        (s) => getComputedStyle(s).breakBefore,
+      ),
+      projects: [...document.querySelectorAll("article.rp-project")].map(
+        (s) => getComputedStyle(s).breakBefore,
+      ),
+      thead: [...document.querySelectorAll("thead")].map(
+        (t) => getComputedStyle(t).display,
+      ),
+      rows: [...document.querySelectorAll("tbody tr")].map(
+        (r) => getComputedStyle(r).breakInside,
+      ),
+    }));
+    expect(breaks.sections).toEqual([
+      "auto",
+      "page",
+      "page",
+      "page",
+      "page",
+      "page",
+      "page",
+    ]);
+    // The first project page shares its page with the section heading.
+    expect(breaks.projects).toEqual(["auto", "page"]);
+    expect(breaks.thead.length).toBeGreaterThan(0);
+    expect(new Set(breaks.thead)).toEqual(new Set(["table-header-group"]));
+    expect(new Set(breaks.rows)).toEqual(new Set(["avoid"]));
+  });
+
+  test("the sections read as the screen does, in plain text", async ({
+    page,
+  }) => {
+    await openApp(page, "?view=reports");
+    const popup = await openPrint(page);
+    // Section 1: the seven counts.
+    await expect(printedSection(popup, 1).locator("tr")).toHaveCount(7);
+    await expect(
+      printedSection(popup, 1).locator("tr", { hasText: "Active projects" }),
+    ).toContainText("2");
+    // Section 4: the trend reads in words.
+    await expect(
+      printedSection(popup, 4).locator("tbody tr", { hasText: "R-01" }),
+    ).toContainText("↑ Up");
+    await expect(printedSection(popup, 4).locator("thead th")).toHaveText([
+      "ID",
+      "Risk",
+      "Project",
+      "Likelihood",
+      "Impact",
+      "Rating",
+      "Owner",
+      "Trend",
+      "Status",
+    ]);
+    // Section 3: an unsubmitted project says so in every field.
+    const vendor = printedSection(popup, 3).locator("article.rp-project", {
+      hasText: "Vendor audit",
+    });
+    await expect(vendor.locator("h3")).toHaveText("Vendor audit");
+    await expect(vendor.locator("dt")).toHaveText([
+      "Objective",
+      "Progress This Month",
+      "Issues/Blockers",
+      "Next Steps",
+    ]);
+    await expect(vendor.locator("dd").nth(1)).toHaveText("No status submitted");
+    // Section 5: an overdue mitigation, as a word.
+    await expect(
+      printedSection(popup, 5).locator("tbody tr", {
+        hasText: "Weekly vendor check-in",
+      }),
+    ).toContainText("Overdue");
+  });
+
+  test("a finalised month prints what was stored, with no watermark", async ({
+    page,
+  }) => {
+    await openApp(page, `?view=reports&month=${M3}`);
+    const popup = await openPrint(page);
+    await expect(popup.locator("section[data-section]")).toHaveCount(7);
+    await expect(watermark(popup)).toHaveCount(0);
+    await expect(popup.locator(".rp-cover")).toContainText("Finalised");
+    await expect(popup.locator(".rp-cover")).toContainText("Avery Park");
+    await expect(printedSection(popup, 2)).toContainText("Old intranet");
+    await expect(printedSection(popup, 2)).not.toContainText(
+      "Intranet refresh",
+    );
+    await expect(printedSection(popup, 4)).toContainText("Old risk");
+  });
+
+  test("finalising the month with the window open turns it into the frozen pack", async ({
+    page,
+  }) => {
+    await openApp(page, "?view=reports");
+    const popup = await openPrint(page);
+    await expect(watermark(popup)).toBeVisible();
+    await header(page)
+      .getByRole("button", { name: "Finalise", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: `Finalise ${name(M)}?` })
+      .getByRole("button", { name: "Finalise" })
+      .click();
+    await expect(page.getByText(`${name(M)} finalised`)).toBeVisible();
+    await expect(watermark(popup)).toHaveCount(0);
+    await expect(popup.locator(".rp-cover")).toContainText("Finalised");
+    await expect(popup.locator(".rp-cover")).toContainText("Avery Park");
+    await expect(popup.getByRole("toolbar", { name: "Print" })).toContainText(
+      `${printed(M)} · Finalised`,
+    );
   });
 });

@@ -12,7 +12,7 @@ import { StatusPill } from "../shared/StatusPill";
 import { RatingBadge } from "../risks/RatingBadge";
 import type { RiskBand } from "../risks/rating";
 import { RagBadge } from "../status/RagBadge";
-import type { Trend } from "./reportTypes";
+import { TREND_TEXT } from "./trend";
 
 // The pack's computed columns: each renders a badge and exports the plain word.
 
@@ -40,17 +40,9 @@ export const ratingColumn: ColumnDescriptor<ReportRiskRow> = {
   exportValue: (r) => r.Rating ?? "",
 };
 
-const TREND: Record<Trend, string> = {
-  Up: "↑ Up",
-  Down: "↓ Down",
-  Same: "→ Same",
-  New: "New",
-  "—": "—",
-};
-
 export const trendColumn: ColumnDescriptor<ReportRiskRow> = {
   key: "Trend",
-  render: (r) => <span>{TREND[r.Trend] ?? r.Trend}</span>,
+  render: (r) => <span>{TREND_TEXT[r.Trend] ?? r.Trend}</span>,
   exportValue: (r) => r.Trend,
 };
 

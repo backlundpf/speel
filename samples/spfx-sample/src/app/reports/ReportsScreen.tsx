@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useOverlays, useSpeelUI, useUrlState, urlString } from "@speel/react";
 import type { MonthlyReport } from "../../entities/MonthlyReport";
-import { monthName, openMonths } from "../status/months";
+import { openMonths } from "../status/months";
 import { ReportHeader } from "./ReportHeader";
 import { SubmissionProgress } from "./SubmissionProgress";
 import { ReportSections } from "./ReportSections";
@@ -11,8 +11,10 @@ import {
   finalisedSet,
   offeredMonths,
   reportState,
+  showsSnapshot,
 } from "./reportMonths";
 import { PrintToolbar, PrintWindow } from "./print/PrintWindow";
+import { printMonth, ReportDocument } from "./print/ReportDocument";
 import { usePrintWindow } from "./print/usePrintWindow";
 import { useMonthlyReports } from "./useMonthlyReports";
 import { useReportView } from "./useReportView";
@@ -65,7 +67,6 @@ const ReportMonth: React.FC<{
   const print = usePrintWindow(`Report ${month}`);
   const closePrint = print.close;
   React.useEffect(() => closePrint, [month, closePrint]);
-  const label = monthName(month, today);
 
   return (
     <>
@@ -135,10 +136,17 @@ const ReportMonth: React.FC<{
           <ReportSections snapshot={view.snapshot} month={month} />
         </>
       )}
-      {print.target && (
+      {print.target && view && (
         <PrintWindow target={print.target}>
-          <PrintToolbar month={label} state={state} />
-          <h1>Monthly report — {label}</h1>
+          <PrintToolbar month={printMonth(month)} state={state} />
+          <ReportDocument
+            snapshot={view.snapshot}
+            // A finalised month's stored pack (the view carries no progress then); a
+            // preview still showing while it reloads keeps its watermark.
+            final={showsSnapshot(state) && view.progress === null}
+            finalisedBy={report?.FinalisedBy?.Title ?? null}
+            finalisedAt={report?.FinalisedAt ?? null}
+          />
         </PrintWindow>
       )}
     </>
