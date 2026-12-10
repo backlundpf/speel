@@ -83,8 +83,10 @@ search narrow all three outputs, the pager does not, and a column the user has h
 the column chooser is left out of the file and off the paper.
 
 `SpeelTable`'s `ref` exposes `exportCsv()`, `exportXlsx()`, and `print()`; `SpeelEntityTable`'s
-handle carries the same three beside `reload()`. A grouped table exports in grouped order,
-without group heading rows.
+handle carries the same three beside `reload()`. Each takes the same options as its prop —
+`ref.current.exportXlsx({ fileNamePrefix: 'risks' })` — and they win over the prop's. That is
+how an export button of your own (say, beside a section heading) names the file without the
+prop's toolbar row. A grouped table exports in grouped order, without group heading rows.
 
 ## Boundaries & gotchas
 

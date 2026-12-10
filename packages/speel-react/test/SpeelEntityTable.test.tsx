@@ -200,6 +200,9 @@ describe("SpeelEntityTable", () => {
     expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument();
     ref.current!.print();
     expect(written.join("")).toContain("<td>Printable</td>");
+    // The handle's options reach the inner table.
+    ref.current!.print({ title: "Named here" });
+    expect(written.join("")).toContain("<title>Named here</title>");
   });
 
   it("forwards Excel export and group expand/collapse through the handle", async () => {

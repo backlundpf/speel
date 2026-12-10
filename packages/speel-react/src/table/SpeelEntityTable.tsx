@@ -32,9 +32,9 @@ function SpeelEntityTableInner<T extends IEntity>(
     ref,
     () => ({
       reload,
-      exportCsv: () => tableRef.current?.exportCsv(),
-      exportXlsx: () => tableRef.current?.exportXlsx(),
-      print: () => tableRef.current?.print(),
+      exportCsv: (options) => tableRef.current?.exportCsv(options),
+      exportXlsx: (options) => tableRef.current?.exportXlsx(options),
+      print: (options) => tableRef.current?.print(options),
       expandAllGroups: () => tableRef.current?.expandAllGroups(),
       collapseAllGroups: () => tableRef.current?.collapseAllGroups(),
     }),

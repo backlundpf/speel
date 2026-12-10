@@ -148,6 +148,27 @@ describe("SpeelTable Excel export", () => {
     expect(rowCount()).toBe(13);
   });
 
+  it("takes its file and sheet names from the handle, with no toolbar button", () => {
+    const ref = createRef<SpeelTableHandle>();
+    wrap(
+      <SpeelTable
+        ref={ref}
+        of={Task}
+        items={many}
+        columns={[{ key: "Title" }]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Export Excel" })).toBeNull();
+    ref.current!.exportXlsx({
+      fileNamePrefix: "tasks",
+      sheetName: "Open tasks",
+    });
+    expect(written?.name).toMatch(/^tasks-/);
+    expect(strFromU8(unzipSync(capturedBytes!)["xl/workbook.xml"]!)).toContain(
+      '<sheet name="Open tasks"',
+    );
+  });
+
   it("sits beside CSV and Print when all three are on", () => {
     wrap(<SpeelTable of={Task} items={many} exportCsv exportXlsx print />);
     expect(screen.getByRole("button", { name: "Export CSV" })).toBeTruthy();
