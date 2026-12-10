@@ -32,9 +32,11 @@ import {
 import { ProjectHealthBadge } from "../status/ProjectHealthBadge";
 import { useAppTableViews } from "../shared/useAppTableViews";
 
-/** The portfolio's own views. The first is what a bare link opens. Priority and Description
- *  are off by default — the column chooser brings them back. */
+/** The portfolio's own views. The first is what a bare link opens. Program, Priority and
+ *  Description are off by default, so the view fits a laptop's 894px column without scrolling
+ *  sideways; the column chooser brings them back, and Group: Program still groups by it. */
 const hideDescription = [
+  { key: "Program", hidden: true },
   { key: "Priority", hidden: true },
   { key: "Description", hidden: true },
 ];
@@ -236,6 +238,9 @@ const Portfolio: React.FC = () => {
             // the statuses load, so the schedule never flashes first.
             key: "health",
             header: "Health",
+            // Custom columns hold their width by default; these two give way like text
+            // columns, so the default view fits a laptop's column.
+            shrink: 1,
             render: (r) =>
               statuses ? (
                 <ProjectHealthBadge view={healthOf(r)} today={today} />
@@ -248,6 +253,7 @@ const Portfolio: React.FC = () => {
           {
             // Who still owes this month's status.
             key: "monthStatus",
+            shrink: 1,
             header: month
               ? `${monthShort(month, today)} status`
               : "Month status",
