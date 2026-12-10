@@ -18,6 +18,9 @@ import {
 import { FakeIdentityProvider } from "@speel/identity/testing";
 import { ProjectDashboardContext } from "@/speel/ProjectDashboardContext";
 import { TrackerApp } from "@/app/TrackerApp";
+import { ReportManagersSetup } from "@/webparts/adminDashboard/components/ReportManagersSetup";
+import { SpeelUIProvider } from "@speel/react";
+import { fluentV8Adapter } from "@speel/react/fluent-v8";
 import { withShowcase } from "@/showcase";
 import { applyThemeTokens } from "@/app/shared/tokens";
 import { fillColumn } from "@/app/shared/frame";
@@ -523,15 +526,25 @@ const section: React.CSSProperties = {
   boxSizing: "border-box",
 };
 
+// `?fixture=admin` renders the Admin page's Report Managers card instead of the app.
+const admin =
+  new URLSearchParams(window.location.search).get("fixture") === "admin";
+
 ReactDOM.render(
-  withShowcase(
-    <section style={section}>
-      {withIdentity ? (
-        <TrackerApp ctx={ctx} identity={identity} />
-      ) : (
-        <TrackerApp ctx={ctx} />
-      )}
-    </section>,
+  admin ? (
+    <SpeelUIProvider ui={fluentV8Adapter}>
+      <ReportManagersSetup identity={identity} />
+    </SpeelUIProvider>
+  ) : (
+    withShowcase(
+      <section style={section}>
+        {withIdentity ? (
+          <TrackerApp ctx={ctx} identity={identity} />
+        ) : (
+          <TrackerApp ctx={ctx} />
+        )}
+      </section>,
+    )
   ),
   mount,
   () => {

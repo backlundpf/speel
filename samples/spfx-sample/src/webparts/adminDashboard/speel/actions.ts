@@ -571,6 +571,7 @@ declare global {
       migrations?: IMigrations;
       seed?: () => Promise<void>;
       conformance?: import("./conformance").IConformance;
+      reportManagers?: () => Promise<{ created: boolean; added: boolean }>;
     };
   }
 }

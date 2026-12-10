@@ -15,3 +15,24 @@ export async function reportManagerState(
   if (!group) return "no-group";
   return (await identity.groups.isMember(group)) ? "member" : "not-member";
 }
+
+/**
+ * Makes sure the Report Managers group exists and the current user is in it: creates it if
+ * missing, then adds the user if they are not a member. Says what it did.
+ */
+export async function ensureReportManagersAsync(
+  identity: SpeelIdentity,
+): Promise<{ created: boolean; added: boolean }> {
+  let group = await identity.groups.getByName(REPORT_MANAGERS);
+  const created = !group;
+  if (!group)
+    group = await identity.groups.create(REPORT_MANAGERS, {
+      description: "Can finalise and reopen the monthly report.",
+    });
+  const added = !(await identity.groups.isMember(group));
+  if (added) {
+    identity.groups.addMember(group);
+    await identity.saveChangesAsync();
+  }
+  return { created, added };
+}

@@ -5,7 +5,7 @@ import { type IPropertyPaneConfiguration } from "@microsoft/sp-property-pane";
 import { BaseClientSideWebPart } from "@microsoft/sp-webpart-base";
 
 import { initSpeelDbContext } from "@speel/core";
-import { initSpeelIdentity } from "@speel/identity";
+import { initSpeelIdentity, type SpeelIdentity } from "@speel/identity";
 import { useSharePointIdentity } from "@speel/pnpjs";
 import type { Migrator } from "@speel/migrations";
 import { ProjectDashboardContext } from "../../speel/ProjectDashboardContext";
@@ -14,16 +14,21 @@ import { buildMigrator, buildMigrations } from "./speel/migrations";
 import { buildSeed } from "./speel/seed";
 import { buildConformance } from "./speel/conformance";
 import { AdminDashboard } from "./components/AdminDashboard";
+import { ensureReportManagersAsync } from "../../app/reports/reportManagers";
 
 export default class AdminDashboardWebPart extends BaseClientSideWebPart<
   Record<string, never>
 > {
   private _speelCtx?: ProjectDashboardContext;
   private _migrator?: Migrator;
+  private _identity?: SpeelIdentity;
 
   public render(): void {
     ReactDom.render(
-      React.createElement(AdminDashboard, { migrator: this._migrator }),
+      React.createElement(AdminDashboard, {
+        migrator: this._migrator,
+        identity: this._identity,
+      }),
       this.domElement,
     );
   }
@@ -46,6 +51,7 @@ export default class AdminDashboardWebPart extends BaseClientSideWebPart<
       const identity = initSpeelIdentity(ctx, (b) =>
         b.useProvider(useSharePointIdentity(this.context)),
       );
+      this._identity = identity;
       const actions = buildActions(ctx, identity);
       exposeOnWindow(ctx, actions);
       const migrator = buildMigrator(ctx, this.context);
@@ -57,6 +63,7 @@ export default class AdminDashboardWebPart extends BaseClientSideWebPart<
           ctx,
           this.context.pageContext.web.absoluteUrl,
         );
+        window.pd.reportManagers = () => ensureReportManagersAsync(identity);
         console.log(
           "  window.pd.migrations  — status() | up() | to(id)  (schema provisioning)",
         );
@@ -65,6 +72,9 @@ export default class AdminDashboardWebPart extends BaseClientSideWebPart<
         );
         console.log(
           "  window.pd.conformance.run() — provider conformance suite, live",
+        );
+        console.log(
+          "  window.pd.reportManagers() — ensure the Report Managers group, with you in it",
         );
       }
       this._speelCtx = ctx;
