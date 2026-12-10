@@ -75,7 +75,9 @@ the first load or a reload is in flight. Fetch errors render in a `MessageBar`.
 
 `SpeelTable` requires `items: readonly T[]` and renders exactly what it receives. Reach
 for it when the caller owns the fetch — for example, to control the exact `expand` set
-or compose results from multiple sets before rendering.
+or compose results from multiple sets before rendering. Its `of` may also be a JSON shape
+(`@JsonShape`), for rows that live inside a Json column — a frozen report section; shape rows
+have no key, so they key by `getRowKey`, else by position.
 
 ### Columns
 
@@ -186,7 +188,7 @@ or panel virtualizes against the surface's scrolling body.
   back at a parent) are not auto-loaded — they would be an N+1 per row and are not
   typical table columns. Use `SpeelTable` with a manual query if you need them.
 
-- **Entity must be registered.** `SpeelTable` (and by extension `SpeelEntityTable`)
+- **Entity or shape must be registered.** `SpeelTable` (and by extension `SpeelEntityTable`)
   throws immediately if the `of` constructor is not registered in the model. Check
   `onModelCreating` in your context class.
 
