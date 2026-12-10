@@ -9,9 +9,9 @@ test.use({ viewport: { width: 1600, height: 1000 }, actionTimeout: 30_000 });
 /**
  * Live coverage of the monthly report on a real SharePoint site: the Report Managers group
  * is ensured (with the signed-in user in it), the seed's finalised month shows as such, last
- * month is finalised (its statuses lock) and reopened. Self-cleaning: last month's report and
- * its project rows are deleted, and its statuses unlocked, in the `finally`, through the admin
- * page's context. Needs the AddReports migration and the seed (`window.pd.migrations.up()`,
+ * month is finalised (its statuses lock), printed to PDF, and reopened. Self-cleaning: last
+ * month's report and its project rows are deleted, and its statuses unlocked, in the
+ * `finally`, through the admin page's context. Needs the AddReports migration and the seed (`window.pd.migrations.up()`,
  * `window.pd.seed()` on the admin page), which finalises the month before last — run in the
  * current calendar month: after a month boundary the months it seeded have moved on.
  */
@@ -23,6 +23,16 @@ const SEEDED = [
   "Data Warehouse Migration",
   "Design System Refresh",
   "Offline Sync",
+];
+
+const SECTIONS = [
+  "Executive summary",
+  "Project summaries",
+  "Project detail",
+  "Risk register",
+  "Mitigation strategies",
+  "Significant milestones",
+  "Upcoming tasks",
 ];
 
 const L = "en-US";
@@ -136,6 +146,32 @@ test("a month is finalised, locked, and reopened", async ({
       timeout: 60_000,
     });
     await expect(pill(page)).toHaveText("Finalised");
+
+    // 3b. Print it: the window holds the whole pack and none of SharePoint's chrome, and
+    // paginates — a page per section, and one more per open project after the first.
+    const [popup] = await Promise.all([
+      page.waitForEvent("popup"),
+      button(page, "Print").click(),
+    ]);
+    await expect(popup.locator("section[data-section]")).toHaveCount(7, {
+      timeout: 30_000,
+    });
+    const printed = await popup.locator("body").innerText();
+    for (const section of SECTIONS) expect(printed).toContain(section);
+    expect(printed).not.toContain("SharePoint");
+    await expect(popup.locator(".rp-watermark")).toHaveCount(0);
+    const projects = await popup.locator("article.rp-project").count();
+    expect(projects).toBeGreaterThanOrEqual(SEEDED.length);
+    await popup.emulateMedia({ media: "print" });
+    const pdf = await popup.pdf({ format: "A4" });
+    await test.info().attach("report.pdf", {
+      body: pdf,
+      contentType: "application/pdf",
+    });
+    const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? [])
+      .length;
+    expect(pages).toBeGreaterThanOrEqual(6 + projects);
+    await popup.close();
 
     // 4. A seeded project's Status tab: last month is past, and locked.
     await nav.getByRole("button", { name: "Projects" }).click();

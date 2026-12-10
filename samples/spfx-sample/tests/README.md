@@ -31,8 +31,10 @@ Four layers:
   otherwise size it to its content (`page` is the chain measured on a live modern page: a
   `flex: 0 1 auto` content item holding a floated section), inside the web part's own chain (its element, given `fillColumn` as the
   web part does, then ProjectDashboard's section); `frame.spec.ts` uses it to prove the app
-  fills its column without overflowing and stacks at 720px. No tenant,
-  no serve. Run: `npm run test:app` (builds the Tailwind CSS first); also the last step of
+  fills its column without overflowing and stacks at 720px. `harness.ts` also has `pending(page)`,
+  whether the app's context holds unsaved changes (it detects changes first, so a property edit
+  counts). The report's print window is a real popup: catch it with
+  `page.waitForEvent("popup")`. No tenant, no serve. Run: `npm run test:app` (builds the Tailwind CSS first); also the last step of
   the root `npm run verify`.
 - **E2E** (`tests/*.spec.ts`) — opens one of the web part pages under `SP_BASE_URL`
   (`SitePages/AdminDashboard.aspx`, `ProjectDashboard.aspx` — the tracker app — and
