@@ -87,6 +87,8 @@ export const APP_CSS = `
 .pt-tabpanel { min-width: 0; }
 
 .pt-meta { font-size: 12px; line-height: 16px; color: ${t.mutedForeground}; }
+/* A small heading over muted facts (a status's "From the tracker"). */
+.pt-label { font-size: 12px; line-height: 16px; font-weight: 600; color: ${t.foreground}; }
 .pt-prose { max-width: 72ch; white-space: pre-wrap; margin: 0; }
 .pt-sr-only {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
@@ -105,6 +107,9 @@ export const APP_CSS = `
   min-width: 0;
 }
 .pt-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.pt-card-note { margin: 0 0 12px; }
+.pt-card-title:focus { outline: none; }
+.pt-card-title:focus-visible { outline: 2px solid ${t.ring}; outline-offset: 2px; }
 .pt-card-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 .pt-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
 
@@ -208,6 +213,12 @@ export const APP_CSS = `
 .pt-rating[data-band="Medium"] .pt-rating-icon { color: ${t.warning}; }
 .pt-rating[data-band="Low"] { color: ${t.mutedForeground}; }
 .pt-rating[data-band="none"] { color: ${t.mutedForeground}; font-weight: 400; }
+.pt-rag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.pt-rag[data-rag="Green"] { color: ${t.success}; }
+.pt-rag[data-rag="Yellow"] { color: ${t.foreground}; }
+.pt-rag[data-rag="Yellow"] .pt-rag-icon { color: ${t.warning}; }
+.pt-rag[data-rag="Red"] { color: ${t.danger}; }
+.pt-rag[data-rag="none"] { color: ${t.mutedForeground}; font-weight: 400; }
 .pt-cell-row { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .pt-count {
   display: inline-flex; align-items: center; justify-content: center;

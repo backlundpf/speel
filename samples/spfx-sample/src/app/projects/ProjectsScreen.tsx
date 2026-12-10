@@ -9,22 +9,34 @@ import {
   type SpeelEntityTableHandle,
 } from "@speel/react";
 import { Project } from "../../entities/Project";
+import type { ProjectStatus } from "../../entities/ProjectStatus";
 import { useAppRoute } from "../useAppRoute";
-import { HEALTH_LABEL, projectHealth } from "./health";
 import { StatusPill } from "../shared/StatusPill";
-import { HealthBadge } from "../shared/HealthBadge";
 import { PersonaName } from "../shared/PersonaName";
 import { PROJECT_SECTIONS } from "./projectForm";
 import { ProjectWorkspace } from "../workspace/ProjectWorkspace";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
 import { deleteProjectAsync } from "./deleteProject";
 import { hrefWith } from "../shared/href";
-import { OPEN_PROJECT_STATUSES } from "./openProjects";
+import { OPEN_PROJECT_STATUSES, isOpenProject } from "./openProjects";
+import { usePortfolioStatuses } from "../status/usePortfolioStatuses";
+import { useOpenMonths } from "../status/finalisedMonths";
+import { monthShort } from "../status/months";
+import { monthState } from "../status/statusRules";
+import {
+  healthRank,
+  healthText,
+  healthView,
+  type HealthView,
+} from "../status/reportedHealth";
+import { ProjectHealthBadge } from "../status/ProjectHealthBadge";
 import { useAppTableViews } from "../shared/useAppTableViews";
 
-/** The portfolio's own views. The first is what a bare link opens. Priority and Description
- *  are off by default — the column chooser brings them back. */
+/** The portfolio's own views. The first is what a bare link opens. Program, Priority and
+ *  Description are off by default, so the view fits a laptop's 894px column without scrolling
+ *  sideways; the column chooser brings them back, and Group: Program still groups by it. */
 const hideDescription = [
+  { key: "Program", hidden: true },
   { key: "Priority", hidden: true },
   { key: "Description", hidden: true },
 ];
@@ -59,6 +71,15 @@ type Grouping = keyof typeof GROUPINGS;
 const isGrouping = (g: string | null): g is Grouping =>
   g !== null && g in GROUPINGS;
 
+/** How far along a month's status is, for sorting: who owes one first. */
+const MONTH_STATE_RANK: Record<string, number> = {
+  None: 0,
+  Draft: 1,
+  Submitted: 2,
+  Locked: 3,
+  "—": 4,
+};
+
 /** This page's URL naming one project, so a title opened in a new tab, or copied, lands on
  *  that project's workspace. */
 const projectHref = (id: number): string =>
@@ -77,6 +98,11 @@ const Portfolio: React.FC = () => {
   const reload = (): void => void tableRef.current?.reload();
 
   const views = useAppTableViews("pj", DEFAULT_VIEWS);
+  const { byProject: statuses, failed: statusesFailed } =
+    usePortfolioStatuses();
+  const today = new Date();
+  // The newest open month: the one statuses are owed for now.
+  const month = useOpenMonths(today)?.[0];
 
   const idOf = (p: Project): number => p.Id ?? 0; // a loaded row always has its Id
 
@@ -109,13 +135,13 @@ const Portfolio: React.FC = () => {
       reload();
     }
   };
-  // Deleting asks first, and takes the project's tasks, milestones, risks and files with it,
-  // through a scope, in saves from the bottom up; the project goes last, only once all of them
-  // have.
+  // Deleting asks first, and takes the project's tasks, milestones, risks, statuses and files
+  // with it, through a scope, in saves from the bottom up; the project goes last, only once all
+  // of them have.
   const removeProject = async (p: Project): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete project?",
-      message: `"${p.Title ?? "This project"}" and its tasks, milestones, risks and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
+      message: `"${p.Title ?? "This project"}" and its tasks, milestones, risks, statuses and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
       label: "Deleting project…",
       run: (scope) => deleteProjectAsync(scope, idOf(p)),
       done: "Project deleted",
@@ -124,7 +150,16 @@ const Portfolio: React.FC = () => {
   };
   if (views.loading) return null; // the store decides the layout; do not flash the default
 
-  const today = new Date();
+  const statusesOf = (p: Project): ProjectStatus[] =>
+    statuses?.get(idOf(p)) ?? [];
+  const healthOf = (p: Project): HealthView =>
+    healthView(p, statusesOf(p), today);
+  // None, Draft, Submitted or Locked for an open project; "—" for one that owes nothing, or
+  // when the statuses could not load (not known is not None).
+  const owed = (p: Project): string =>
+    month && !statusesFailed && isOpenProject(p.Status)
+      ? monthState(statusesOf(p), month)
+      : "—";
   // The section template's one toolbar row, in the table's own toolbar slot: the main
   // action and how the rows are arranged on the left; search, filters and icons after.
   const toolbar = (
@@ -199,11 +234,40 @@ const Portfolio: React.FC = () => {
             render: (r) => <StatusPill status={r.Status} />,
           }),
           {
+            // The latest submitted status's RAG, else the schedule's health; nothing until
+            // the statuses load, so the schedule never flashes first.
             key: "health",
             header: "Health",
-            render: (r) => <HealthBadge health={projectHealth(r, today)} />,
-            exportValue: (r) => HEALTH_LABEL[projectHealth(r, today)],
-            sortValue: (r) => (r.DueDate ? r.DueDate.getTime() : 0),
+            // Custom columns hold their width by default; these two give way like text
+            // columns, so the default view fits a laptop's column.
+            shrink: 1,
+            render: (r) =>
+              statuses ? (
+                <ProjectHealthBadge view={healthOf(r)} today={today} />
+              ) : null,
+            // Nothing until the statuses load, as the cell shows.
+            exportValue: (r) =>
+              statuses ? healthText(healthOf(r), today) : "",
+            sortValue: (r) => healthRank(healthOf(r)),
+          },
+          {
+            // Who still owes this month's status.
+            key: "monthStatus",
+            shrink: 1,
+            header: month
+              ? `${monthShort(month, today)} status`
+              : "Month status",
+            render: (r) => {
+              if (!statuses) return null;
+              const state = owed(r);
+              return state === "None" || state === "—" ? (
+                <span className="pt-meta">{state}</span>
+              ) : (
+                <StatusPill status={state} />
+              );
+            },
+            exportValue: (r) => (statuses ? owed(r) : ""),
+            sortValue: (r) => MONTH_STATE_RANK[owed(r)] ?? 4,
           },
           p.Owner.with({
             render: (r) => <PersonaName person={r.Owner} />,

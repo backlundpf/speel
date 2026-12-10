@@ -21,6 +21,8 @@ import { TrackerApp } from "@/app/TrackerApp";
 import { withShowcase } from "@/showcase";
 import { applyThemeTokens } from "@/app/shared/tokens";
 import { fillColumn } from "@/app/shared/frame";
+import { addMonths, monthKey } from "@/app/status/months";
+import { statusTitle } from "@/app/status/statusRules";
 
 loadTheme(
   createTheme({
@@ -50,25 +52,35 @@ class FlakyProvider extends FakeStorageProvider {
   failReadsAfterWrite = false;
   /** Set by `failReadsAfterWrite`; a test clears it to read storage back. */
   readsFail = false;
-  private readGate<T>(read: () => Promise<T>): Promise<T> {
-    return this.readsFail
+  /** A list title: every read of that list fails, while the rest of the app reads fine. */
+  failReadsIn: string | null = null;
+  private readGate<T>(
+    read: () => Promise<T>,
+    ...sources: { value?: unknown }[]
+  ): Promise<T> {
+    return this.readsFail ||
+      (this.failReadsIn !== null &&
+        sources.some((s) => s.value === this.failReadsIn))
       ? Promise.reject(new Error("Simulated network failure"))
       : read();
   }
   override getItemsByIdsAsync(
     ...args: Parameters<FakeStorageProvider["getItemsByIdsAsync"]>
   ): ReturnType<FakeStorageProvider["getItemsByIdsAsync"]> {
-    return this.readGate(() => super.getItemsByIdsAsync(...args));
+    return this.readGate(() => super.getItemsByIdsAsync(...args), args[0]);
   }
   override getItemsPagedAsync(
     ...args: Parameters<FakeStorageProvider["getItemsPagedAsync"]>
   ): ReturnType<FakeStorageProvider["getItemsPagedAsync"]> {
-    return this.readGate(() => super.getItemsPagedAsync(...args));
+    return this.readGate(() => super.getItemsPagedAsync(...args), args[0]);
   }
   override executeReadBatchAsync(
     ...args: Parameters<FakeStorageProvider["executeReadBatchAsync"]>
   ): ReturnType<FakeStorageProvider["executeReadBatchAsync"]> {
-    return this.readGate(() => super.executeReadBatchAsync(...args));
+    return this.readGate(
+      () => super.executeReadBatchAsync(...args),
+      ...args[0].map((op) => op.source),
+    );
   }
   override async executeBatchAsync(
     ...args: Parameters<FakeStorageProvider["executeBatchAsync"]>
@@ -97,6 +109,10 @@ class FlakyProvider extends FakeStorageProvider {
 }
 
 const provider = new FlakyProvider();
+// `?failReadsIn=<list>` fails that list's reads from the first one: a load that never worked.
+provider.failReadsIn = new URLSearchParams(window.location.search).get(
+  "failReadsIn",
+);
 const title = (value: string) => ({ kind: "title", value }) as const;
 const projects = title("Projects");
 const programs = title("Programs");
@@ -259,6 +275,49 @@ provider.seedRow(mitigations, {
   DueDate: inDays(5),
   Status: "Not started",
   RiskId: contentLate,
+});
+
+// Monthly statuses (item ids 1 to 4 in this order), relative to this month M: Intranet
+// refresh submitted M-2 Green and M-1 Yellow (its health), Vendor audit has only an M draft
+// (its health stays the schedule's), and the Complete Legacy archive's M-1 is Locked.
+const statuses = title("ProjectStatuses");
+const M = monthKey(new Date());
+const status = (
+  projectId: number,
+  project: string,
+  month: string,
+  row: Record<string, unknown>,
+) =>
+  provider.seedRow(statuses, {
+    Title: statusTitle(project, month),
+    Month: month,
+    ProjectId: projectId,
+    ...row,
+  });
+status(intranet, "Intranet refresh", addMonths(M, -2), {
+  State: "Submitted",
+  Rag: "Green",
+  PercentComplete: 20,
+  KeyUpdate: "Wireframes signed off",
+  Progress: "Wireframes reviewed with the sponsor",
+  Issues: "Content owners not named",
+  NextSteps: "Start the home page build",
+});
+status(intranet, "Intranet refresh", addMonths(M, -1), {
+  State: "Submitted",
+  Rag: "Yellow",
+  PercentComplete: 25,
+  KeyUpdate: "Build under way; content is late",
+  Progress: "Home page build started",
+  Issues: "Content audit is overdue",
+  NextSteps: "Finish the home page build",
+});
+status(vendor, "Vendor audit", M, { State: "Draft", PercentComplete: 0 });
+status(legacy, "Legacy archive", addMonths(M, -1), {
+  State: "Locked",
+  Rag: "Green",
+  PercentComplete: 100,
+  KeyUpdate: "Archive closed out",
 });
 
 const ctx = initSpeelDbContext(ProjectDashboardContext, (b) =>

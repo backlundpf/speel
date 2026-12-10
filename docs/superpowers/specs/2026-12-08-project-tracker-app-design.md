@@ -290,6 +290,7 @@ Several branches, one after another, each its own spec→plan cycle against this
    - 3a. Risks and mitigations — [design](2026-12-09-tracker-3a-risks-design.md), approved.
      — **done**
    - 3b. Monthly status — [design](2026-12-09-tracker-3b-status-design.md), approved.
+     — **done**
    - 3c. Reports — [design](2026-12-09-tracker-3c-reports-design.md), approved.
 
 4. Access: customer groups and folders, customer read-only experience, My Work
@@ -313,13 +314,12 @@ Each such use is listed here, to be folded into the adapter (both skins) at a la
 | Skeleton (Fluent `Shimmer`) | loading states that keep the layout                   | Fluent Shimmer, or `ui.Spinner`     |
 
 As built by the styling pass (2026-12-09): Pivot (`ProjectWorkspace`), Persona (`PersonaName`)
-and FontIcon (`HealthBadge`, `FilesTab`, and since 3a `RatingBadge`) are the only direct Fluent
-imports under `src/app/`;
-Badge is app CSS (`.pt-pill`, `.pt-health`, `.pt-count`); Shimmer is not used — loading
-states use `ui.Spinner`. The shadcn skin's `iconFor` map gained the Fluent names the app and
-the table pass (`More`, `ExcelDocument`, `Print`, `Add`, `GroupList`, `GridViewMedium`,
-`BulletedList`, `OpenPane`, and in 3a `Completed`, `Undo`), authored in `registry/` and synced
-into the sample.
+and FontIcon (`HealthBadge`, `FilesTab`, since 3a `RatingBadge`, and since 3b `RagBadge`) are
+the only direct Fluent imports under `src/app/`; Badge is app CSS (`.pt-pill`, `.pt-health`,
+`.pt-rating`, `.pt-rag`, `.pt-count`); Shimmer is not used — loading states use `ui.Spinner`.
+The shadcn skin's `iconFor` map gained the Fluent names the app and the table pass (`More`,
+`ExcelDocument`, `Print`, `Add`, `GroupList`, `GridViewMedium`, `BulletedList`, `OpenPane`, and
+in 3a `Completed`, `Undo`), authored in `registry/` and synced into the sample.
 
 3a (risks) found two gaps outside the adapter: a field's `defaultValue` is applied by nothing
 yet (backlundpf/speel#142), so `Risk.IsOpen` and `Mitigation.Status` default in their field
