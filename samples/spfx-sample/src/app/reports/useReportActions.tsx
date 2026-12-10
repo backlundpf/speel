@@ -8,11 +8,12 @@ import {
 import { errMsg } from "../shared/errors";
 import { monthName } from "../status/months";
 import { finaliseMonthAsync, OversizedReportError } from "./finaliseMonth";
-import { canFinalise, type MonthReportState } from "./reportMonths";
+import { canFinalise, canReopen, type MonthReportState } from "./reportMonths";
+import { refreshMonthStatuses, reopenMonthAsync } from "./reopenMonth";
 import { useReportManager } from "./useReportManager";
 
 /**
- * Finalise (and its notes) for one month: the buttons for the header's bar, and what they
+ * Finalise and Reopen (and their notes) for one month: the buttons for the header's bar, and what they
  * need to say under it — who may use them, a month only previewed, a finalise stuck half-way.
  * `onDone` runs after every attempt, whatever came of it: the screen re-reads.
  */
@@ -74,21 +75,61 @@ export function useReportActions(i: {
         toast.error(e.message, { title: "Finalise stopped" });
       else toast.error(errMsg(e), { title: "Finalise did not complete" });
     } finally {
+      await refreshMonthStatuses(db, i.month);
+      setBusy(false);
+      await i.onDone();
+    }
+  };
+
+  const reopen = async (): Promise<void> => {
+    const ok = await confirm({
+      title: `Reopen ${label}?`,
+      confirmText: "Reopen",
+      message:
+        "Its statuses unlock and the report shows live data until it is finalised again.",
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await tasks.run(() => reopenMonthAsync(db, i.month), {
+        label: `Reopening ${label}…`,
+        blocking: true,
+      });
+      toast.success(`${label} reopened`);
+    } catch (e) {
+      toast.error(errMsg(e), { title: "Could not reopen the month" });
+    } finally {
+      await refreshMonthStatuses(db, i.month);
       setBusy(false);
       await i.onDone();
     }
   };
 
   const offered = canFinalise(i.state);
-  const actions = offered ? (
-    <ui.Button
-      text={i.state === "Finalising" ? "Finalise again" : "Finalise"}
-      appearance="primary"
-      iconName="Lock"
-      disabled={!allowed || busy}
-      onClick={() => void finalise()}
-    />
-  ) : null;
+  const reopenable = canReopen(i.state);
+  const actions =
+    offered || reopenable ? (
+      <>
+        {reopenable && (
+          <ui.Button
+            text="Reopen"
+            appearance="secondary"
+            iconName="Undo"
+            disabled={!allowed || busy}
+            onClick={() => void reopen()}
+          />
+        )}
+        {offered && (
+          <ui.Button
+            text={i.state === "Finalising" ? "Finalise again" : "Finalise"}
+            appearance="primary"
+            iconName="Lock"
+            disabled={!allowed || busy}
+            onClick={() => void finalise()}
+          />
+        )}
+      </>
+    ) : null;
 
   const who =
     manager === "not-member"
@@ -109,7 +150,7 @@ export function useReportActions(i: {
           the Admin page.
         </ui.MessageBar>
       )}
-      {offered && who && <p className="pt-meta">{who}</p>}
+      {(offered || reopenable) && who && <p className="pt-meta">{who}</p>}
       {!offered && i.state !== "Finalised" && (
         <p className="pt-meta">
           Preview only — this month is no longer open for finalising.

@@ -292,4 +292,132 @@ test.describe("Finalise, who may", () => {
   });
 });
 
-void M3;
+const reopen = async (page: Page, key: string): Promise<void> => {
+  await button(page, "Reopen").click();
+  await page
+    .getByRole("dialog", { name: `Reopen ${name(key)}?` })
+    .getByRole("button", { name: "Reopen" })
+    .click();
+};
+const sectionOf = (page: Page, title: string) =>
+  page
+    .locator('[data-feature="reports.sections"]')
+    .getByRole("region", { name: title });
+
+test.describe("Reopen", () => {
+  test("a reopened month shows live data and can be finalised again", async ({
+    page,
+  }) => {
+    await openApp(page, `?view=reports&month=${M3}`);
+    await reopen(page, M3);
+    await expect(page.getByText(`${name(M3)} reopened`)).toBeVisible();
+    await expect(pill(page)).toHaveText("Reopened");
+    const projects = sectionOf(page, "Project summaries");
+    await expect(projects).toContainText("Intranet refresh");
+    await expect(projects).toContainText("Vendor audit");
+    await expect(projects).not.toContainText("Old intranet");
+    await expect(
+      projects.locator('[role="row"]', { hasText: "Vendor audit" }),
+    ).toContainText("No status submitted");
+    await expect(button(page, "Finalise")).toBeEnabled();
+  });
+
+  test("finalise, reopen, finalise again: the lock comes and goes, the rows are replaced", async ({
+    page,
+  }) => {
+    await openApp(page, `?view=reports&month=${M1}`);
+    await finalise(page, M1);
+    await expect(pill(page)).toHaveText("Finalised");
+
+    // The project's Status tab: last month is past now, and locked.
+    const nav = page.getByRole("navigation", { name: "Main" });
+    const statusTab = async () => {
+      await nav.getByRole("button", { name: "Projects" }).click();
+      await page
+        .locator('[data-feature="portfolio.table"]')
+        .getByRole("link", { name: "Intranet refresh" })
+        .click();
+      await page
+        .getByRole("tablist", { name: "Project sections" })
+        .getByRole("tab", { name: "Status" })
+        .click();
+    };
+    await statusTab();
+    const cards = page.locator('[data-feature="status.month"] .pt-card-title');
+    await expect(cards).toHaveText([`${name(M)} status`]);
+    const history = page.locator('[data-feature="status.history"]');
+    const past = history.getByRole("row", { name: new RegExp(name(M1)) });
+    await expect(past).toContainText("Locked");
+    await past.getByText(name(M1), { exact: true }).click();
+    await expect(
+      page.locator(".ms-Panel-main").getByRole("textbox"),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await nav.getByRole("button", { name: "Reports" }).click();
+    await pickMonth(page, M1);
+    await reopen(page, M1);
+    await expect(pill(page)).toHaveText("Reopened");
+    expect(await statusState(page, 2)).toBe("Submitted");
+
+    await statusTab();
+    const card = page.getByRole("group", { name: `${name(M1)} status` });
+    await expect(card.locator(".pt-pill")).toHaveText("Submitted");
+    await expect(
+      card.getByRole("button", { name: "Back to draft" }),
+    ).toBeVisible();
+
+    await nav.getByRole("button", { name: "Reports" }).click();
+    await pickMonth(page, M1);
+    await finalise(page, M1);
+    await expect(pill(page)).toHaveText("Finalised");
+    expect(await reportsFor(page, M1)).toHaveLength(1);
+    expect(await entriesFor(page, M1)).toHaveLength(2);
+  });
+
+  test("a reopen that fails keeps the month final, with nothing pending", async ({
+    page,
+  }) => {
+    await openApp(page, `?view=reports&month=${M3}`);
+    await expect(pill(page)).toHaveText("Finalised");
+    await flip(page, "failUpdates");
+    await reopen(page, M3);
+    await expect(page.getByText("Could not reopen the month")).toBeVisible();
+    await expect(pill(page)).toHaveText("Finalised");
+    expect(await pending(page)).toBe(false);
+  });
+
+  test("someone not in Report Managers may not reopen", async ({ page }) => {
+    await openApp(page, `?view=reports&month=${M3}&reportGroup=other`);
+    await expect(button(page, "Reopen")).toBeDisabled();
+    await expect(header(page)).toContainText(
+      "Only Report Managers can finalise.",
+    );
+  });
+});
+
+test.describe("the Status tab after a finalise", () => {
+  test("a status the app had already loaded reads Locked, not what it was", async ({
+    page,
+  }) => {
+    // The tab loads (and the app keeps) Intranet refresh's statuses first.
+    await openApp(page, "?project=1&tab=status");
+    await expect(
+      page
+        .getByRole("group", { name: `${name(M1)} status` })
+        .locator(".pt-pill"),
+    ).toHaveText("Submitted");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await nav.getByRole("button", { name: "Reports" }).click();
+    await pickMonth(page, M1);
+    await finalise(page, M1);
+    await expect(pill(page)).toHaveText("Finalised");
+    await page.goBack(); // the month change replaced: one Back is the Status tab
+    await expect(page).toHaveURL(/project=1&tab=status/);
+    await expect(
+      page
+        .locator('[data-feature="status.history"]')
+        .getByRole("row", { name: new RegExp(name(M1)) }),
+    ).toContainText("Locked");
+  });
+});
