@@ -63,7 +63,8 @@ export default defineMigration("20261210T1648_AddReports", {
     );
   },
   down(b) {
-    b.dropList("MonthlyReports");
+    // The child list (its lookup points at MonthlyReports) goes first.
     b.dropList("ReportProjects");
+    b.dropList("MonthlyReports");
   },
 });

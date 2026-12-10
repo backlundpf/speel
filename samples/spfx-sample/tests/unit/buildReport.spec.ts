@@ -4,7 +4,7 @@ import type {
   PreviousReport,
   ReportInput,
 } from "../../src/app/reports/reportTypes";
-import { NOW, d, input, ms, task } from "./reportData";
+import { NOW, d, input, ms, risk, task } from "./reportData";
 
 const build = (prev: PreviousReport = null, i = input, month = "2026-11") =>
   buildReport(i, month, prev);
@@ -68,6 +68,14 @@ test.describe("section 4, risk register", () => {
       State: "Open",
       Title: "Risk 1",
     });
+  });
+  test("a risk closed after the month was open in it, and reads Open", () => {
+    const closedLater = risk(7, 1, "Low", "Low", d(2026, 12, 2));
+    const r = build(null, {
+      ...input,
+      risks: [...input.risks, closedLater],
+    }).sections.risks;
+    expect(r.find((x) => x.RiskId === "R-07")?.State).toBe("Open");
   });
   test("trend against the previous finalised month", () => {
     const prev: PreviousReport = {

@@ -21,9 +21,11 @@ const ReportMonth: React.FC<{
   today: Date;
   /** Re-reads the reports after a finalise or reopen. */
   reloadReports: () => Promise<void>;
+  /** The last re-read of the reports failed: what shows may be out of date. */
+  reportsFailed: boolean;
   /** Where focus goes after a finalise or reopen. */
   focusHeading: () => void;
-}> = ({ rows, today, reloadReports, focusHeading }) => {
+}> = ({ rows, today, reloadReports, reportsFailed, focusHeading }) => {
   const ui = useSpeelUI();
   const [{ month: asked }, setUrl] = useUrlState({ month: urlString() });
   const months = offeredMonths(today, rows);
@@ -68,6 +70,24 @@ const ReportMonth: React.FC<{
       >
         {notes}
       </ReportHeader>
+      {((failed && view) || reportsFailed) && (
+        // A re-read that failed keeps what was shown, and says it may be out of date.
+        <ui.MessageBar
+          intent="warning"
+          actions={
+            <ui.Button
+              text="Retry"
+              appearance="secondary"
+              onClick={() => {
+                void reloadReports();
+                reload();
+              }}
+            />
+          }
+        >
+          Could not refresh the report. What shows may be out of date.
+        </ui.MessageBar>
+      )}
       {failed && !view ? (
         <div className="pt-empty">
           <p className="pt-prose">Could not load the report.</p>
@@ -122,6 +142,7 @@ export const ReportsScreen: React.FC = () => {
         rows={reports.rows}
         today={today}
         reloadReports={reports.reload}
+        reportsFailed={reports.failed}
         focusHeading={() => heading.current?.focus()}
       />
     );

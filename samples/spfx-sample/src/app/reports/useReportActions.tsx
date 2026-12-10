@@ -123,7 +123,8 @@ export function useReportActions(i: {
           <ui.Button
             text={i.state === "Finalising" ? "Finalise again" : "Finalise"}
             appearance="primary"
-            disabled={!allowed || busy}
+            // The confirm names who has not submitted: not before that is known.
+            disabled={!allowed || busy || i.missing === null}
             onClick={() => void finalise()}
           />
         )}
@@ -135,7 +136,9 @@ export function useReportActions(i: {
       ? "Only Report Managers can finalise."
       : manager === "unavailable"
         ? "Report Managers can't be checked right now."
-        : null;
+        : manager === "no-identity"
+          ? "This page cannot check who is a Report Manager."
+          : null;
   const notes = (
     <>
       {i.state === "Finalising" && (

@@ -60,6 +60,11 @@ class FlakyProvider extends FakeStorageProvider {
   /** A list title: any write batch with an operation on that list fails before writing
    *  anything. */
   failWritesIn: string | null = null;
+  /** A list title: each update in it fails on its own inside the batch, while the batch's
+   *  other operations go through (a save that half lands). */
+  failUpdatesIn: string | null = null;
+  /** Runs once, before the next write batch: something written elsewhere meanwhile. */
+  beforeWrite: (() => void) | null = null;
   private readGate<T>(
     read: () => Promise<T>,
     ...sources: { value?: unknown }[]
@@ -92,6 +97,15 @@ class FlakyProvider extends FakeStorageProvider {
     ...args: Parameters<FakeStorageProvider["executeBatchAsync"]>
   ): ReturnType<FakeStorageProvider["executeBatchAsync"]> {
     const [ops] = args;
+    const hook = this.beforeWrite;
+    this.beforeWrite = null;
+    hook?.();
+    for (const op of ops)
+      if (op.kind === "update" && op.list.value === this.failUpdatesIn)
+        this.failOn(op.clientToken, {
+          status: 500,
+          body: { error: { message: "Simulated update failure." } },
+        });
     for (const op of ops)
       if (op.kind === "delete" && op.list.value === this.failDeletesIn)
         this.failOn(op.clientToken, {

@@ -3,9 +3,11 @@ import { ProjectStatus } from "../../entities/ProjectStatus";
 import { monthReport } from "./finaliseMonth";
 
 /**
- * Reopens `month`, through a scope of its own, in one save: its Locked statuses go back to
- * Submitted and its report to Reopened. The stored pack stays until a new finalise replaces
- * it, but a reopened month shows live. Throws when the month has no report.
+ * Reopens `month`, through a scope of its own: its Locked statuses go back to Submitted,
+ * then its report to Reopened. The statuses go first, in a save of their own: a failure
+ * there leaves the month Finalised, so Reopen is still offered and finishes the job. The
+ * stored pack stays until a new finalise replaces it, but a reopened month shows live.
+ * Throws when the month has no report.
  */
 export async function reopenMonthAsync(
   db: DbContext,
@@ -20,6 +22,7 @@ export async function reopenMonthAsync(
     .where((s) => s.State.eq("Locked"))
     .toArrayAsync();
   for (const s of locked) s.State = "Submitted";
+  if (locked.length > 0) await scope.saveChangesAsync();
   report.State = "Reopened";
   await scope.saveChangesAsync();
 }

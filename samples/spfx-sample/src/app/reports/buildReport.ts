@@ -88,14 +88,18 @@ export function buildReport(
     };
   });
 
-  // 4: open risks, and those closed in the month, on open projects.
+  // 4: the risks open at the month's end (those closed since read Open), and those closed
+  // in the month, on open projects.
+  const closedIn = (r: (typeof input.risks)[number]): string | null =>
+    r.IsOpen === false && r.ClosedDate !== null ? monthKey(r.ClosedDate) : null;
+  const openAtEnd = (r: (typeof input.risks)[number]): boolean =>
+    r.IsOpen !== false || (closedIn(r) ?? "") > month;
   const reported = input.risks
     .filter(
       (r) =>
         r.Id !== undefined &&
         onOpen(r.ProjectId) &&
-        (r.IsOpen !== false ||
-          (r.ClosedDate !== null && monthKey(r.ClosedDate) === month)),
+        (openAtEnd(r) || closedIn(r) === month),
     )
     .slice()
     .sort(byRating);
@@ -113,7 +117,7 @@ export function buildReport(
       Rating: rated?.band ?? null,
       Owner: name(r.Owner),
       Trend: trendOf(id, rated?.score ?? null, previous),
-      State: r.IsOpen !== false ? "Open" : "Closed",
+      State: openAtEnd(r) ? "Open" : "Closed",
     };
   });
 

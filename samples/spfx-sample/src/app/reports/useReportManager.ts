@@ -6,16 +6,19 @@ import { reportManagerState, type ManagerState } from "./reportManagers";
 // Asked once per session for each identity: membership does not change under a screen.
 const asked = new WeakMap<SpeelIdentity, Promise<ManagerState>>();
 
-/** Whether the current user may finalise and reopen: "checking" until known, "unavailable"
- *  without identity or when the question fails. */
-export function useReportManager(): ManagerState | "checking" | "unavailable" {
+/** Whether the current user may finalise and reopen: "checking" until known,
+ *  "unavailable" when the question fails, "no-identity" on a page without identity. */
+export type ManagerAnswer =
+  ManagerState | "checking" | "unavailable" | "no-identity";
+
+export function useReportManager(): ManagerAnswer {
   const identity = useIdentity();
-  const [state, setState] = React.useState<
-    ManagerState | "checking" | "unavailable"
-  >(identity ? "checking" : "unavailable");
+  const [state, setState] = React.useState<ManagerAnswer>(
+    identity ? "checking" : "no-identity",
+  );
   React.useEffect(() => {
     if (!identity) {
-      setState("unavailable");
+      setState("no-identity");
       return;
     }
     let live = true;
