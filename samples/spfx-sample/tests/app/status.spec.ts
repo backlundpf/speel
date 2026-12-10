@@ -221,3 +221,134 @@ test.describe("workspace Status tab", () => {
     await expect(card(page, M).locator(".pt-pill")).toHaveText("Draft");
   });
 });
+
+test.describe("submitting a status", () => {
+  const vendorStatus = async (page: Page) =>
+    (await stored(page)).find((s) => s.ProjectId === 2 && s.Month === M)!;
+
+  test("Submit asks for the RAG and key update; Save draft keeps it a draft", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=2&tab=status");
+    const c = card(page, M);
+    await c.getByRole("button", { name: "Submit" }).click();
+    await expect(c.getByText("RAG is required.")).toBeVisible();
+    await expect(c.getByText("Key update is required.")).toBeVisible();
+    await expect(c.locator(".pt-pill")).toHaveText("Draft");
+    expect((await vendorStatus(page)).State).toBe("Draft");
+    // A blocked Submit never rides along with the next save.
+    await c.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Status saved")).toBeVisible();
+    expect((await vendorStatus(page)).State).toBe("Draft");
+    await expect(c.locator(".pt-pill")).toHaveText("Draft");
+  });
+
+  test("after a blocked Submit, filling in what it asked for submits", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=2&tab=status");
+    const c = card(page, M);
+    await c.getByRole("button", { name: "Submit" }).click();
+    await expect(c.getByText("Key update is required.")).toBeVisible();
+    // Enter in a field is not a way to submit: only the buttons save.
+    const update = c.getByRole("textbox", { name: "Key update" });
+    await update.fill("Contracts missing");
+    await update.press("Enter");
+    await c
+      .getByRole("radiogroup", { name: "RAG" })
+      .getByText("Green", { exact: true })
+      .click();
+    expect((await vendorStatus(page)).State).toBe("Draft");
+    await c.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByText("Status submitted")).toBeVisible();
+    expect((await vendorStatus(page)).Rag).toBe("Green");
+  });
+
+  test("Submit, then Back to draft", async ({ page }) => {
+    await openApp(page, "?project=2&tab=status");
+    const c = card(page, M);
+    await c
+      .getByRole("radiogroup", { name: "RAG" })
+      .getByText("Red", { exact: true })
+      .click();
+    await c
+      .getByRole("textbox", { name: "Key update" })
+      .fill("Contracts missing");
+    await c.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByText("Status submitted")).toBeVisible();
+    await expect(c.locator(".pt-pill")).toHaveText("Submitted");
+    await expect(
+      c.getByRole("button", { name: "Save", exact: true }),
+    ).toBeVisible();
+    await expect(
+      c.getByRole("button", { name: "Back to draft" }),
+    ).toBeVisible();
+    await expect(c.getByRole("button", { name: "Submit" })).toHaveCount(0);
+    let s = await vendorStatus(page);
+    expect(s.State).toBe("Submitted");
+    expect(s.Rag).toBe("Red");
+    expect(s.KeyUpdate).toBe("Contracts missing");
+
+    await c.getByRole("button", { name: "Back to draft" }).click();
+    await expect(page.getByText("Status back to draft")).toBeVisible();
+    await expect(c.locator(".pt-pill")).toHaveText("Draft");
+    s = await vendorStatus(page);
+    expect(s.State).toBe("Draft");
+    // The text stays: back to draft changes only the state.
+    expect(s.KeyUpdate).toBe("Contracts missing");
+    await expect(c.getByRole("textbox", { name: "Key update" })).toHaveValue(
+      "Contracts missing",
+    );
+  });
+
+  test("Save on a submitted status keeps it submitted", async ({ page }) => {
+    await openApp(page, "?project=1&tab=status");
+    const c = card(page, M1);
+    await c
+      .getByRole("textbox", { name: "Key update" })
+      .fill("Build under way; content still late");
+    await c.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Status saved")).toBeVisible();
+    const s = (await stored(page)).find(
+      (x) => x.ProjectId === 1 && x.Month === M1,
+    )!;
+    expect(s.State).toBe("Submitted");
+    expect(s.KeyUpdate).toBe("Build under way; content still late");
+  });
+
+  test("a Submit that fails keeps the draft, the typing, and nothing pending", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=2&tab=status");
+    const c = card(page, M);
+    await c
+      .getByRole("radiogroup", { name: "RAG" })
+      .getByText("Yellow", { exact: true })
+      .click();
+    await c.getByRole("textbox", { name: "Key update" }).fill("Typed here");
+    await flip(page, "failUpdates");
+    await c.getByRole("button", { name: "Submit" }).click();
+    await expect(c.getByText("Simulated network failure")).toBeVisible();
+    await expect(c.locator(".pt-pill")).toHaveText("Draft");
+    await expect(c.getByRole("textbox", { name: "Key update" })).toHaveValue(
+      "Typed here",
+    );
+    expect(await pending(page)).toBe(false);
+    expect((await vendorStatus(page)).State).toBe("Draft");
+    await flip(page, "failUpdates", false);
+    await c.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByText("Status submitted")).toBeVisible();
+    await expect(c.locator(".pt-pill")).toHaveText("Submitted");
+  });
+
+  test("a locked month is shown, not edited", async ({ page }) => {
+    await openApp(page, "?project=3&tab=status");
+    const c = card(page, M1);
+    await expect(c.locator(".pt-pill")).toHaveText("Locked");
+    await expect(c).toContainText("Locked — this month's report is final.");
+    await expect(c).toContainText("Archive closed out");
+    await expect(c.getByRole("textbox")).toHaveCount(0);
+    await expect(c.getByRole("radio")).toHaveCount(0);
+    await expect(c.getByRole("button")).toHaveCount(0);
+  });
+});
