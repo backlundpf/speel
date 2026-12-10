@@ -43,10 +43,15 @@ export function usePrintWindow(title: string): PrintWindow {
     doc.documentElement.lang = document.documentElement.lang || "en";
     doc.title = title;
     doc.querySelector("style")!.textContent = PRINT_CSS;
+    // Closed, reloaded or sent elsewhere: the pack is gone from it. A window left open
+    // (reloaded, say) is closed too, so Print never leaves a blank one behind.
     w.addEventListener("pagehide", () => {
       if (win.current !== w) return;
       win.current = null;
       setTarget(null);
+      setTimeout(() => {
+        if (!w.closed) w.close();
+      });
     });
     win.current = w;
     setTarget(doc.getElementById("report-print"));

@@ -476,15 +476,11 @@ export const FEATURES: readonly FeatureEntry[] = [
   },
   {
     id: "report.print",
-    title: "The printed monthly pack",
+    title: "The printed monthly pack (a React portal into a print window)",
     capabilities: [
       {
         pkg: "@speel/core",
         api: "plain print layout rendered from the frozen ReportSnapshot (Json shapes)",
-      },
-      {
-        pkg: "@speel/core",
-        api: "React portal into a print window (an app technique over the snapshot)",
       },
     ],
     docs: ["packages/speel-core/docs/shapes.md"],

@@ -12,7 +12,7 @@ export const PrintToolbar: React.FC<{ month: string; state: string }> = ({
   month,
   state,
 }) => (
-  <div className="rp-toolbar" role="toolbar" aria-label="Print">
+  <div className="rp-toolbar" role="group" aria-label="Print">
     <button
       type="button"
       onClick={(e) => e.currentTarget.ownerDocument.defaultView?.print()}

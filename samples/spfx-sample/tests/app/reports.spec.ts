@@ -222,11 +222,13 @@ test.describe("Reports: the pack", () => {
       "Upcoming tasks",
     ])
       await expect(
-        section(page, title).getByRole("button", { name: "Export Excel" }),
+        section(page, title).getByRole("button", {
+          name: `Export ${title} to Excel`,
+        }),
       ).toBeVisible();
     const download = page.waitForEvent("download");
     await section(page, "Risk register")
-      .getByRole("button", { name: "Export Excel" })
+      .getByRole("button", { name: "Export Risk register to Excel" })
       .click();
     expect((await download).suggestedFilename()).toMatch(
       new RegExp(`^report-${M}-risks`),
@@ -263,7 +265,9 @@ test("a section's export sits beside its title, and the table right under it, in
     for (const title of ["Project summaries", "Risk register"]) {
       const s = section(page, title);
       const heading = s.getByRole("heading", { name: title });
-      const exportButton = s.getByRole("button", { name: "Export Excel" });
+      const exportButton = s.getByRole("button", {
+        name: `Export ${title} to Excel`,
+      });
       // Fluent's header cells are columnheaders; the shadcn table's are <th>.
       const header = s.locator('[role="columnheader"], th').first();
       await expect(header).toBeVisible();

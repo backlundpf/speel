@@ -36,7 +36,7 @@ test.describe("Print: the window", () => {
     await expect(popup.locator("h1")).toHaveText(
       `Monthly report — ${printed(M3)}`,
     );
-    await expect(popup.getByRole("toolbar", { name: "Print" })).toContainText(
+    await expect(popup.getByRole("group", { name: "Print" })).toContainText(
       `${printed(M3)} · Finalised`,
     );
   });
@@ -58,7 +58,7 @@ test.describe("Print: the window", () => {
       ),
     ).toBe(true);
     await popup.emulateMedia({ media: "print" });
-    await expect(popup.getByRole("toolbar", { name: "Print" })).toBeHidden();
+    await expect(popup.getByRole("group", { name: "Print" })).toBeHidden();
   });
 
   test("the window carries no app, Fluent or shadcn chrome: one stylesheet of its own", async ({
@@ -97,13 +97,51 @@ test.describe("Print: the window", () => {
   test("Print again while the window is open brings it back, without a second one", async ({
     page,
   }) => {
+    // Count every window the app opens.
+    await page.addInitScript(() => {
+      const open = window.open.bind(window);
+      const w = window as unknown as { __opens: number };
+      w.__opens = 0;
+      window.open = (...args: Parameters<typeof window.open>) => {
+        w.__opens++;
+        return open(...args);
+      };
+    });
     await openApp(page, `?view=reports&month=${M3}`);
     const popup = await openPrint(page);
-    let more = 0;
-    page.context().on("page", () => more++);
+    await popup.evaluate(() => {
+      const w = window as unknown as { __focused: number };
+      w.__focused = 0;
+      const focus = window.focus.bind(window);
+      window.focus = () => {
+        w.__focused++;
+        focus();
+      };
+    });
     await printButton(page).click();
-    await expect(popup.locator("h1")).toBeVisible();
-    expect(more).toBe(0);
+    await expect
+      .poll(() =>
+        popup.evaluate(
+          () => (window as unknown as { __focused: number }).__focused,
+        ),
+      )
+      .toBe(1);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __opens: number }).__opens,
+      ),
+    ).toBe(1);
+  });
+
+  test("a print window reloaded or sent elsewhere is closed, and Print opens a fresh one", async ({
+    page,
+  }) => {
+    await openApp(page, `?view=reports&month=${M3}`);
+    const first = await openPrint(page);
+    await first.reload();
+    await expect.poll(() => first.isClosed()).toBe(true);
+    const second = await openPrint(page);
+    await expect(second.locator("section[data-section]")).toHaveCount(7);
   });
 
   test("closed, then Print again: a fresh window with the whole pack", async ({
@@ -182,6 +220,12 @@ test.describe("Print: the pack", () => {
     await expect(popup.locator("article.rp-project")).toHaveCount(2);
     await expect(watermark(popup)).toHaveText("Draft preview — not finalised");
     await expect(popup.locator(".rp-cover")).toContainText("Generated");
+    // Printed as light grey, not darkened the way Chromium darkens light text on paper.
+    expect(
+      await watermark(popup).evaluate(
+        (w) => getComputedStyle(w).printColorAdjust,
+      ),
+    ).toBe("exact");
 
     const breaks = await popup.evaluate(() => ({
       sections: [...document.querySelectorAll("section[data-section]")].map(
@@ -208,6 +252,9 @@ test.describe("Print: the pack", () => {
     ]);
     // The first project page shares its page with the section heading.
     expect(breaks.projects).toEqual(["auto", "page"]);
+    // A header row repeats on each page while its thead stays a header group (the browser's
+    // default, pinned here against an override; seen live on a two-page section), and a row
+    // never splits across two pages.
     expect(breaks.thead.length).toBeGreaterThan(0);
     expect(new Set(breaks.thead)).toEqual(new Set(["table-header-group"]));
     expect(new Set(breaks.rows)).toEqual(new Set(["avoid"]));
@@ -218,6 +265,27 @@ test.describe("Print: the pack", () => {
   }) => {
     await openApp(page, "?view=reports");
     const popup = await openPrint(page);
+    // One main landmark; each section a region named by its heading.
+    await expect(popup.getByRole("main")).toHaveCount(1);
+    for (const title of SECTIONS)
+      await expect(popup.getByRole("region", { name: title })).toHaveCount(1);
+    // Short cells never wrap: "R-01", "→ Same", "Medium (4)", a date.
+    const r01 = printedSection(popup, 4).locator("tbody tr", {
+      hasText: "R-01",
+    });
+    for (const n of [0, 5, 7])
+      expect(
+        await r01
+          .locator("td")
+          .nth(n)
+          .evaluate((td) => getComputedStyle(td).whiteSpace),
+      ).toBe("nowrap");
+    expect(
+      await printedSection(popup, 5)
+        .locator("tbody tr td")
+        .nth(4)
+        .evaluate((td) => getComputedStyle(td).whiteSpace),
+    ).toBe("nowrap");
     // Section 1: the seven counts.
     await expect(printedSection(popup, 1).locator("tr")).toHaveCount(7);
     await expect(
@@ -291,8 +359,29 @@ test.describe("Print: the pack", () => {
     await expect(watermark(popup)).toHaveCount(0);
     await expect(popup.locator(".rp-cover")).toContainText("Finalised");
     await expect(popup.locator(".rp-cover")).toContainText("Avery Park");
-    await expect(popup.getByRole("toolbar", { name: "Print" })).toContainText(
+    await expect(popup.getByRole("group", { name: "Print" })).toContainText(
       `${printed(M)} · Finalised`,
     );
   });
+});
+
+test("reopening the month with the window open brings the watermark back", async ({
+  page,
+}) => {
+  await openApp(page, `?view=reports&month=${M3}`);
+  const popup = await openPrint(page);
+  await expect(watermark(popup)).toHaveCount(0);
+  await header(page)
+    .getByRole("button", { name: "Reopen", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: `Reopen ${name(M3)}?` })
+    .getByRole("button", { name: "Reopen" })
+    .click();
+  await expect(page.getByText(`${name(M3)} reopened`)).toBeVisible();
+  await expect(watermark(popup)).toBeVisible();
+  await expect(popup.locator(".rp-cover")).toContainText("Generated");
+  await expect(popup.getByRole("group", { name: "Print" })).toContainText(
+    `${printed(M3)} · Reopened`,
+  );
 });
