@@ -24,8 +24,8 @@ SharePoint Framework 1.22, React 17, Fluent UI v8.
 
 ## Using it
 
-- The top navigation has two screens, **Projects** and **Risks**; the current one is
-  underlined.
+- The top navigation has three screens, **Projects**, **Risks** and **Reports**; the current
+  one is underlined.
 - **Projects** lists the portfolio: a toolbar (New project, saved views, Group), then one row
   per project with its status, health, this month's status (None, Draft, Submitted or Locked —
   who still owes one; "—" for a project that isn't open), owner and due date. A project's
@@ -66,22 +66,38 @@ SharePoint Framework 1.22, React 17, Fluent UI v8.
   or On Hold), highest rated first, with each risk's project, rating, owner, mitigations and
   next mitigation due. It has saved views, groups by project or owner, exports to Excel and
   prints. A risk opens the same panel; its project link opens that project's Risks tab.
+- **Reports** is the monthly report. Pick a month (this month, the last six, and any month
+  with a report); its state says Open, Finalising, Finalised, Reopened or Not finalised.
+  **Submissions** shows each open project's status for the month, with a link to its Status
+  tab. Below come the pack's seven sections — the executive summary as tiles, then project
+  summaries, project detail (in the print layout), the risk register with each risk's trend
+  against the last finalised month, mitigations, significant milestones and next month's
+  tasks; each table exports to Excel. A month not yet final is a live preview; a finalised
+  month shows only what was frozen, whatever has changed since.
+  - **Finalise** (Report Managers only) asks first — naming the open projects with no
+    submitted status, which read "No status submitted" — then freezes the pack and locks the
+    month's submitted statuses (drafts are left alone). A finalise that fails part-way shows
+    "Finalise did not complete" with **Finalise again**.
+  - **Reopen** unlocks the month's statuses; the month shows live until it is finalised again,
+    which replaces the frozen pack.
 - Deleting a project also deletes its tasks, comments, milestones, risks, mitigations, statuses
   and files
   into the site recycle bin. The project goes last: if one of them cannot be deleted (a locked file, say),
-  the project stays, and deleting it again finishes the job.
+  the project stays, and deleting it again finishes the job. A finalised report keeps the
+  project as it was.
 
 The URL carries the place, so any of it can be linked:
 
 | Parameter  | Meaning                                                                                      |
 | ---------- | -------------------------------------------------------------------------------------------- |
 | `project`  | the open project's id; absent = the portfolio                                                |
-| `view`     | the screen: `risks` opens the register (absent = Projects)                                   |
+| `view`     | the screen: `risks` opens the register, `reports` the monthly report (absent = Projects)     |
 | `tab`      | the workspace section: `tasks`, `milestones`, `risks`, `files`, `status` (absent = Overview) |
 | `tasks`    | `list` shows the tasks as a table (absent = board)                                           |
 | `risks`    | `all` shows a project's closed risks too (absent = open only)                                |
 | `g`        | the portfolio's grouping: `status`, `owner`, `program`                                       |
 | `rg`       | the register's grouping: `project`, `owner`                                                  |
+| `month`    | the report's month, `YYYY-MM` (absent = the newest open month)                               |
 | `showcase` | `1` turns the showcase layer on (see below)                                                  |
 
 ## Running it
@@ -96,8 +112,12 @@ Schema changes go through migrations: change the model in
 commit the generated files, and apply from the Admin page. On the Admin page,
 `window.pd.seed()` creates demo programs, customers and projects, each with tasks,
 milestones, three risks with their mitigations, and its last two months' statuses (plus this
-month's draft on the first project); it is safe to re-run. Risks and mitigations need the
-`AddRisks` migration, statuses `AddStatuses`.
+month's draft on the first project), and finalises the month before last through the real
+finalise; it is safe to re-run. Risks and mitigations need the `AddRisks` migration, statuses
+`AddStatuses`, reports `AddReports`. Finalise and Reopen need the **Report Managers**
+SharePoint group: **Ensure Report Managers group** on the Admin page (or
+`window.pd.reportManagers()`) creates it if missing and adds you; add other people in the
+site's group settings.
 
 ## Layout
 
