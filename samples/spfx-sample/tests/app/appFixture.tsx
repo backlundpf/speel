@@ -21,6 +21,8 @@ import { TrackerApp } from "@/app/TrackerApp";
 import { withShowcase } from "@/showcase";
 import { applyThemeTokens } from "@/app/shared/tokens";
 import { fillColumn } from "@/app/shared/frame";
+import { addMonths, monthKey } from "@/app/status/months";
+import { statusTitle } from "@/app/status/statusRules";
 
 loadTheme(
   createTheme({
@@ -259,6 +261,49 @@ provider.seedRow(mitigations, {
   DueDate: inDays(5),
   Status: "Not started",
   RiskId: contentLate,
+});
+
+// Monthly statuses (item ids 1 to 4 in this order), relative to this month M: Intranet
+// refresh submitted M-2 Green and M-1 Yellow (its health), Vendor audit has only an M draft
+// (its health stays the schedule's), and the Complete Legacy archive's M-1 is Locked.
+const statuses = title("ProjectStatuses");
+const M = monthKey(new Date());
+const status = (
+  projectId: number,
+  project: string,
+  month: string,
+  row: Record<string, unknown>,
+) =>
+  provider.seedRow(statuses, {
+    Title: statusTitle(project, month),
+    Month: month,
+    ProjectId: projectId,
+    ...row,
+  });
+status(intranet, "Intranet refresh", addMonths(M, -2), {
+  State: "Submitted",
+  Rag: "Green",
+  PercentComplete: 20,
+  KeyUpdate: "Wireframes signed off",
+  Progress: "Wireframes reviewed with the sponsor",
+  Issues: "Content owners not named",
+  NextSteps: "Start the home page build",
+});
+status(intranet, "Intranet refresh", addMonths(M, -1), {
+  State: "Submitted",
+  Rag: "Yellow",
+  PercentComplete: 25,
+  KeyUpdate: "Build under way; content is late",
+  Progress: "Home page build started",
+  Issues: "Content audit is overdue",
+  NextSteps: "Finish the home page build",
+});
+status(vendor, "Vendor audit", M, { State: "Draft", PercentComplete: 0 });
+status(legacy, "Legacy archive", addMonths(M, -1), {
+  State: "Locked",
+  Rag: "Green",
+  PercentComplete: 100,
+  KeyUpdate: "Archive closed out",
 });
 
 const ctx = initSpeelDbContext(ProjectDashboardContext, (b) =>

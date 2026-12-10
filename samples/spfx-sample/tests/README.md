@@ -15,7 +15,9 @@ Four layers:
   `http://app.test/` so URL state behaves as on SharePoint. The fixture seeds a portfolio and
   one full workspace (Intranet refresh: tasks in every board column, a comment, milestones, a
   file, and risks R-01 to R-03 with mitigations, one overdue and one written in), plus R-04 on
-  Vendor audit and an open R-05 on the Complete Legacy archive, and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
+  Vendor audit and an open R-05 on the Complete Legacy archive; monthly statuses relative to
+  the current month M (Intranet refresh submitted M−2 Green and M−1 Yellow, Vendor audit an M
+  draft only, Legacy archive's M−1 Locked); and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
   `failInserts`, or `failDeletesIn` for one list's deletes inside an otherwise good batch),
   slow them (`writeDelays`), or fail reads once a write lands (`failReadsAfterWrite`), and
   `window.__ctx`. The fixture also registers Fluent's icon font (served from
