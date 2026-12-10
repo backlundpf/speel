@@ -121,12 +121,12 @@ export interface SpeelTableProps<T extends object = IEntity> {
   /** Choices in the pager's size picker; `pageSize` is merged in when absent. */
   pageSizeOptions?: number[];
   /** Adds an Export CSV button to the toolbar. `true` names files after the entity. */
-  exportCsv?: boolean | { fileNamePrefix?: string };
+  exportCsv?: boolean | ExportCsvOptions;
   /** Adds an Excel (.xlsx) download of the same rows and columns CSV exports — typed cells,
    *  bold header. `sheetName` defaults to the entity's name. */
-  exportXlsx?: boolean | { fileNamePrefix?: string; sheetName?: string };
+  exportXlsx?: boolean | ExportXlsxOptions;
   /** Adds a Print button to the toolbar. `true` titles the report after the entity. */
-  print?: boolean | { title?: string };
+  print?: boolean | PrintOptions;
   /** Extra toolbar content, rendered before the Export button. */
   toolbar?: ReactNode;
   /** Adds a universal search box to the toolbar. It matches every visible column's text —
@@ -166,20 +166,33 @@ export interface SpeelTableProps<T extends object = IEntity> {
 const PAGING_OFF_WARNING =
   "SpeelTable: groupBy takes precedence over pageSize; paging is off while grouped.";
 
+/** The CSV file's name: `<prefix>-<date>.csv`. */
+export interface ExportCsvOptions {
+  fileNamePrefix?: string;
+}
+
+/** The workbook's file name (`<prefix>-<date>.xlsx`) and its one sheet's name. */
+export interface ExportXlsxOptions {
+  fileNamePrefix?: string;
+  sheetName?: string;
+}
+
+/** The printed report's title. */
+export interface PrintOptions {
+  title?: string;
+}
+
 export interface SpeelTableHandle {
   /** Downloads the current filtered-and-sorted rows — every one, not just the visible page.
    *  Options given here win over the `exportCsv` prop's, so a control of your own can name
    *  the file without the prop's toolbar button. */
-  exportCsv: (options?: { fileNamePrefix?: string }) => void;
+  exportCsv: (options?: ExportCsvOptions) => void;
   /** The same rows and columns as `exportCsv`, as an .xlsx workbook. Options win over the
    *  `exportXlsx` prop's. */
-  exportXlsx: (options?: {
-    fileNamePrefix?: string;
-    sheetName?: string;
-  }) => void;
+  exportXlsx: (options?: ExportXlsxOptions) => void;
   /** Opens a print window for the same rows and columns the screen shows. Options win over
    *  the `print` prop's. */
-  print: (options?: { title?: string }) => void;
+  print: (options?: PrintOptions) => void;
   /** Expands every group, and every group that appears later in this session. */
   expandAllGroups: () => void;
   /** Collapses every group, and every group that appears later in this session. */
@@ -487,7 +500,7 @@ function SpeelTableInner<T extends object>(
   // and export follows visibility, since export mirrors the screen.
   // A column can opt out of all three (`export: false`) while staying on screen.
   const exported = visible.filter((c) => c.export !== false);
-  const runExport = (options?: { fileNamePrefix?: string }): void => {
+  const runExport = (options?: ExportCsvOptions): void => {
     const prefix =
       options?.fileNamePrefix ??
       (typeof exportCsv === "object" ? exportCsv.fileNamePrefix : undefined) ??
@@ -496,10 +509,7 @@ function SpeelTableInner<T extends object>(
     downloadCsv(csvFileName(prefix, new Date()), buildCsv(exported, matched));
   };
 
-  const runExportXlsx = (options?: {
-    fileNamePrefix?: string;
-    sheetName?: string;
-  }): void => {
+  const runExportXlsx = (options?: ExportXlsxOptions): void => {
     const opts = typeof exportXlsx === "object" ? exportXlsx : undefined;
     const entityName = (of as { name?: string }).name;
     const prefix =
@@ -512,7 +522,7 @@ function SpeelTableInner<T extends object>(
     );
   };
 
-  const runPrint = (options?: { title?: string }): void => {
+  const runPrint = (options?: PrintOptions): void => {
     const title =
       options?.title ??
       (typeof printProp === "object" ? printProp.title : undefined) ??

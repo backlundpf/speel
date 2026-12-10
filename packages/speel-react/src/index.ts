@@ -118,6 +118,9 @@ export type {
   RowAction,
   RowActionKey,
   SpeelTableHandle,
+  ExportCsvOptions,
+  ExportXlsxOptions,
+  PrintOptions,
 } from "./table/SpeelTable.js";
 export { SpeelEntityTable } from "./table/SpeelEntityTable.js";
 export type {
