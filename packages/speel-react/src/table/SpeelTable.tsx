@@ -167,12 +167,19 @@ const PAGING_OFF_WARNING =
   "SpeelTable: groupBy takes precedence over pageSize; paging is off while grouped.";
 
 export interface SpeelTableHandle {
-  /** Downloads the current filtered-and-sorted rows — every one, not just the visible page. */
-  exportCsv: () => void;
-  /** The same rows and columns as `exportCsv`, as an .xlsx workbook. */
-  exportXlsx: () => void;
-  /** Opens a print window for the same rows and columns the screen shows. */
-  print: () => void;
+  /** Downloads the current filtered-and-sorted rows — every one, not just the visible page.
+   *  Options given here win over the `exportCsv` prop's, so a control of your own can name
+   *  the file without the prop's toolbar button. */
+  exportCsv: (options?: { fileNamePrefix?: string }) => void;
+  /** The same rows and columns as `exportCsv`, as an .xlsx workbook. Options win over the
+   *  `exportXlsx` prop's. */
+  exportXlsx: (options?: {
+    fileNamePrefix?: string;
+    sheetName?: string;
+  }) => void;
+  /** Opens a print window for the same rows and columns the screen shows. Options win over
+   *  the `print` prop's. */
+  print: (options?: { title?: string }) => void;
   /** Expands every group, and every group that appears later in this session. */
   expandAllGroups: () => void;
   /** Collapses every group, and every group that appears later in this session. */
@@ -480,27 +487,34 @@ function SpeelTableInner<T extends object>(
   // and export follows visibility, since export mirrors the screen.
   // A column can opt out of all three (`export: false`) while staying on screen.
   const exported = visible.filter((c) => c.export !== false);
-  const runExport = (): void => {
+  const runExport = (options?: { fileNamePrefix?: string }): void => {
     const prefix =
+      options?.fileNamePrefix ??
       (typeof exportCsv === "object" ? exportCsv.fileNamePrefix : undefined) ??
       (of as { name?: string }).name ??
       "export";
     downloadCsv(csvFileName(prefix, new Date()), buildCsv(exported, matched));
   };
 
-  const runExportXlsx = (): void => {
+  const runExportXlsx = (options?: {
+    fileNamePrefix?: string;
+    sheetName?: string;
+  }): void => {
     const opts = typeof exportXlsx === "object" ? exportXlsx : undefined;
     const entityName = (of as { name?: string }).name;
-    const prefix = opts?.fileNamePrefix ?? entityName ?? "export";
-    const sheetName = opts?.sheetName ?? entityName ?? "Sheet1";
+    const prefix =
+      options?.fileNamePrefix ?? opts?.fileNamePrefix ?? entityName ?? "export";
+    const sheetName =
+      options?.sheetName ?? opts?.sheetName ?? entityName ?? "Sheet1";
     downloadXlsx(
       xlsxFileName(prefix, new Date()),
       buildXlsx(exported, matched, sheetName),
     );
   };
 
-  const runPrint = (): void => {
+  const runPrint = (options?: { title?: string }): void => {
     const title =
+      options?.title ??
       (typeof printProp === "object" ? printProp.title : undefined) ??
       (of as { name?: string }).name ??
       "Print";
@@ -555,9 +569,10 @@ function SpeelTableInner<T extends object>(
     <div>
       <TableToolbar
         ui={ui}
-        {...(exportCsv ? { onExport: runExport } : {})}
-        {...(exportXlsx ? { onExportXlsx: runExportXlsx } : {})}
-        {...(printProp ? { onPrint: runPrint } : {})}
+        // Wrapped: a click's event must not arrive as the actions' options.
+        {...(exportCsv ? { onExport: () => runExport() } : {})}
+        {...(exportXlsx ? { onExportXlsx: () => runExportXlsx() } : {})}
+        {...(printProp ? { onPrint: () => runPrint() } : {})}
         {...(columnChooser && chooserAdopters === 0
           ? {
               chooser: (

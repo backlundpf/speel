@@ -179,6 +179,21 @@ describe("SpeelTable print", () => {
     expect(bodyRows()).toHaveLength(12);
   });
 
+  it("takes its title from the handle", () => {
+    const ref = createRef<SpeelTableHandle>();
+    wrap(
+      <SpeelTable
+        of={Task}
+        items={many}
+        ref={ref}
+        print={{ title: "From the prop" }}
+        columns={[{ key: "Title" }]}
+      />,
+    );
+    ref.current!.print({ title: "Request Status Report" });
+    expect(doc()).toContain("<title>Request Status Report</title>");
+  });
+
   it("is a silent no-op when the popup is blocked", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
     wrap(
