@@ -147,7 +147,7 @@ test("a month is finalised, locked, and reopened", async ({
     });
     await expect(pill(page)).toHaveText("Finalised");
 
-    // 3b. Print it: the window holds the whole pack and none of SharePoint's chrome, and
+    // 3b. Print it: the window holds the whole pack and none of SharePoint's styling, and
     // paginates — a page per section, and one more per open project after the first.
     const [popup] = await Promise.all([
       page.waitForEvent("popup"),
@@ -158,19 +158,25 @@ test("a month is finalised, locked, and reopened", async ({
     });
     const printed = await popup.locator("body").innerText();
     for (const section of SECTIONS) expect(printed).toContain(section);
-    expect(printed).not.toContain("SharePoint");
+    // A document of its own: no SharePoint, Fluent or app styling reached it.
+    await expect(
+      popup.locator('[class*="ms-"], [class*="pt-"], link[rel="stylesheet"]'),
+    ).toHaveCount(0);
     await expect(popup.locator(".rp-watermark")).toHaveCount(0);
     const projects = await popup.locator("article.rp-project").count();
     expect(projects).toBeGreaterThanOrEqual(SEEDED.length);
-    await popup.emulateMedia({ media: "print" });
-    const pdf = await popup.pdf({ format: "A4" });
-    await test.info().attach("report.pdf", {
-      body: pdf,
-      contentType: "application/pdf",
-    });
-    const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? [])
-      .length;
-    expect(pages).toBeGreaterThanOrEqual(6 + projects);
+    // page.pdf() needs headless Chromium.
+    if (test.info().project.use.headless !== false) {
+      await popup.emulateMedia({ media: "print" });
+      const pdf = await popup.pdf({ format: "A4" });
+      await test.info().attach("report.pdf", {
+        body: pdf,
+        contentType: "application/pdf",
+      });
+      const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? [])
+        .length;
+      expect(pages).toBeGreaterThanOrEqual(6 + projects);
+    }
     await popup.close();
 
     // 4. A seeded project's Status tab: last month is past, and locked.

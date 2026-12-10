@@ -51,6 +51,7 @@ p { margin: 0 0 6pt; }
 }
 .rp-table thead th { border-bottom-width: 1pt; }
 .rp-table .rp-num { text-align: right; }
+.rp-table .rp-nowrap { white-space: nowrap; }
 .rp-counts { width: auto; min-width: 50%; }
 /* Headers repeat on every printed page; a row never splits across two. */
 thead { display: table-header-group; }
@@ -63,5 +64,7 @@ tr { break-inside: avoid; }
   text-align: center; transform: rotate(-30deg);
   font-size: 48pt; font-weight: 600; color: #e0e0e0;
   pointer-events: none; user-select: none;
+  /* Chromium darkens light text on paper; the watermark stays light. */
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
 }
 `;

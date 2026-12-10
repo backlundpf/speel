@@ -48,13 +48,16 @@ type TableName = "projects" | "risks" | "mitigations" | "milestones" | "tasks";
  *  covers what the table shows. */
 const ExportButton: React.FC<{
   table: React.RefObject<SpeelTableHandle>;
+  /** The section's title: five exports on one screen each say which they are. */
+  section: string;
   fileNamePrefix: string;
-}> = ({ table, fileNamePrefix }) => {
+}> = ({ table, section, fileNamePrefix }) => {
   const ui = useSpeelUI();
   return (
     <ui.IconButton
       iconName="ExcelDocument"
       title="Export Excel"
+      ariaLabel={`Export ${section} to Excel`}
       onClick={() => table.current?.exportXlsx({ fileNamePrefix })}
     />
   );
@@ -77,9 +80,10 @@ export const ReportSections: React.FC<{
     milestones: React.useRef<SpeelTableHandle>(null),
     tasks: React.useRef<SpeelTableHandle>(null),
   };
-  const excel = (name: TableName): React.ReactElement => (
+  const excel = (name: TableName, section: string): React.ReactElement => (
     <ExportButton
       table={refs[name]}
+      section={section}
       fileNamePrefix={`report-${month}-${name}`}
     />
   );
@@ -90,7 +94,10 @@ export const ReportSections: React.FC<{
       <Section title="Executive summary">
         <SummaryTiles summary={sections.summary} />
       </Section>
-      <Section title="Project summaries" actions={excel("projects")}>
+      <Section
+        title="Project summaries"
+        actions={excel("projects", "Project summaries")}
+      >
         <SpeelTable
           ref={refs.projects}
           of={ReportProjectEntry}
@@ -110,7 +117,7 @@ export const ReportSections: React.FC<{
       <Section title="Project detail">
         <p className="pt-meta">Project pages are in the print layout.</p>
       </Section>
-      <Section title="Risk register" actions={excel("risks")}>
+      <Section title="Risk register" actions={excel("risks", "Risk register")}>
         <SpeelTable
           ref={refs.risks}
           of={ReportRiskRow}
@@ -131,7 +138,10 @@ export const ReportSections: React.FC<{
           ]}
         />
       </Section>
-      <Section title="Mitigation strategies" actions={excel("mitigations")}>
+      <Section
+        title="Mitigation strategies"
+        actions={excel("mitigations", "Mitigation strategies")}
+      >
         <SpeelTable
           ref={refs.mitigations}
           of={ReportMitigationRow}
@@ -148,7 +158,10 @@ export const ReportSections: React.FC<{
           ]}
         />
       </Section>
-      <Section title="Significant milestones" actions={excel("milestones")}>
+      <Section
+        title="Significant milestones"
+        actions={excel("milestones", "Significant milestones")}
+      >
         <SpeelTable
           ref={refs.milestones}
           of={ReportMilestoneRow}
@@ -164,7 +177,10 @@ export const ReportSections: React.FC<{
           ]}
         />
       </Section>
-      <Section title="Upcoming tasks" actions={excel("tasks")}>
+      <Section
+        title="Upcoming tasks"
+        actions={excel("tasks", "Upcoming tasks")}
+      >
         <SpeelTable
           ref={refs.tasks}
           of={ReportTaskRow}

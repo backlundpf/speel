@@ -38,12 +38,18 @@ const text = (s: string | null | undefined): string =>
 
 const percent = (n: number | null): string => (n === null ? "—" : `${n}%`);
 
-/** One column: its header, how a row reads, and whether it is a number. */
+/** One column: its header, how a row reads, whether it is a number, and whether its short
+ *  value must stay on one line ("R-01", "→ Same", a date). */
 interface Column<T> {
   header: string;
   cell: (row: T) => string;
   numeric?: boolean;
+  nowrap?: boolean;
 }
+
+const cellClass = (c: Column<never>): string | undefined =>
+  [c.numeric && "rp-num", c.nowrap && "rp-nowrap"].filter(Boolean).join(" ") ||
+  undefined;
 
 /** A section's table: its header row repeats on every printed page. */
 function Table<T>({
@@ -61,7 +67,7 @@ function Table<T>({
       <thead>
         <tr>
           {columns.map((c) => (
-            <th key={c.header} className={c.numeric ? "rp-num" : undefined}>
+            <th key={c.header} className={cellClass(c as Column<never>)}>
               {c.header}
             </th>
           ))}
@@ -71,7 +77,7 @@ function Table<T>({
         {rows.map((row, i) => (
           <tr key={i}>
             {columns.map((c) => (
-              <td key={c.header} className={c.numeric ? "rp-num" : undefined}>
+              <td key={c.header} className={cellClass(c as Column<never>)}>
                 {c.cell(row)}
               </td>
             ))}
@@ -90,40 +96,50 @@ const PROJECT_COLUMNS: readonly Column<ReportProjectData>[] = [
     header: "% Complete",
     cell: (p) => percent(p.PercentComplete),
     numeric: true,
+    nowrap: true,
   },
   { header: "Key Update", cell: (p) => text(p.KeyUpdate) },
 ];
 
 const RISK_COLUMNS: readonly Column<ReportRiskData>[] = [
-  { header: "ID", cell: (r) => r.RiskId },
+  { header: "ID", cell: (r) => r.RiskId, nowrap: true },
   { header: "Risk", cell: (r) => text(r.Title) },
   { header: "Project", cell: (r) => text(r.Project) },
-  { header: "Likelihood", cell: (r) => text(r.Likelihood) },
-  { header: "Impact", cell: (r) => text(r.Impact) },
+  { header: "Likelihood", cell: (r) => text(r.Likelihood), nowrap: true },
+  { header: "Impact", cell: (r) => text(r.Impact), nowrap: true },
   {
     header: "Rating",
+    nowrap: true,
     cell: (r) =>
       r.Rating && r.Score !== null ? `${r.Rating} (${r.Score})` : "—",
   },
   { header: "Owner", cell: (r) => text(r.Owner) },
-  { header: "Trend", cell: (r) => TREND_TEXT[r.Trend] ?? r.Trend },
-  { header: "Status", cell: (r) => r.State },
+  {
+    header: "Trend",
+    cell: (r) => TREND_TEXT[r.Trend] ?? r.Trend,
+    nowrap: true,
+  },
+  { header: "Status", cell: (r) => r.State, nowrap: true },
 ];
 
 const MITIGATION_COLUMNS: readonly Column<ReportMitigationData>[] = [
-  { header: "Risk ID", cell: (m) => m.RiskId },
+  { header: "Risk ID", cell: (m) => m.RiskId, nowrap: true },
   { header: "Strategy", cell: (m) => text(m.Strategy) },
   { header: "Action Plan", cell: (m) => text(m.ActionPlan) },
   { header: "Owner", cell: (m) => text(m.Owner) },
-  { header: "Due Date", cell: (m) => day(m.DueDate) },
+  { header: "Due Date", cell: (m) => day(m.DueDate), nowrap: true },
   { header: "Status", cell: (m) => text(m.Status) },
 ];
 
 const MILESTONE_COLUMNS: readonly Column<ReportMilestoneData>[] = [
   { header: "Milestone", cell: (m) => text(m.Title) },
   { header: "Project", cell: (m) => text(m.Project) },
-  { header: "Planned Date", cell: (m) => day(m.PlannedDate) },
-  { header: "Actual/Forecast", cell: (m) => day(m.ActualOrForecast) },
+  { header: "Planned Date", cell: (m) => day(m.PlannedDate), nowrap: true },
+  {
+    header: "Actual/Forecast",
+    cell: (m) => day(m.ActualOrForecast),
+    nowrap: true,
+  },
   { header: "Status", cell: (m) => text(m.Status) },
 ];
 
@@ -131,17 +147,22 @@ const TASK_COLUMNS: readonly Column<ReportTaskData>[] = [
   { header: "Task", cell: (t) => text(t.Title) },
   { header: "Project", cell: (t) => text(t.Project) },
   { header: "Assigned to", cell: (t) => text(t.AssignedTo) },
-  { header: "Due Date", cell: (t) => day(t.DueDate) },
+  { header: "Due Date", cell: (t) => day(t.DueDate), nowrap: true },
   { header: "Status", cell: (t) => text(t.Status) },
 ];
 
+/** A section, named by its heading. */
 const Section: React.FC<{ n: number; title: string }> = ({
   n,
   title,
   children,
 }) => (
-  <section className="rp-section" data-section={n}>
-    <h2>{title}</h2>
+  <section
+    className="rp-section"
+    data-section={n}
+    aria-labelledby={`rp-section-${n}`}
+  >
+    <h2 id={`rp-section-${n}`}>{title}</h2>
     {children}
   </section>
 );
@@ -179,7 +200,7 @@ export const ReportDocument: React.FC<{
 }> = ({ snapshot, final, finalisedBy, finalisedAt }) => {
   const { sections } = snapshot;
   return (
-    <article className="rp-report">
+    <main className="rp-report">
       {!final && (
         <p className="rp-watermark" aria-hidden="true">
           Draft preview — not finalised
@@ -249,6 +270,6 @@ export const ReportDocument: React.FC<{
           empty="No tasks due next month."
         />
       </Section>
-    </article>
+    </main>
   );
 };
