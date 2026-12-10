@@ -210,6 +210,12 @@ export const APP_CSS = `
 .pt-rating[data-band="Medium"] .pt-rating-icon { color: ${t.warning}; }
 .pt-rating[data-band="Low"] { color: ${t.mutedForeground}; }
 .pt-rating[data-band="none"] { color: ${t.mutedForeground}; font-weight: 400; }
+.pt-rag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.pt-rag[data-rag="Green"] { color: ${t.success}; }
+.pt-rag[data-rag="Yellow"] { color: ${t.foreground}; }
+.pt-rag[data-rag="Yellow"] .pt-rag-icon { color: ${t.warning}; }
+.pt-rag[data-rag="Red"] { color: ${t.danger}; }
+.pt-rag[data-rag="none"] { color: ${t.mutedForeground}; font-weight: 400; }
 .pt-cell-row { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .pt-count {
   display: inline-flex; align-items: center; justify-content: center;

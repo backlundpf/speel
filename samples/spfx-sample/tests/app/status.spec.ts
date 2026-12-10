@@ -7,6 +7,7 @@ const L = "en-US";
 const today = new Date();
 const M = monthKey(today);
 const M1 = addMonths(M, -1);
+const M2 = addMonths(M, -2);
 const name = (key: string) => monthName(key, today, L);
 
 type Switch = "failUpdates" | "failInserts";
@@ -350,5 +351,41 @@ test.describe("submitting a status", () => {
     await expect(c.getByRole("textbox")).toHaveCount(0);
     await expect(c.getByRole("radio")).toHaveCount(0);
     await expect(c.getByRole("button")).toHaveCount(0);
+  });
+});
+
+test.describe("past months", () => {
+  const history = (page: Page) =>
+    page.locator('[data-feature="status.history"]');
+
+  test("list the months no longer open, read-only in a panel", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=status");
+    await expect(
+      history(page).getByRole("heading", { name: "Past months" }),
+    ).toBeVisible();
+    const rows = history(page).getByRole("row");
+    // A header row and one month: last month is still open, so it is a card, not a row.
+    await expect(rows).toHaveCount(2);
+    const row = rows.nth(1);
+    await expect(row).toContainText(name(M2));
+    await expect(row.locator(".pt-rag")).toContainText("Green");
+    await expect(row.locator(".pt-rag [data-icon-name]")).toHaveCount(1);
+    await expect(row).toContainText("20");
+    await expect(row).toContainText("Wireframes signed off");
+    await expect(row).toContainText("Submitted");
+
+    await row.getByText(name(M2), { exact: true }).click();
+    const panel = page.locator(".ms-Panel-main");
+    await expect(panel).toContainText(`${name(M2)} status`);
+    await expect(panel).toContainText("Content owners not named");
+    await expect(panel.getByRole("button", { name: "Edit" })).toHaveCount(0);
+    await expect(panel.getByRole("textbox")).toHaveCount(0);
+  });
+
+  test("a project with none says so", async ({ page }) => {
+    await openApp(page, "?project=2&tab=status");
+    await expect(history(page)).toContainText("No earlier months yet.");
   });
 });
