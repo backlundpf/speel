@@ -15,6 +15,15 @@ test.use({ viewport: { width: 1600, height: 1000 }, actionTimeout: 30_000 });
  * `window.pd.seed()` on the admin page).
  */
 
+// The seed's projects: each has last month's status (whose text Start carries over) and tasks.
+const SEEDED = new Set([
+  "Customer Portal",
+  "Mobile Checkout",
+  "Data Warehouse Migration",
+  "Design System Refresh",
+  "API Gateway",
+]);
+
 const L = "en-US";
 const today = new Date();
 const M = monthKey(today);
@@ -27,6 +36,9 @@ const header = (page: Page) =>
 
 /** Each row's cell under the month-status column, by its header's place. */
 async function monthCellIndex(page: Page): Promise<number> {
+  await expect(
+    portfolio(page).getByRole("columnheader", { name: monthStatus }),
+  ).toBeVisible({ timeout: 30_000 });
   const headers = (
     await portfolio(page).getByRole("columnheader").allInnerTexts()
   ).map((h) => h.replace(/[^\p{L}\p{N} ]/gu, "").trim());
@@ -74,22 +86,29 @@ test("a monthly status is started, blocked, submitted and put back to draft", as
   let projectId: number | undefined;
 
   try {
-    // 1. A project that owes this month's status.
+    // 1. A seeded project that owes this month's status.
     await expect(portfolio(page).getByRole("row").nth(1)).toBeVisible({
       timeout: 30_000,
     });
     const at = await monthCellIndex(page);
     const rows = portfolio(page).getByRole("row");
-    let owing: Locator | undefined;
-    for (let i = 1; i < (await rows.count()); i++)
-      if ((await monthCell(rows.nth(i), at).innerText()).trim() === "None") {
-        owing = rows.nth(i);
-        break;
-      }
-    expect(owing, "a project with no status this month").toBeDefined();
-    const title = (await owing!.getByRole("link").first().innerText()).trim();
-    await dash.titleLink(title).click();
-    await expect(dash.workspaceHeading(title)).toBeVisible({ timeout: 30_000 });
+    let title: string | undefined;
+    for (let i = 1; i < (await rows.count()) && !title; i++) {
+      const row = rows.nth(i);
+      const link = row.getByRole("link").first();
+      if ((await link.count()) === 0) continue;
+      const t = (await link.innerText()).trim();
+      if (
+        SEEDED.has(t) &&
+        (await monthCell(row, at).innerText()).trim() === "None"
+      )
+        title = t;
+    }
+    expect(title, "a seeded project with no status this month").toBeDefined();
+    await dash.titleLink(title!).click();
+    await expect(dash.workspaceHeading(title!)).toBeVisible({
+      timeout: 30_000,
+    });
     projectId = Number(new URL(page.url()).searchParams.get("project"));
     expect(projectId).toBeGreaterThan(0);
     // What the header says before: the latest submitted month's RAG, or the schedule.
@@ -146,7 +165,7 @@ test("a monthly status is started, blocked, submitted and put back to draft", as
     await dash.allProjectsLink().click();
     const row = portfolio(page)
       .getByRole("row")
-      .filter({ has: dash.titleLink(title) });
+      .filter({ has: dash.titleLink(title!) });
     await expect(monthCell(row, await monthCellIndex(page))).toHaveText(
       "Draft",
       { timeout: 30_000 },

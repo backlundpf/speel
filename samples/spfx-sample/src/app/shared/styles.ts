@@ -107,6 +107,9 @@ export const APP_CSS = `
   min-width: 0;
 }
 .pt-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.pt-card-note { margin: 0 0 12px; }
+.pt-card-title:focus { outline: none; }
+.pt-card-title:focus-visible { outline: 2px solid ${t.ring}; outline-offset: 2px; }
 .pt-card-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 .pt-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
 

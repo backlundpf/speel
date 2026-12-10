@@ -96,7 +96,8 @@ const Portfolio: React.FC = () => {
   const reload = (): void => void tableRef.current?.reload();
 
   const views = useAppTableViews("pj", DEFAULT_VIEWS);
-  const statuses = usePortfolioStatuses();
+  const { byProject: statuses, failed: statusesFailed } =
+    usePortfolioStatuses();
   const today = new Date();
   // The newest open month: the one statuses are owed for now.
   const month = useOpenMonths(today)?.[0];
@@ -151,9 +152,12 @@ const Portfolio: React.FC = () => {
     statuses?.get(idOf(p)) ?? [];
   const healthOf = (p: Project): HealthView =>
     healthView(p, statusesOf(p), today);
-  // None, Draft, Submitted or Locked for an open project; "—" for one that owes nothing.
+  // None, Draft, Submitted or Locked for an open project; "—" for one that owes nothing, or
+  // when the statuses could not load (not known is not None).
   const owed = (p: Project): string =>
-    month && isOpenProject(p.Status) ? monthState(statusesOf(p), month) : "—";
+    month && !statusesFailed && isOpenProject(p.Status)
+      ? monthState(statusesOf(p), month)
+      : "—";
   // The section template's one toolbar row, in the table's own toolbar slot: the main
   // action and how the rows are arranged on the left; search, filters and icons after.
   const toolbar = (
@@ -236,7 +240,9 @@ const Portfolio: React.FC = () => {
               statuses ? (
                 <ProjectHealthBadge view={healthOf(r)} today={today} />
               ) : null,
-            exportValue: (r) => healthText(healthOf(r), today),
+            // Nothing until the statuses load, as the cell shows.
+            exportValue: (r) =>
+              statuses ? healthText(healthOf(r), today) : "",
             sortValue: (r) => healthRank(healthOf(r)),
           },
           {
@@ -254,7 +260,7 @@ const Portfolio: React.FC = () => {
                 <StatusPill status={state} />
               );
             },
-            exportValue: (r) => owed(r),
+            exportValue: (r) => (statuses ? owed(r) : ""),
             sortValue: (r) => MONTH_STATE_RANK[owed(r)] ?? 4,
           },
           p.Owner.with({
