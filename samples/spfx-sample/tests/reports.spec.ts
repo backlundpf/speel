@@ -12,16 +12,17 @@ test.use({ viewport: { width: 1600, height: 1000 }, actionTimeout: 30_000 });
  * month is finalised (its statuses lock) and reopened. Self-cleaning: last month's report and
  * its project rows are deleted, and its statuses unlocked, in the `finally`, through the admin
  * page's context. Needs the AddReports migration and the seed (`window.pd.migrations.up()`,
- * `window.pd.seed()` on the admin page), which finalises the month before last.
+ * `window.pd.seed()` on the admin page), which finalises the month before last — run in the
+ * current calendar month: after a month boundary the months it seeded have moved on.
  */
 
-// The seed's projects: each submitted last month.
+// The seed's open projects (API Gateway is seeded Complete): each submitted last month.
 const SEEDED = [
   "Customer Portal",
   "Mobile Checkout",
   "Data Warehouse Migration",
   "Design System Refresh",
-  "API Gateway",
+  "Offline Sync",
 ];
 
 const L = "en-US";
@@ -92,19 +93,22 @@ test("a month is finalised, locked, and reopened", async ({
 
   // 1. The group: created or already there, with the signed-in user in it.
   await dash.open("admin");
-  const ensured = await page.evaluate(() =>
-    (
-      window as unknown as {
-        pd: {
-          reportManagers(): Promise<{ created: boolean; added: boolean }>;
-        };
-      }
-    ).pd.reportManagers(),
-  );
-  expect(typeof ensured.created).toBe("boolean");
-  expect(typeof ensured.added).toBe("boolean");
+  const ensure = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as {
+          pd: {
+            reportManagers(): Promise<{ created: boolean; added: boolean }>;
+          };
+        }
+      ).pd.reportManagers(),
+    );
+  await ensure();
+  // A second run finds the group, with the user in it.
+  expect(await ensure()).toEqual({ created: false, added: false });
+  // Whatever an earlier, interrupted run left behind.
+  await cleanUp(page, M1);
 
-  let finalised = false;
   try {
     // 2. Reports: the seed's finalised month, and last month's submissions.
     await dash.open();
@@ -127,7 +131,6 @@ test("a month is finalised, locked, and reopened", async ({
     // 3. Finalise last month.
     await expect(button(page, "Finalise")).toBeEnabled({ timeout: 30_000 });
     await button(page, "Finalise").click();
-    finalised = true;
     await confirmIn(page, `Finalise ${name(M1)}?`, "Finalise");
     await expect(dash.toast(`${name(M1)} finalised`)).toBeVisible({
       timeout: 60_000,
@@ -158,7 +161,9 @@ test("a month is finalised, locked, and reopened", async ({
     });
     await expect(pill(page)).toHaveText("Reopened");
   } finally {
-    // 6. Cleanup, even after a failed step.
-    if (finalised) await cleanUp(page, M1);
+    // 6. Cleanup, even after a failed step; a cleanup that fails does not hide why.
+    await cleanUp(page, M1).catch((e: unknown) =>
+      console.error("cleanup failed:", e),
+    );
   }
 });

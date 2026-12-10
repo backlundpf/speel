@@ -67,14 +67,19 @@ const seed = (page: Page, list: string, row: Record<string, unknown>) =>
       ).__provider.seedRow({ kind: "title", value: l }, r),
     [list, row] as const,
   );
+/** Whether the app's context holds unsaved changes, property edits included. */
 const pending = (page: Page) =>
-  page.evaluate(() =>
-    (
+  page.evaluate(() => {
+    const t = (
       window as unknown as {
-        __ctx: { changeTracker: { hasChanges(): boolean } };
+        __ctx: {
+          changeTracker: { detectChanges(): void; hasChanges(): boolean };
+        };
       }
-    ).__ctx.changeTracker.hasChanges(),
-  );
+    ).__ctx.changeTracker;
+    t.detectChanges();
+    return t.hasChanges();
+  });
 
 const header = (page: Page) => page.locator('[data-feature="reports.month"]');
 const pill = (page: Page) => header(page).locator(".pt-pill");
@@ -206,6 +211,79 @@ test.describe("Finalise, when it fails", () => {
     expect(await entriesFor(page, M)).toHaveLength(2);
   });
 
+  test("a save that half lands can be finished: every row once, every submitted status locked", async ({
+    page,
+  }) => {
+    await openApp(page, `?view=reports&month=${M1}`);
+    await flip(page, "failUpdatesIn", "ProjectStatuses");
+    await finalise(page, M1);
+    await expect(
+      page.getByText("Finalise did not complete").first(),
+    ).toBeVisible();
+    await expect(pill(page)).toHaveText("Finalising");
+    // The project rows landed; the locks did not.
+    expect(await entriesFor(page, M1)).toHaveLength(2);
+    expect(await statusState(page, 2)).toBe("Submitted");
+
+    await flip(page, "failUpdatesIn", null);
+    await button(page, "Finalise again").click();
+    await confirmDialog(page, M1)
+      .getByRole("button", { name: "Finalise" })
+      .click();
+    await expect(pill(page)).toHaveText("Finalised");
+    expect(await entriesFor(page, M1)).toHaveLength(2);
+    expect(await statusState(page, 2)).toBe("Locked");
+    expect(await statusState(page, 4)).toBe("Locked");
+  });
+
+  test("a status submitted while finalising is neither frozen nor locked", async ({
+    page,
+  }) => {
+    await openApp(page, "?view=reports");
+    const late = await seed(page, "ProjectStatuses", {
+      Title: `Vendor audit — ${M1}`,
+      Month: M1,
+      ProjectId: 2,
+      State: "Draft",
+    });
+    await pickMonth(page, M1);
+    await expect(pill(page)).toHaveText("Open");
+    // Submitted by someone else after the pack was built, before it is stored.
+    await page.evaluate((id) => {
+      const p = (
+        window as unknown as {
+          __provider: {
+            beforeWrite: (() => void) | null;
+            seedItemFields(list: object, id: number, f: object): void;
+          };
+        }
+      ).__provider;
+      p.beforeWrite = () =>
+        p.seedItemFields({ kind: "title", value: "ProjectStatuses" }, id, {
+          State: "Submitted",
+        });
+    }, late);
+    await finalise(page, M1);
+    await expect(pill(page)).toHaveText("Finalised");
+    const entry = (await entriesFor(page, M1)).find(
+      (e) => e.Title === "Vendor audit",
+    );
+    expect(
+      (entry as { Entry?: { Submitted?: boolean } } | undefined)?.Entry
+        ?.Submitted,
+    ).toBe(false);
+    expect(await statusState(page, late)).toBe("Submitted");
+  });
+
+  test("Finalise waits for the month's submissions", async ({ page }) => {
+    await openApp(
+      page,
+      `?view=reports&month=${M1}&failReadsIn=ProjectStatuses`,
+    );
+    await expect(page.getByText("Could not load the report.")).toBeVisible();
+    await expect(button(page, "Finalise")).toBeDisabled();
+  });
+
   test("a month finalised elsewhere meanwhile is not overwritten", async ({
     page,
   }) => {
@@ -280,7 +358,7 @@ test.describe("Finalise, who may", () => {
     await openApp(page, "?view=reports&fixture=no-identity");
     await expect(button(page, "Finalise")).toBeDisabled();
     await expect(header(page)).toContainText(
-      "Report Managers can't be checked right now.",
+      "This page cannot check who is a Report Manager.",
     );
   });
 
@@ -385,6 +463,65 @@ test.describe("Reopen", () => {
     await expect(page.getByText("Could not reopen the month")).toBeVisible();
     await expect(pill(page)).toHaveText("Finalised");
     expect(await pending(page)).toBe(false);
+  });
+
+  test("a reopen that half lands can be retried", async ({ page }) => {
+    await openApp(page, `?view=reports&month=${M3}`);
+    await expect(pill(page)).toHaveText("Finalised");
+    const locked = await page.evaluate(async () => {
+      const ctx = (
+        window as unknown as {
+          __provider: {
+            seedRow(list: object, row: object): number;
+          };
+        }
+      ).__provider;
+      return ctx.seedRow(
+        { kind: "title", value: "ProjectStatuses" },
+        { Title: "Old intranet — locked", Month: null, State: "Locked" },
+      );
+    });
+    await page.evaluate(
+      ([id, month]) =>
+        (
+          window as unknown as {
+            __provider: {
+              seedItemFields(list: object, id: number, f: object): void;
+            };
+          }
+        ).__provider.seedItemFields(
+          { kind: "title", value: "ProjectStatuses" },
+          id as number,
+          { Month: month },
+        ),
+      [locked, M3] as const,
+    );
+    await flip(page, "failUpdatesIn", "ProjectStatuses");
+    await reopen(page, M3);
+    await expect(page.getByText("Could not reopen the month")).toBeVisible();
+    // The month stays final, so Reopen is still there to finish the job.
+    await expect(pill(page)).toHaveText("Finalised");
+    await flip(page, "failUpdatesIn", null);
+    await reopen(page, M3);
+    await expect(pill(page)).toHaveText("Reopened");
+    expect(await statusState(page, locked)).toBe("Submitted");
+  });
+
+  test("a refresh that fails after a reopen says so, and Retry catches up", async ({
+    page,
+  }) => {
+    await openApp(page, `?view=reports&month=${M3}`);
+    await expect(pill(page)).toHaveText("Finalised");
+    await flip(page, "failReadsAfterWrite");
+    await reopen(page, M3);
+    await expect(page.getByText(`${name(M3)} reopened`)).toBeVisible();
+    const note = page.getByText("Could not refresh the report.");
+    await expect(note).toBeVisible();
+    await flip(page, "failReadsAfterWrite", false);
+    await flip(page, "readsFail", false);
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(pill(page)).toHaveText("Reopened");
+    await expect(note).toBeHidden();
   });
 
   test("someone not in Report Managers may not reopen", async ({ page }) => {

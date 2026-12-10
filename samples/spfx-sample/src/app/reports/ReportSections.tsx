@@ -61,6 +61,7 @@ export const ReportSections: React.FC<{
         <SpeelTable
           of={ReportProjectEntry}
           items={sections.projects}
+          getRowKey={(p) => String(p.ProjectId)}
           {...table}
           exportXlsx={excel("projects")}
           emptyMessage="No open projects."
@@ -80,6 +81,7 @@ export const ReportSections: React.FC<{
         <SpeelTable
           of={ReportRiskRow}
           items={sections.risks}
+          getRowKey={(r) => r.RiskId}
           {...table}
           exportXlsx={excel("risks")}
           emptyMessage="No risks to report."

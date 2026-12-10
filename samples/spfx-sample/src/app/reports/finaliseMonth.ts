@@ -39,7 +39,8 @@ export async function monthReport(
  * Finalises `month`, through a scope of its own, from freshly read data:
  *
  * 1. the month's report is written as Finalising, with its section columns;
- * 2. its project rows are replaced, and the month's Submitted statuses are locked;
+ * 2. its project rows are replaced, and the statuses the pack was built from are locked
+ *    (one submitted after the pack was read stays Submitted: it is not in the pack);
  * 3. the report becomes Finalised, by whom and when.
  *
  * A failure after step 1 leaves Finalising, which every screen shows as not done; running
@@ -92,12 +93,17 @@ export async function finaliseMonthAsync(
         Entry: p,
       }),
     );
+  const frozen = new Set(
+    input.statuses.filter((s) => s.State === "Submitted").map((s) => s.Id),
+  );
   const submitted = await scope
     .set(ProjectStatus)
     .where((s) => s.Month.eq(month))
     .where((s) => s.State.eq("Submitted"))
     .toArrayAsync();
-  for (const s of submitted) s.State = "Locked";
+  for (const s of submitted) if (frozen.has(s.Id)) s.State = "Locked";
+  // hasChanges() sees adds and removes; a changed property only once changes are detected.
+  scope.changeTracker.detectChanges();
   if (scope.changeTracker.hasChanges()) await scope.saveChangesAsync();
 
   // 3. Final.
