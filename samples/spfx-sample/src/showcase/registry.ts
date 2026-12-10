@@ -308,10 +308,19 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/core",
         api: "conditional required (Closed date once closed)",
       },
+      {
+        pkg: "@speel/core",
+        api: "fill-in ChoiceField (a written-in mitigation strategy)",
+      },
+      {
+        pkg: "@speel/react",
+        api: "showForm modal over a panel; SpeelTable items mode",
+      },
     ],
     docs: [
       "packages/speel-react/docs/surfaces.md",
       "packages/speel-react/docs/forms.md",
+      "packages/speel-react/docs/fields.md",
       "packages/speel-core/docs/entities.md",
       "packages/speel-core/docs/scopes.md",
     ],

@@ -14,6 +14,7 @@ import { RISK_SECTIONS, riskFormSections } from "../risks/riskForm";
 import { deleteRiskAsync } from "../risks/deleteRisk";
 import { riskId } from "../risks/rating";
 import { RiskPanel } from "../risks/RiskPanel";
+import { RiskMitigations } from "../risks/RiskMitigations";
 import {
   idColumn,
   mitigationsColumn,
@@ -140,7 +141,15 @@ export const RisksTab: React.FC<{ project: Project }> = ({ project }) => {
         risk={open}
         onClose={() => setOpen(null)}
         onChanged={() => void reload()}
-      />
+      >
+        {(r) => (
+          <RiskMitigations
+            key={r.Id}
+            risk={r}
+            onChanged={() => void reload()}
+          />
+        )}
+      </RiskPanel>
     </div>
   );
 };

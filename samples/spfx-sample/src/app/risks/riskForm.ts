@@ -18,3 +18,11 @@ export function riskFormSections(risk: Risk): FormSection[] {
     fields: [...s.fields, "ClosedDate"],
   }));
 }
+
+/** The mitigation form — create, edit and view. The risk is implied. */
+export const MITIGATION_SECTIONS: FormSection[] = [
+  {
+    title: "Mitigation",
+    fields: ["Strategy", "ActionPlan", "Owner", "DueDate", "Status"],
+  },
+];

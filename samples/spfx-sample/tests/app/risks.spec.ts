@@ -181,7 +181,9 @@ test.describe("risk panel", () => {
   test("Edit changes the risk, and its rating follows", async ({ page }) => {
     await openApp(page, "?project=1&tab=risks");
     await open(page, "Vendor delays");
-    await panel(page).getByRole("button", { name: "Edit" }).click();
+    await panel(page)
+      .getByRole("button", { name: "Edit", exact: true })
+      .click();
     await choose(panel(page), "Impact", "Low");
     await panel(page).getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Risk saved")).toBeVisible();
@@ -266,5 +268,127 @@ test.describe("risk panel", () => {
     await expect(page.getByText("Risk deleted")).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
     await expect(rowOf(page, "Content not ready")).toHaveCount(0);
+  });
+});
+
+test.describe("mitigations", () => {
+  const panel = (page: Page) => page.locator(".ms-Panel-main");
+  const section = (page: Page) =>
+    panel(page).getByRole("region", { name: "Mitigations" });
+  const mRow = (page: Page, text: string) =>
+    section(page).getByRole("row").filter({ hasText: text });
+  const open = async (page: Page, title: string) => {
+    await table(page).getByRole("button", { name: title }).click();
+    await expect(section(page)).toBeVisible();
+  };
+  /** Whether focus is inside `scope`. */
+  const focusIn = (scope: Locator) =>
+    scope.evaluate((el) => el.contains(document.activeElement));
+
+  test("a risk's mitigations are listed, overdue ones flagged", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Vendor delays");
+    await expect(mRow(page, "Weekly vendor check-in")).toContainText("Overdue");
+    await expect(
+      mRow(page, "Penalty clause in the contract"),
+    ).not.toContainText("Overdue");
+  });
+
+  test("Add mitigation takes a written-in strategy, and the risk's count follows", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Content not ready");
+    await section(page).getByRole("button", { name: "Add mitigation" }).click();
+    const form = page.getByRole("dialog", { name: "New mitigation for R-02" });
+    await expect(form).toBeAttached();
+    // The modal takes focus: its first field, not the panel behind it.
+    await expect.poll(() => focusIn(form)).toBe(true);
+    await choose(form, "Strategy", "Other");
+    await form
+      .getByRole("radiogroup", { name: "Strategy" })
+      .getByRole("textbox")
+      .fill("Run a pilot");
+    await form
+      .getByRole("textbox", { name: "Action plan" })
+      .fill("Pilot with one team");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Mitigation added")).toBeVisible();
+    await expect(mRow(page, "Run a pilot")).toHaveCount(1);
+    // Back on the control that opened the form, in the panel, which stayed open.
+    await expect(
+      section(page).getByRole("button", { name: "Add mitigation" }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    await expect(rowOf(page, "Content not ready")).toContainText("2");
+  });
+
+  test("Escape and Cancel close only the form, and focus goes back", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Content not ready");
+    const add = section(page).getByRole("button", { name: "Add mitigation" });
+    const form = page.getByRole("dialog", { name: "New mitigation for R-02" });
+
+    await add.click();
+    await expect.poll(() => focusIn(form)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(form).toHaveCount(0);
+    await expect(section(page)).toBeVisible();
+    await expect(add).toBeFocused();
+
+    await add.click();
+    await expect.poll(() => focusIn(form)).toBe(true);
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await expect(form).toHaveCount(0);
+    await expect(section(page)).toBeVisible();
+    await expect(add).toBeFocused();
+  });
+
+  test("editing a mitigation saves it and returns focus to its row", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Vendor delays");
+    const edit = mRow(page, "Penalty clause in the contract").getByRole(
+      "button",
+      { name: "Edit mitigation: Transfer" },
+    );
+    await edit.click();
+    const form = page.getByRole("dialog", { name: /^Edit: / });
+    await expect.poll(() => focusIn(form)).toBe(true);
+    await form.getByRole("combobox", { name: "Status" }).click();
+    await page.getByRole("option", { name: "Done" }).click();
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Mitigation saved")).toBeVisible();
+    await expect(mRow(page, "Penalty clause in the contract")).toContainText(
+      "Done",
+    );
+    await expect(edit).toBeFocused();
+  });
+
+  test("deleting a mitigation removes it, and its overdue flag", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Vendor delays");
+    await mRow(page, "Weekly vendor check-in")
+      .getByRole("button", { name: "Delete mitigation: Reduce" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Delete mitigation?" })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.getByText("Mitigation deleted")).toBeVisible();
+    await expect(mRow(page, "Weekly vendor check-in")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    await expect(
+      rowOf(page, "Vendor delays").locator(".pt-health"),
+    ).toHaveCount(0);
   });
 });
