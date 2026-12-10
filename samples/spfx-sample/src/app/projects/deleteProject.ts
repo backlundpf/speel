@@ -6,18 +6,19 @@ import { Milestone } from "../../entities/Milestone";
 import { ProjectArtifact } from "../../entities/ProjectArtifact";
 import { Risk } from "../../entities/Risk";
 import { Mitigation } from "../../entities/Mitigation";
+import { ProjectStatus } from "../../entities/ProjectStatus";
 
 /** Ids per `in` filter: each id is one `TaskId eq n` clause in the request's URL. */
 export const IDS_PER_QUERY = 50;
 
 /**
  * Removes a project and everything that belongs to it — its tasks and their comments, its
- * milestones, its risks and their mitigations, and its files. SharePoint lookups do not cascade: without this the children
+ * milestones, its risks and their mitigations, its monthly statuses, and its files. SharePoint lookups do not cascade: without this the children
  * would stay behind, pointing at nothing.
  *
  * A SharePoint batch is not a transaction: one locked file fails on its own while the rest
  * go. So this is three saves, bottom up. The first deletes comments and mitigations, the
- * second the tasks, milestones, risks and files; only when every one of them has gone does
+ * second the tasks, milestones, risks, statuses and files; only when every one of them has gone does
  * it stage the project, which the caller's save then deletes. A failure keeps everything
  * above it, and deleting the project again finishes the job.
  */
@@ -61,6 +62,10 @@ export async function deleteProjectAsync(
         .toArrayAsync()),
     );
   }
+  const statuses = await scope
+    .set(ProjectStatus)
+    .where((s) => s.ProjectId.eq(projectId))
+    .toArrayAsync();
   const files = await scope
     .set(ProjectArtifact)
     .where((a) => a.ProjectId.eq(projectId))
@@ -75,6 +80,7 @@ export async function deleteProjectAsync(
   for (const t of tasks) scope.set(Tasks).remove(t);
   for (const m of milestones) scope.set(Milestone).remove(m);
   for (const r of risks) scope.set(Risk).remove(r);
+  for (const s of statuses) scope.set(ProjectStatus).remove(s);
   for (const f of files) scope.set(ProjectArtifact).remove(f);
   if (scope.changeTracker.hasChanges()) await scope.saveChangesAsync();
   scope.set(Project).remove(project);

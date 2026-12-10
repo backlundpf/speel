@@ -134,7 +134,7 @@ for (const bad of ["abc", "0", "1.5"]) {
   });
 }
 
-/** What still points at a project: its tasks, milestones, risks and files, and every comment
+/** What still points at a project: its tasks, milestones, risks, statuses and files, and every comment
  *  and mitigation (the fixture's only comment and its mitigations are on Intranet refresh's
  *  tasks and risks). */
 const recordsOf = (page: import("@playwright/test").Page, projectId: number) =>
@@ -149,7 +149,8 @@ const recordsOf = (page: import("@playwright/test").Page, projectId: number) =>
           | "artifacts"
           | "taskComments"
           | "risks"
-          | "mitigations",
+          | "mitigations"
+          | "statuses",
           Set
         >;
       }
@@ -163,10 +164,11 @@ const recordsOf = (page: import("@playwright/test").Page, projectId: number) =>
       comments: (await ctx.taskComments.toArrayAsync()).length,
       risks: await mine(ctx.risks),
       mitigations: (await ctx.mitigations.toArrayAsync()).length,
+      statuses: await mine(ctx.statuses),
     };
   }, projectId);
 
-test("deleting a project takes its tasks, comments, milestones and files", async ({
+test("deleting a project takes its tasks, comments, milestones, risks, statuses and files", async ({
   page,
 }) => {
   await openApp(page, "");
@@ -177,12 +179,15 @@ test("deleting a project takes its tasks, comments, milestones and files", async
     comments: 1,
     risks: 3,
     mitigations: 3,
+    statuses: 2,
   });
   await rowOf(page, "Intranet refresh")
     .getByRole("button", { name: "Delete" })
     .click();
   const ask = page.getByRole("dialog", { name: "Delete project?" });
-  await expect(ask).toContainText("tasks, milestones, risks and files");
+  await expect(ask).toContainText(
+    "tasks, milestones, risks, statuses and files",
+  );
   await ask.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("Project deleted")).toBeVisible();
   expect(await recordsOf(page, 1)).toEqual({
@@ -192,10 +197,12 @@ test("deleting a project takes its tasks, comments, milestones and files", async
     comments: 0,
     risks: 0,
     mitigations: 0,
+    statuses: 0,
   });
   // Another project's records are untouched.
   expect((await recordsOf(page, 2)).tasks).toBe(1);
   expect((await recordsOf(page, 2)).risks).toBe(1);
+  expect((await recordsOf(page, 2)).statuses).toBe(1);
 });
 
 test("a project delete that fails removes none of its records", async ({
@@ -222,7 +229,27 @@ test("a project delete that fails removes none of its records", async ({
     comments: 1,
     risks: 3,
     mitigations: 3,
+    statuses: 2,
   });
+});
+
+test("a project whose status cannot be deleted is kept", async ({ page }) => {
+  await openApp(page, "");
+  await page.evaluate(() => {
+    (
+      window as unknown as { __provider: { failDeletesIn: string | null } }
+    ).__provider.failDeletesIn = "ProjectStatuses";
+  });
+  await rowOf(page, "Intranet refresh")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Delete project?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("Delete failed")).toBeVisible();
+  await expect(rowOf(page, "Intranet refresh")).toHaveCount(1);
+  expect((await recordsOf(page, 1)).statuses).toBe(2);
 });
 
 test("a project whose file cannot be deleted is kept, so the file is not orphaned", async ({
