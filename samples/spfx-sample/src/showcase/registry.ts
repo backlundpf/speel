@@ -420,4 +420,38 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-core/docs/loading.md",
     ],
   },
+  {
+    id: "reports.month",
+    title: "Monthly report: month, state, finalise and reopen",
+    capabilities: [
+      { pkg: "@speel/react", api: "useUrlState (the month, replaced)" },
+      {
+        pkg: "@speel/identity",
+        api: "groups.getByName + groups.isMember (Report Managers)",
+      },
+      {
+        pkg: "@speel/core",
+        api: "createScope saves: finalise (Finalising, then Finalised) and reopen",
+      },
+      { pkg: "@speel/react", api: "confirm and tasks.run (blocking)" },
+    ],
+    docs: [
+      "packages/speel-react/docs/url-state.md",
+      "packages/speel-identity/docs/identity.md",
+      "packages/speel-core/docs/scopes.md",
+      "packages/speel-react/docs/surfaces.md",
+    ],
+  },
+  {
+    id: "reports.progress",
+    title: "Who has submitted",
+    capabilities: [
+      { pkg: "@speel/core", api: "no-tracking queries (asNoTracking)" },
+      {
+        pkg: "@speel/core",
+        api: "values computed in the app over loaded rows",
+      },
+    ],
+    docs: ["packages/speel-core/docs/querying.md"],
+  },
 ];

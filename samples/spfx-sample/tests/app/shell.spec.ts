@@ -9,13 +9,17 @@ test("a bare URL opens Projects under the app's name", async ({ page }) => {
   await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
 });
 
-test("the main navigation names Projects and Risks, and Back returns", async ({
+test("the main navigation names Projects, Risks and Reports, and Back returns", async ({
   page,
 }) => {
   await trackHistory(page);
   await openApp(page, "");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("button")).toHaveText(["Projects", "Risks"]);
+  await expect(nav.getByRole("button")).toHaveText([
+    "Projects",
+    "Risks",
+    "Reports",
+  ]);
   await expect(nav.getByRole("button", { name: "Projects" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -46,4 +50,16 @@ test("without identity the app still works, with views kept in this browser", as
       .locator('[data-feature="portfolio.table"]')
       .getByText("Intranet refresh"),
   ).toBeVisible();
+});
+
+test("Reports is a place to go Back from", async ({ page }) => {
+  await trackHistory(page);
+  await openApp(page, "");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("button", { name: "Reports" }).click();
+  await expect(page).toHaveURL(/view=reports/);
+  await expect(page.locator('[data-feature="reports.month"]')).toBeVisible();
+  // The month it settles on replaces; only the screen change is a step.
+  await expect(page).toHaveURL(/month=/);
+  expect(await historyAdded(page)).toBe(1);
 });
