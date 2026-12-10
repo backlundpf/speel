@@ -4,6 +4,9 @@ import {
   useOverlays,
   useSpeelContext,
   useSpeelUI,
+  type EntityForm,
+  type FormSection,
+  type SpeelAction,
 } from "@speel/react";
 import type { Project } from "../../entities/Project";
 import type { ProjectStatus } from "../../entities/ProjectStatus";
@@ -12,11 +15,31 @@ import type { Milestone } from "../../entities/Milestone";
 import { Card } from "../shared/Card";
 import { StatusPill } from "../shared/StatusPill";
 import { errMsg } from "../shared/errors";
+import { filledFields } from "../shared/fields";
 import { progressOf } from "../workspace/overview";
 import { monthName } from "./months";
 import { milestonesHit, suggestPercent } from "./statusRules";
 import { startStatusAsync } from "./startStatus";
 import { STATUS_SECTIONS } from "./statusForm";
+import type { StatusState } from "../../entities/statusValues";
+
+/** The status form's sections with only what `status` holds: how a final month reads. */
+export function filledSections(status: ProjectStatus): FormSection[] {
+  return STATUS_SECTIONS.map((s) => ({
+    ...s,
+    fields: filledFields(status, s.fields),
+  })).filter((s) => s.fields.length > 0);
+}
+
+/** The toast for a save that moved the status from `before` to `after`. */
+const savedMessage = (before: string | null, after: StatusState): string =>
+  before !== "Submitted" && after === "Submitted"
+    ? "Status submitted"
+    : before === "Submitted" && after === "Draft"
+      ? "Status back to draft"
+      : "Status saved";
+
+let nextId = 0;
 
 /** What the tracker knows about the month, beside the form: never stored, always live. */
 const FromTheTracker: React.FC<{
@@ -25,19 +48,25 @@ const FromTheTracker: React.FC<{
   milestones: Milestone[] | null;
 }> = ({ month, tasks, milestones }) => {
   const ui = useSpeelUI();
+  const [id] = React.useState(() => `pt-tracker-${++nextId}`);
   if (!tasks || !milestones) return <ui.Spinner label="Loading tasks…" />;
   const { done, total } = progressOf(tasks);
   const suggested = suggestPercent(tasks);
   return (
-    <ul aria-label="From the tracker" className="pt-list pt-meta">
-      <li>
-        Tasks done: {done} of {total}
-      </li>
-      <li>Milestones hit: {milestonesHit(milestones, month)}</li>
-      <li>
-        Suggested % complete: {suggested === null ? "—" : `${suggested}%`}
-      </li>
-    </ul>
+    <div className="pt-list pt-meta">
+      <div id={id} className="pt-label">
+        From the tracker
+      </div>
+      <ul aria-labelledby={id} className="pt-list">
+        <li>
+          Tasks done: {done} of {total}
+        </li>
+        <li>Milestones hit: {milestonesHit(milestones, month)}</li>
+        <li>
+          Suggested % complete: {suggested === null ? "—" : `${suggested}%`}
+        </li>
+      </ul>
+    </div>
   );
 };
 
@@ -70,8 +99,61 @@ export const StatusMonthCard: React.FC<{
   const db = useSpeelContext();
   const { toast } = useOverlays();
   const [starting, setStarting] = React.useState(false);
+  // Bumped after each save: the form remounts in edit mode over the saved row.
+  const [formKey, setFormKey] = React.useState(0);
+  const saving = React.useRef<{
+    before: string | null;
+    after: StatusState;
+  } | null>(null);
   const today = new Date();
   const label = monthName(month, today);
+
+  // Each button sets the state it saves as, then submits: the form's own validation then asks
+  // for what submitting needs (RAG and key update are required exactly when submitting).
+  const saveAs = (ef: EntityForm, state: StatusState): Promise<void> => {
+    if (saving.current || !status) return Promise.resolve(); // a double click saves once
+    saving.current = { before: status.State, after: state };
+    ef.form.setFieldValue("State", state);
+    return ef.submit().finally(() => {
+      saving.current = null;
+    });
+  };
+  const onSaved = (): void => {
+    const move = saving.current;
+    toast.success(
+      move ? savedMessage(move.before, move.after) : "Status saved",
+    );
+    setFormKey((k) => k + 1);
+    void onChanged();
+  };
+  const actions = (state: string | null): SpeelAction<EntityForm>[] =>
+    state === "Submitted"
+      ? [
+          {
+            key: "save",
+            text: "Save",
+            primary: emphasis,
+            onClick: (ef) => void saveAs(ef, "Submitted"),
+          },
+          {
+            key: "draft",
+            text: "Back to draft",
+            onClick: (ef) => void saveAs(ef, "Draft"),
+          },
+        ]
+      : [
+          {
+            key: "submit",
+            text: "Submit",
+            primary: emphasis,
+            onClick: (ef) => void saveAs(ef, "Submitted"),
+          },
+          {
+            key: "draft",
+            text: "Save draft",
+            onClick: (ef) => void saveAs(ef, "Draft"),
+          },
+        ];
 
   const start = async (): Promise<void> => {
     if (starting || !tasks) return;
@@ -115,13 +197,26 @@ export const StatusMonthCard: React.FC<{
             />
           </div>
         </div>
+      ) : status.State === "Locked" ? (
+        <div className="pt-stack">
+          <p className="pt-meta">{"Locked — this month's report is final."}</p>
+          <SpeelForm
+            key={`${status.Id}:${formKey}`}
+            entity={status}
+            mode="view"
+            allowEdit={false}
+            sections={filledSections(status)}
+          />
+        </div>
       ) : (
         <div className="pt-grid2">
           <SpeelForm
-            key={status.Id}
+            key={`${status.Id}:${formKey}`}
             entity={status}
             mode="edit"
             sections={STATUS_SECTIONS}
+            actions={actions(status.State)}
+            onSaved={onSaved}
           />
           <FromTheTracker month={month} tasks={tasks} milestones={milestones} />
         </div>
