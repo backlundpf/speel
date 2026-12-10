@@ -17,11 +17,15 @@ Four layers:
   file, and risks R-01 to R-03 with mitigations, one overdue and one written in), plus R-04 on
   Vendor audit and an open R-05 on the Complete Legacy archive; monthly statuses relative to
   the current month M (Intranet refresh submitted M−2 Green and M−1 Yellow, Vendor audit an M
-  draft only, Legacy archive's M−1 Locked); and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
-  `failInserts`, or `failDeletesIn` for one list's deletes inside an otherwise good batch),
+  draft only, Legacy archive's M−1 Locked); a Finalised M−3 monthly report whose one project
+  ("Old intranet", id 99) and risk R-09 no longer exist; Avery Park (id 7) as the current
+  user, in the "Report Managers" group (50) — `?reportGroup=other` leaves Avery out,
+  `?reportGroup=none` has no group; and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
+  `failInserts`, `failWritesIn` for any batch touching one list, or `failDeletesIn` for one list's deletes inside an otherwise good batch),
   slow them (`writeDelays`), fail reads once a write lands (`failReadsAfterWrite`), or fail every read of one list
-  (`failReadsIn`), and
-  `window.__ctx`. The fixture also registers Fluent's icon font (served from
+  (`failReadsIn`),
+  `window.__ctx`, and `window.__identityProvider` (identity's fake, whose `createGroupAsync`
+  also makes the site group; `failGroupCreate` fails it). The fixture also registers Fluent's icon font (served from
   `@fluentui/font-icons-mdl2`) and the theme-token bridge, as the web part does; `?host=flex`,
   `?host=grid` or `?host=page` with `&w=<px>` wraps the app in a fixed-width column that would
   otherwise size it to its content (`page` is the chain measured on a live modern page: a

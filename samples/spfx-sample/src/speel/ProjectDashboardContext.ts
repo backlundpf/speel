@@ -22,6 +22,8 @@ import { Milestone } from "../entities/Milestone";
 import { Risk } from "../entities/Risk";
 import { Mitigation } from "../entities/Mitigation";
 import { ProjectStatus } from "../entities/ProjectStatus";
+import { MonthlyReport } from "../entities/MonthlyReport";
+import { ReportProject } from "../entities/ReportProject";
 
 // DbContext for the Project Dashboard. Maps the three user-defined entity
 // classes (Project, Programs, Tags) to their SharePoint lists, declares
@@ -60,6 +62,9 @@ export class ProjectDashboardContext extends IdentityDbContext {
   public risks = this.set(Risk);
   public mitigations = this.set(Mitigation);
   public statuses = this.set(ProjectStatus);
+  // The monthly report: a month's frozen sections, and one row per open project.
+  public reports = this.set(MonthlyReport);
+  public reportProjects = this.set(ReportProject);
   // Table views published for everyone (the portfolio's "Shared views").
   public sharedViews = this.set(SharedTableView);
 

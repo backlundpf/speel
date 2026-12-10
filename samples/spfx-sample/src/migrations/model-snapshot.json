@@ -163,6 +163,88 @@
     },
     {
       "list": {
+        "title": "MonthlyReports",
+        "template": "genericList"
+      },
+      "fields": [
+        {
+          "internalName": "FinalisedAt",
+          "displayName": "Finalised at",
+          "kind": "DateTime",
+          "displayFormat": "DateTime",
+          "friendlyFormat": "Disabled"
+        },
+        {
+          "internalName": "FinalisedBy",
+          "displayName": "Finalised by",
+          "kind": "User",
+          "showField": "Title",
+          "multi": false
+        },
+        {
+          "internalName": "Milestones",
+          "displayName": "Significant milestones",
+          "kind": "Text",
+          "multiline": true
+        },
+        {
+          "internalName": "Mitigations",
+          "displayName": "Mitigation strategies",
+          "kind": "Text",
+          "multiline": true
+        },
+        {
+          "internalName": "Month",
+          "displayName": "Month",
+          "required": true,
+          "kind": "Text",
+          "multiline": false,
+          "maxLength": 7
+        },
+        {
+          "internalName": "Risks",
+          "displayName": "Risk register",
+          "kind": "Text",
+          "multiline": true
+        },
+        {
+          "internalName": "State",
+          "displayName": "State",
+          "required": true,
+          "kind": "Choice",
+          "multi": false,
+          "choices": [
+            "Finalising",
+            "Finalised",
+            "Reopened"
+          ],
+          "fillIn": false,
+          "displayAs": "Dropdown"
+        },
+        {
+          "internalName": "Summary",
+          "displayName": "Executive summary",
+          "kind": "Text",
+          "multiline": true
+        },
+        {
+          "internalName": "Tasks",
+          "displayName": "Upcoming tasks",
+          "kind": "Text",
+          "multiline": true
+        },
+        {
+          "internalName": "Title",
+          "displayName": "Title",
+          "required": true,
+          "kind": "Text",
+          "multiline": false,
+          "maxLength": 255
+        }
+      ]
+    },
+    {
+      "list": {
         "title": "Programs",
         "template": "genericList"
       },
@@ -466,6 +548,43 @@
           ],
           "fillIn": false,
           "displayAs": "Dropdown"
+        },
+        {
+          "internalName": "Title",
+          "displayName": "Title",
+          "required": true,
+          "kind": "Text",
+          "multiline": false,
+          "maxLength": 255
+        }
+      ]
+    },
+    {
+      "list": {
+        "title": "ReportProjects",
+        "template": "genericList"
+      },
+      "fields": [
+        {
+          "internalName": "Entry",
+          "displayName": "Entry",
+          "kind": "Text",
+          "multiline": true
+        },
+        {
+          "internalName": "ProjectId",
+          "displayName": "Project ID",
+          "kind": "Number",
+          "decimalPlaces": 0
+        },
+        {
+          "internalName": "Report",
+          "displayName": "Report",
+          "required": true,
+          "kind": "Lookup",
+          "list": "MonthlyReports",
+          "showField": "Title",
+          "multi": false
         },
         {
           "internalName": "Title",
