@@ -4,6 +4,7 @@ import type { MonthlyReport } from "../../entities/MonthlyReport";
 import { openMonths } from "../status/months";
 import { ReportHeader } from "./ReportHeader";
 import { SubmissionProgress } from "./SubmissionProgress";
+import { ReportSections } from "./ReportSections";
 import {
   defaultMonth,
   finalisedSet,
@@ -61,7 +62,10 @@ const ReportMonth: React.FC<{
       ) : !view ? (
         <ui.Spinner label="Loading report…" />
       ) : (
-        view.progress && <SubmissionProgress progress={view.progress} />
+        <>
+          {view.progress && <SubmissionProgress progress={view.progress} />}
+          <ReportSections snapshot={view.snapshot} month={month} />
+        </>
       )}
     </>
   );

@@ -454,4 +454,21 @@ export const FEATURES: readonly FeatureEntry[] = [
     ],
     docs: ["packages/speel-core/docs/querying.md"],
   },
+  {
+    id: "reports.sections",
+    title: "The monthly pack: live preview and frozen snapshot",
+    capabilities: [
+      {
+        pkg: "@speel/core",
+        api: "@JsonShape, @JsonField and @MultiJsonField (a finalised month's sections)",
+      },
+      { pkg: "@speel/react", api: "SpeelTable items mode over a JSON shape" },
+      { pkg: "@speel/react", api: "exportXlsx" },
+    ],
+    docs: [
+      "packages/speel-core/docs/shapes.md",
+      "packages/speel-react/docs/tables.md",
+      "packages/speel-react/docs/table-export.md",
+    ],
+  },
 ];

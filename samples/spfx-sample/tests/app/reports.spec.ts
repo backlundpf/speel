@@ -118,3 +118,118 @@ test.describe("Reports: months", () => {
     await expect(page).not.toHaveURL(/month=/);
   });
 });
+
+const SECTIONS = [
+  "Executive summary",
+  "Project summaries",
+  "Project detail",
+  "Risk register",
+  "Mitigation strategies",
+  "Significant milestones",
+  "Upcoming tasks",
+];
+const section = (page: Page, title: string) =>
+  page
+    .locator('[data-feature="reports.sections"]')
+    .getByRole("region", { name: title });
+const tile = (page: Page, label: string) =>
+  section(page, "Executive summary").locator(".pt-tile", { hasText: label });
+const bodyRows = (page: Page, title: string) =>
+  section(page, title).locator('[role="row"]:has([role="gridcell"])');
+/** The first cell of each body row in a section's table, read once. */
+const firstCells = (page: Page, title: string) =>
+  bodyRows(page, title).evaluateAll((rows) =>
+    rows.map((r) => r.querySelector('[role="gridcell"]')?.textContent ?? ""),
+  );
+const rowOf = (page: Page, title: string, text: string) =>
+  bodyRows(page, title).filter({ hasText: text });
+
+test.describe("Reports: the pack", () => {
+  test("a month in progress previews all seven sections, live", async ({
+    page,
+  }) => {
+    await openApp(page, "?view=reports");
+    await expect(
+      page.locator('[data-feature="reports.sections"] section h3'),
+    ).toHaveText(SECTIONS);
+    // Highest rated first; R-05 is on a Complete project. R-03 closed two days ago, so it
+    // shows (as Closed) only while that is still this month.
+    const closedThisMonth =
+      monthKey(new Date(Date.now() - 2 * 86_400_000)) === M;
+    await expect
+      .poll(() => firstCells(page, "Risk register"))
+      .toEqual(
+        closedThisMonth
+          ? ["R-01", "R-04", "R-03", "R-02"]
+          : ["R-01", "R-04", "R-02"],
+      );
+    // Trend against the finalised M-3: R-01 was rated 6, R-02 the same 2, R-04 is new.
+    await expect(rowOf(page, "Risk register", "R-01")).toContainText("↑ Up");
+    await expect(rowOf(page, "Risk register", "R-02")).toContainText("→ Same");
+    await expect(rowOf(page, "Risk register", "R-04")).toContainText("New");
+  });
+
+  test("a risk closed in a month shows in that month as Closed", async ({
+    page,
+  }) => {
+    const closedIn = monthKey(new Date(Date.now() - 2 * 86_400_000));
+    await openApp(page, `?view=reports&month=${closedIn}`);
+    await expect(rowOf(page, "Risk register", "R-03")).toContainText("Closed");
+  });
+
+  test("mitigations, with what is overdue", async ({ page }) => {
+    await openApp(page, "?view=reports");
+    await expect(
+      rowOf(page, "Mitigation strategies", "Weekly vendor check-in"),
+    ).toContainText("Overdue");
+    await expect(section(page, "Mitigation strategies")).toContainText(
+      "Raise at the steering meeting",
+    );
+  });
+
+  test("the summary and the project rows read the month's statuses", async ({
+    page,
+  }) => {
+    await openApp(page, "?view=reports");
+    await expect(tile(page, "Active projects")).toContainText("2");
+    await expect(tile(page, "No status")).toContainText("2");
+    await expect(tile(page, "Open high risks")).toContainText("1");
+    // Vendor audit's M status is a draft: not a submission.
+    await expect(
+      rowOf(page, "Project summaries", "Vendor audit"),
+    ).toContainText("No status submitted");
+  });
+
+  test("a finalised month renders what was stored", async ({ page }) => {
+    await openApp(page, `?view=reports&month=${M3}`);
+    const projects = section(page, "Project summaries");
+    // Project 99 no longer exists; the frozen month still names it.
+    await expect(projects).toContainText("Old intranet");
+    await expect(projects).not.toContainText("Intranet refresh");
+    await expect(rowOf(page, "Risk register", "R-09")).toContainText(
+      "Old risk",
+    );
+    await expect(tile(page, "Active projects")).toContainText("1");
+  });
+
+  test("each table section exports to Excel", async ({ page }) => {
+    await openApp(page, "?view=reports");
+    for (const title of [
+      "Project summaries",
+      "Risk register",
+      "Mitigation strategies",
+      "Significant milestones",
+      "Upcoming tasks",
+    ])
+      await expect(
+        section(page, title).getByRole("button", { name: "Export Excel" }),
+      ).toBeVisible();
+    const download = page.waitForEvent("download");
+    await section(page, "Risk register")
+      .getByRole("button", { name: "Export Excel" })
+      .click();
+    expect((await download).suggestedFilename()).toMatch(
+      new RegExp(`^report-${M}-risks`),
+    );
+  });
+});
