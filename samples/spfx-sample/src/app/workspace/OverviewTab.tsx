@@ -6,6 +6,7 @@ import {
   useSpeelUI,
 } from "@speel/react";
 import type { Project } from "../../entities/Project";
+import type { ProjectStatus } from "../../entities/ProjectStatus";
 import { Tasks } from "../../entities/Tasks";
 import { Milestone } from "../../entities/Milestone";
 import { Risk } from "../../entities/Risk";
@@ -21,6 +22,8 @@ import { PersonaName } from "../shared/PersonaName";
 import { nextMilestones, progressOf } from "./overview";
 import { rating, riskId, topRisks } from "../risks/rating";
 import { RatingBadge } from "../risks/RatingBadge";
+import { RagBadge } from "../status/RagBadge";
+import { monthName } from "../status/months";
 
 /** What Details shows, when recorded. Title, Status, Owner, Due, Priority and Program are
  *  in the header; Objective and Description in About; Reviewers in Team. */
@@ -34,7 +37,9 @@ export const OverviewTab: React.FC<{
   project: Project;
   /** Bumped when the project is saved elsewhere, so Details re-reads it. */
   version: number;
-}> = ({ project, version }) => {
+  /** The latest submitted status: null with none, undefined while loading. */
+  latest: ProjectStatus | null | undefined;
+}> = ({ project, version, latest }) => {
   const ui = useSpeelUI();
   const db = useSpeelContext();
   const { toast } = useOverlays();
@@ -116,6 +121,36 @@ export const OverviewTab: React.FC<{
         </Card>
       </div>
       <div className="pt-stack">
+        <div data-feature="overview.latestStatus">
+          <Card
+            title="Latest status"
+            actions={
+              <ui.Link
+                href={hrefWith({ tab: "status" })}
+                text="Open status"
+                onClick={() => navigate({ tab: "status" })}
+              />
+            }
+          >
+            {latest === undefined ? (
+              <ui.Spinner label="Loading status…" />
+            ) : latest === null ? (
+              <p className="pt-meta">No status submitted yet.</p>
+            ) : (
+              <div className="pt-list">
+                <div className="pt-list-row">
+                  <RagBadge rag={latest.Rag} />
+                  <span className="pt-meta">
+                    {latest.Month ? monthName(latest.Month, today) : ""}
+                  </span>
+                </div>
+                {latest.KeyUpdate?.trim() && (
+                  <p className="pt-prose">{latest.KeyUpdate}</p>
+                )}
+              </div>
+            )}
+          </Card>
+        </div>
         <Card title="Progress">
           {!progress ? (
             <ui.Spinner label="Loading tasks…" />

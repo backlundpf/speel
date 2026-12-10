@@ -1,6 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import { historyAdded, openApp, trackHistory } from "./harness";
-import { addMonths, monthKey, monthName } from "../../src/app/status/months";
+import {
+  addMonths,
+  monthKey,
+  monthName,
+  monthShort,
+} from "../../src/app/status/months";
 
 // The fixture seeds its statuses relative to the current month, so the labels track the clock.
 const L = "en-US";
@@ -387,5 +392,32 @@ test.describe("past months", () => {
   test("a project with none says so", async ({ page }) => {
     await openApp(page, "?project=2&tab=status");
     await expect(history(page)).toContainText("No earlier months yet.");
+  });
+});
+
+test.describe("health follows what is submitted", () => {
+  const header = (page: Page) =>
+    page.locator('[data-feature="workspace.header"]');
+
+  test("submitting moves the header's health; back to draft moves it back", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=2&tab=status");
+    await expect(header(page).locator(".pt-health")).toContainText("Late");
+    const c = card(page, M);
+    await c
+      .getByRole("radiogroup", { name: "RAG" })
+      .getByText("Red", { exact: true })
+      .click();
+    await c.getByRole("textbox", { name: "Key update" }).fill("Late again");
+    await c.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByText("Status submitted")).toBeVisible();
+    await expect(header(page).locator(".pt-rag")).toContainText(
+      `Red · ${monthShort(M, today, L)}`,
+    );
+    await c.getByRole("button", { name: "Back to draft" }).click();
+    await expect(page.getByText("Status back to draft")).toBeVisible();
+    await expect(header(page).locator(".pt-health")).toContainText("Late");
+    await expect(header(page).locator(".pt-rag")).toHaveCount(0);
   });
 });
