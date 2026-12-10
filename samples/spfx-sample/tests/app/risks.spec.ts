@@ -376,28 +376,39 @@ test.describe("mitigations", () => {
     await expect(rowOf(page, "Content not ready")).toContainText("2");
   });
 
-  test("Escape and Cancel close only the form, and focus goes back", async ({
-    page,
-  }) => {
-    await openApp(page, "?project=1&tab=risks");
-    await open(page, "Content not ready");
-    const add = section(page).getByRole("button", { name: "Add mitigation" });
-    const form = page.getByRole("dialog", { name: "New mitigation for R-02" });
+  for (const [skin, query] of [
+    ["Fluent", ""],
+    ["shadcn", "&showcase=1&skin=shadcn"],
+  ] as const)
+    test(`Escape and Cancel close only the form, and focus goes back (${skin})`, async ({
+      page,
+    }) => {
+      await openApp(page, `?project=1&tab=risks${query}`);
+      await table(page)
+        .getByRole("button", { name: "Content not ready" })
+        .click();
+      // Page-wide: each skin draws its own panel.
+      const mitigations = page.getByRole("region", { name: "Mitigations" });
+      await expect(mitigations).toBeVisible();
+      const add = mitigations.getByRole("button", { name: "Add mitigation" });
+      const form = page.getByRole("dialog", {
+        name: "New mitigation for R-02",
+      });
 
-    await add.click();
-    await expect.poll(() => focusIn(form)).toBe(true);
-    await page.keyboard.press("Escape");
-    await expect(form).toHaveCount(0);
-    await expect(section(page)).toBeVisible();
-    await expect(add).toBeFocused();
+      await add.click();
+      await expect.poll(() => focusIn(form)).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(form).toHaveCount(0);
+      await expect(mitigations).toBeVisible();
+      await expect(add).toBeFocused();
 
-    await add.click();
-    await expect.poll(() => focusIn(form)).toBe(true);
-    await form.getByRole("button", { name: "Cancel" }).click();
-    await expect(form).toHaveCount(0);
-    await expect(section(page)).toBeVisible();
-    await expect(add).toBeFocused();
-  });
+      await add.click();
+      await expect.poll(() => focusIn(form)).toBe(true);
+      await form.getByRole("button", { name: "Cancel" }).click();
+      await expect(form).toHaveCount(0);
+      await expect(mitigations).toBeVisible();
+      await expect(add).toBeFocused();
+    });
 
   test("editing a mitigation saves it and returns focus to its row", async ({
     page,

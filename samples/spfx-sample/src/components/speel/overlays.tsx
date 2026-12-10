@@ -164,6 +164,19 @@ function useWarnIfUnnamed(kind: string, p: DialogProps): void {
  * The surface's name: the visible title, else `ariaLabel` for screen readers only. Radix
  * requires a title element, so an unnamed surface keeps an empty, hidden one.
  */
+/**
+ * Whether an "outside" interaction landed in another dialog — a surface stacked over this
+ * one, such as a form opened from a panel. That surface is portaled outside this one's DOM
+ * and outside its React tree, so Radix reports a press inside it as outside this surface,
+ * and a click on its Cancel would close both. Only the surface it lands in may react.
+ */
+function inAnotherDialog(e: Event): boolean {
+  const original = (e as CustomEvent<{ originalEvent?: Event }>).detail
+    ?.originalEvent;
+  const target = (original?.target ?? e.target) as Element | null;
+  return Boolean(target?.closest?.('[role="dialog"], [role="alertdialog"]'));
+}
+
 const titleText = (p: DialogProps): string => p.title ?? p.ariaLabel ?? "";
 const titleHidden = (p: DialogProps): boolean => p.title === undefined;
 
@@ -223,7 +236,7 @@ export function ShadDialog(p: DialogProps): ReactElement {
           }
         }}
         onInteractOutside={(e) => {
-          if (p.blocking) e.preventDefault();
+          if (p.blocking || inAnotherDialog(e)) e.preventDefault();
         }}
         onEscapeKeyDown={(e) => {
           if (p.blocking) e.preventDefault();
@@ -366,7 +379,7 @@ export function ShadDrawer(p: DrawerProps): ReactElement {
         className="speel-shadcn flex flex-col gap-0 p-0 sm:max-w-none"
         style={{ width, maxWidth }}
         onInteractOutside={(e) => {
-          if (p.blocking) e.preventDefault();
+          if (p.blocking || inAnotherDialog(e)) e.preventDefault();
         }}
         onEscapeKeyDown={(e) => {
           if (p.blocking) e.preventDefault();
