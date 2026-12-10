@@ -163,9 +163,13 @@ export const APP_CSS = `
 .pt-task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .pt-coin { display: inline-flex; }
 
-.pt-panel-body { display: grid; gap: 16px; padding-top: 16px; }
+/* One column no wider than the panel: a wide table inside scrolls itself, rather than pushing the
+   head actions and its own last columns past the panel edge. */
+.pt-panel-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px; }
 .pt-panel-head { display: flex; align-items: center; gap: 8px; }
 .pt-comments { display: grid; gap: 12px; border-top: 1px solid ${t.border}; padding-top: 16px; }
+/* A titled section of a panel (a risk's mitigations): ruled off like comments, one bounded column. */
+.pt-panel-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border-top: 1px solid ${t.border}; padding-top: 16px; }
 .pt-comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .pt-comment { display: flex; align-items: flex-start; gap: 12px; }
 .pt-comment-main { min-width: 0; display: grid; gap: 4px; }

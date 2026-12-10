@@ -128,7 +128,7 @@ export const RiskMitigations: React.FC<{
 
   const today = new Date();
   return (
-    <section className="pt-comments" aria-labelledby={headingId}>
+    <section className="pt-panel-section" aria-labelledby={headingId}>
       <h3 id={headingId} className="pt-card-title">
         Mitigations
       </h3>

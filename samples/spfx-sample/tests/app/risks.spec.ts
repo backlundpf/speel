@@ -229,6 +229,34 @@ test.describe("risk panel", () => {
     expect(await pending(page)).toBe(false);
   });
 
+  test("the panel's content fits it: head actions and the mitigations table stay inside", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Vendor delays");
+    await expect(
+      panel(page).getByRole("region", { name: "Mitigations" }),
+    ).toContainText("Weekly vendor check-in");
+    const right = async (l: Locator) =>
+      (await l.boundingBox())!.x + (await l.boundingBox())!.width;
+    const edge = await right(panel(page));
+    expect(
+      await right(
+        panel(page).getByRole("button", { name: "More risk actions" }),
+      ),
+    ).toBeLessThanOrEqual(edge);
+    const overflow = await panel(page).evaluate(
+      (p) =>
+        Math.max(
+          ...[...p.querySelectorAll("*")].map(
+            (e) => e.getBoundingClientRect().right,
+          ),
+        ) - p.getBoundingClientRect().right,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
   test("Cancel on the Close form closes it, and the risk stays open", async ({
     page,
   }) => {
