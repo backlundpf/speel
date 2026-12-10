@@ -13,12 +13,17 @@ import {
 } from "./reportMonths";
 import { useMonthlyReports } from "./useMonthlyReports";
 import { useReportView } from "./useReportView";
+import { useReportActions } from "./useReportActions";
 
 /** One month: its header, who has submitted, and its pack. */
 const ReportMonth: React.FC<{
   rows: readonly MonthlyReport[];
   today: Date;
-}> = ({ rows, today }) => {
+  /** Re-reads the reports after a finalise or reopen. */
+  reloadReports: () => Promise<void>;
+  /** Where focus goes after a finalise or reopen. */
+  focusHeading: () => void;
+}> = ({ rows, today, reloadReports, focusHeading }) => {
   const ui = useSpeelUI();
   const [{ month: asked }, setUrl] = useUrlState({ month: urlString() });
   const months = offeredMonths(today, rows);
@@ -38,6 +43,17 @@ const ReportMonth: React.FC<{
     openMonths(today, finalisedSet(rows)),
   );
   const { view, failed, reload } = useReportView(month, report, state);
+  const { actions, notes } = useReportActions({
+    month,
+    state,
+    today,
+    missing: view?.progress?.missing ?? null,
+    onDone: async () => {
+      await reloadReports();
+      reload();
+      focusHeading();
+    },
+  });
 
   return (
     <>
@@ -48,7 +64,10 @@ const ReportMonth: React.FC<{
         state={state}
         report={report}
         today={today}
-      />
+        actions={actions}
+      >
+        {notes}
+      </ReportHeader>
       {failed && !view ? (
         <div className="pt-empty">
           <p className="pt-prose">Could not load the report.</p>
@@ -77,6 +96,7 @@ export const ReportsScreen: React.FC = () => {
   const reports = useMonthlyReports();
   const [today] = React.useState(() => new Date());
   const [retrying, setRetrying] = React.useState(false);
+  const heading = React.useRef<HTMLHeadingElement>(null);
 
   let body: React.ReactNode;
   if (!reports.rows) body = <ui.Spinner label="Loading reports…" />;
@@ -96,11 +116,21 @@ export const ReportsScreen: React.FC = () => {
         />
       </div>
     );
-  else body = <ReportMonth rows={reports.rows} today={today} />;
+  else
+    body = (
+      <ReportMonth
+        rows={reports.rows}
+        today={today}
+        reloadReports={reports.reload}
+        focusHeading={() => heading.current?.focus()}
+      />
+    );
 
   return (
     <div className="pt-stack">
-      <h2 className="pt-title">Reports</h2>
+      <h2 ref={heading} tabIndex={-1} className="pt-title pt-focus-target">
+        Reports
+      </h2>
       {body}
     </div>
   );
