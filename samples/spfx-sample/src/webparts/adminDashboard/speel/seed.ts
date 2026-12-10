@@ -9,6 +9,10 @@ import { Milestone, type MilestoneStatus } from "../../../entities/Milestone";
 import { Risk } from "../../../entities/Risk";
 import { Mitigation } from "../../../entities/Mitigation";
 import type { MitigationStatus, RiskLevel } from "../../../entities/riskValues";
+import { ProjectStatus } from "../../../entities/ProjectStatus";
+import { RAG_VALUES } from "../../../entities/statusValues";
+import { addMonths, monthKey } from "../../../app/status/months";
+import { statusTitle } from "../../../app/status/statusRules";
 
 // People-field slots (Owner / Reviewers), filled from the people in the site's
 // Members group in order (repeating when it has fewer than five), or the
@@ -151,6 +155,34 @@ const MILESTONE_SEEDS: {
     Significant: false,
   },
   { Title: "Launch", Status: "Planned", plannedDaysOut: 45, Significant: true },
+];
+
+/** Every seeded project's last two months, submitted (RAG cycling by project). The e2e checks
+ *  the carry-forward against last month's issues and next steps. */
+const STATUS_SEEDS: {
+  monthsBack: number;
+  PercentComplete: number;
+  KeyUpdate: string;
+  Progress: string;
+  Issues: string;
+  NextSteps: string;
+}[] = [
+  {
+    monthsBack: 2,
+    PercentComplete: 30,
+    KeyUpdate: "Scope agreed with the sponsor",
+    Progress: "Requirements gathered and signed off",
+    Issues: "Vendor contract still in review",
+    NextSteps: "Start the build",
+  },
+  {
+    monthsBack: 1,
+    PercentComplete: 45,
+    KeyUpdate: "Build under way",
+    Progress: "First increment demonstrated",
+    Issues: "Waiting on vendor sign-off",
+    NextSteps: "Finish the build",
+  },
 ];
 
 /** Every seeded project's risks, one per rating band, each with its mitigations. */
@@ -437,6 +469,49 @@ export function buildSeed(
         await ctx.saveChangesAsync();
       }
       console.log(`  added ${added.length} risk(s) with their mitigations.`);
+
+      // 6. Monthly statuses for each seeded project that has none yet: its last two months
+      // submitted, and — on the first seeded project — a draft for this month.
+      const withStatuses = new Set(
+        (await ctx.statuses.toArrayAsync()).map((x) => x.ProjectId),
+      );
+      const thisMonth = monthKey(new Date());
+      let statusCount = 0;
+      for (const p of await ctx.projects.toArrayAsync()) {
+        if (!p.Title || !seededTitles.has(p.Title) || p.Id == null) continue;
+        if (withStatuses.has(p.Id)) continue;
+        const index = PROJECTS.findIndex((s) => s.Title === p.Title);
+        for (const seed of STATUS_SEEDS) {
+          const month = addMonths(thisMonth, -seed.monthsBack);
+          const st = new ProjectStatus();
+          st.Title = statusTitle(p.Title, month);
+          st.Month = month;
+          st.State = "Submitted";
+          st.Rag = RAG_VALUES[(index + seed.monthsBack) % RAG_VALUES.length]!;
+          st.PercentComplete = seed.PercentComplete;
+          st.KeyUpdate = seed.KeyUpdate;
+          st.Progress = seed.Progress;
+          st.Issues = seed.Issues;
+          st.NextSteps = seed.NextSteps;
+          st.ProjectId = p.Id;
+          ctx.statuses.add(st);
+          statusCount++;
+        }
+        if (index === 0) {
+          const draft = new ProjectStatus();
+          draft.Title = statusTitle(p.Title, thisMonth);
+          draft.Month = thisMonth;
+          draft.State = "Draft";
+          draft.PercentComplete = 50;
+          draft.Issues = "Waiting on vendor sign-off";
+          draft.NextSteps = "Finish the build";
+          draft.ProjectId = p.Id;
+          ctx.statuses.add(draft);
+          statusCount++;
+        }
+      }
+      await ctx.saveChangesAsync();
+      console.log(`  added ${statusCount} monthly status(es).`);
     } finally {
       console.groupEnd();
     }
