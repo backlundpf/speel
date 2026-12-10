@@ -463,12 +463,26 @@ export const FEATURES: readonly FeatureEntry[] = [
         api: "@JsonShape, @JsonField and @MultiJsonField (a finalised month's sections)",
       },
       { pkg: "@speel/react", api: "SpeelTable items mode over a JSON shape" },
-      { pkg: "@speel/react", api: "exportXlsx" },
+      {
+        pkg: "@speel/react",
+        api: "exportXlsx through the table handle (the export on the heading row)",
+      },
     ],
     docs: [
       "packages/speel-core/docs/shapes.md",
       "packages/speel-react/docs/tables.md",
       "packages/speel-react/docs/table-export.md",
     ],
+  },
+  {
+    id: "report.print",
+    title: "The printed monthly pack (a React portal into a print window)",
+    capabilities: [
+      {
+        pkg: "@speel/core",
+        api: "plain print layout rendered from the frozen ReportSnapshot (Json shapes)",
+      },
+    ],
+    docs: ["packages/speel-core/docs/shapes.md"],
   },
 ];

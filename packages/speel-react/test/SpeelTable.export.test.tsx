@@ -159,6 +159,20 @@ describe("SpeelTable CSV export", () => {
     expect(lines()).toHaveLength(13);
   });
 
+  it("takes its file name from the handle", () => {
+    const ref = createRef<SpeelTableHandle>();
+    wrap(
+      <SpeelTable
+        of={Task}
+        items={many}
+        ref={ref}
+        columns={[{ key: "Title" }]}
+      />,
+    );
+    ref.current!.exportCsv({ fileNamePrefix: "tasks" });
+    expect(written?.name).toMatch(/^tasks-/);
+  });
+
   it("CSV omits an export:false column (header and cells)", () => {
     wrap(
       <SpeelTable

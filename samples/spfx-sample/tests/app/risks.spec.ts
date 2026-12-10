@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { historyAdded, openApp, trackHistory } from "./harness";
+import { historyAdded, openApp, pending, trackHistory } from "./harness";
 
 const table = (page: Page) => page.locator('[data-feature="risks.table"]');
 const rowOf = (page: Page, text: string) =>
@@ -20,14 +20,6 @@ const flip = (page: Page, key: Switch, value: unknown = true) =>
       ] = v;
     },
     [key, value] as const,
-  );
-const pending = (page: Page) =>
-  page.evaluate(() =>
-    (
-      window as unknown as {
-        __ctx: { changeTracker: { hasChanges(): boolean } };
-      }
-    ).__ctx.changeTracker.hasChanges(),
   );
 /** Mitigations still stored for a risk. */
 const mitigationsOf = (page: Page, riskId: number) =>

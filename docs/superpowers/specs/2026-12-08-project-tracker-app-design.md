@@ -291,9 +291,9 @@ Several branches, one after another, each its own spec→plan cycle against this
      — **done** (#143)
    - 3b. Monthly status — [design](2026-12-09-tracker-3b-status-design.md), approved.
      — **done** (#144)
-   - 3c. Reports — [design](2026-12-09-tracker-3c-reports-design.md), approved.
+   - 3c. Reports — [design](2026-12-09-tracker-3c-reports-design.md), approved. — **done**
      - 3c-i. Reports screen, finalise and reopen — **done**
-     - 3c-ii. Print layout
+     - 3c-ii. Print layout — **done**
 
 4. Access: customer groups and folders, customer read-only experience, My Work
 5. Templates, preferences, caching polish
@@ -333,6 +333,13 @@ unconditionally, and a JSON shape has none, so a table over a shape crashed. It 
 rows by `getRowKey`, else by position, and its props accept a shape class (a changeset rides
 the branch). No new direct Fluent imports: the report's badges reuse `RagBadge`,
 `RatingBadge` and `HealthBadge`.
+
+3c-ii (print) needed one more: a section's Excel export sat in `SpeelTable`'s own toolbar, a
+row of its own above the column headers, and the table's handle could not name the file
+without the prop that adds that row. The handle's `exportCsv`, `exportXlsx` and `print` now
+take the props' options (a changeset rides the branch), so the export sits on the section
+heading's row. The print window itself uses no adapter, skin or Fluent at all: plain elements
+and one stylesheet, the same from either skin.
 
 ## Constraints
 

@@ -72,8 +72,14 @@ SharePoint Framework 1.22, React 17, Fluent UI v8.
   tab. Below come the pack's seven sections — the executive summary as tiles, then project
   summaries, project detail (in the print layout), the risk register with each risk's trend
   against the last finalised month, mitigations, significant milestones and next month's
-  tasks; each table exports to Excel. A month not yet final is a live preview; a finalised
-  month shows only what was frozen, whatever has changed since.
+  tasks; each table exports to Excel from the button beside its heading. A month not yet
+  final is a live preview; a finalised month shows only what was frozen, whatever has changed
+  since.
+  - **Print** opens the whole pack in a window of its own — plain black on white, no
+    SharePoint or skin, a page per section and per project — with **Print / Save as PDF**.
+    Any month but a finalised one prints with a "Draft preview — not finalised" watermark.
+    The browser must allow pop-ups for the site; leaving Reports, or choosing another month,
+    closes the window.
   - **Finalise** (Report Managers only) asks first — naming the open projects with no
     submitted status, which read "No status submitted" — then freezes the pack and locks the
     month's submitted statuses (drafts are left alone). A finalise that fails part-way shows

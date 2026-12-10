@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openApp } from "./harness";
+import { openApp, pending } from "./harness";
 import { addMonths, monthKey, monthName } from "../../src/app/status/months";
 
 // The fixture: Intranet refresh (1) submitted M-2 and M-1 (status 2 is M-1), Vendor audit (2)
@@ -67,19 +67,6 @@ const seed = (page: Page, list: string, row: Record<string, unknown>) =>
       ).__provider.seedRow({ kind: "title", value: l }, r),
     [list, row] as const,
   );
-/** Whether the app's context holds unsaved changes, property edits included. */
-const pending = (page: Page) =>
-  page.evaluate(() => {
-    const t = (
-      window as unknown as {
-        __ctx: {
-          changeTracker: { detectChanges(): void; hasChanges(): boolean };
-        };
-      }
-    ).__ctx.changeTracker;
-    t.detectChanges();
-    return t.hasChanges();
-  });
 
 const header = (page: Page) => page.locator('[data-feature="reports.month"]');
 const pill = (page: Page) => header(page).locator(".pt-pill");
