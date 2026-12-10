@@ -298,7 +298,7 @@ export const FEATURES: readonly FeatureEntry[] = [
       { pkg: "@speel/react", api: "SpeelPanel, SpeelForm view ⇄ edit" },
       {
         pkg: "@speel/core",
-        api: "DbSet.clone + update(copy): Close in a form, rolled back on failure",
+        api: "DbSet.clone as a form draft + createScope: Close in a one-question form",
       },
       {
         pkg: "@speel/core",

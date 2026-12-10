@@ -17,7 +17,7 @@ import { RatingBadge } from "./RatingBadge";
 import { rating, riskId } from "./rating";
 import { riskFormSections } from "./riskForm";
 import { deleteRiskAsync } from "./deleteRisk";
-import { reopenRiskAsync, startOfToday } from "./closeRisk";
+import { closeRiskAsync, reopenRiskAsync, startOfToday } from "./closeRisk";
 
 /** The panel header already shows the title, so view mode leaves it out, as it does every
  *  field with nothing recorded. */
@@ -72,12 +72,23 @@ export const RiskPanel: React.FC<{
     const draft = db.set(Risk).clone(r);
     draft.IsOpen = false;
     draft.ClosedDate = startOfToday();
+    // A one-question form, not an edit of the risk: "create" mode, so Cancel closes it (an
+    // edit-mode surface's Cancel drops back to a read-only view). The draft only collects the
+    // date; the save goes through a scope, like Reopen, then the panel's risk is re-read.
     const { action } = await showForm({
       surface: "modal",
       title: `Close ${riskId(r.Id ?? 0)}`,
       entity: draft,
-      mode: "edit",
+      mode: "create",
       fields: ["ClosedDate"],
+      onSubmit: async (d) => {
+        await closeRiskAsync(db, r.Id ?? 0, (d as Risk).ClosedDate);
+        try {
+          await db.entry(r).reload();
+        } catch {
+          // Closed; the list reload that follows shows it either way.
+        }
+      },
     });
     if (action === "submit") {
       toast.success("Risk closed");

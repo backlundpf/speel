@@ -224,7 +224,25 @@ test.describe("risk panel", () => {
     await form.getByRole("button", { name: "Save" }).click();
     await expect(form.getByRole("alert").first()).toBeVisible();
     await form.getByRole("button", { name: "Cancel" }).click();
+    await expect(form).toHaveCount(0);
     await expect(panel(page).locator(".pt-pill").first()).toHaveText("Open");
+    expect(await pending(page)).toBe(false);
+  });
+
+  test("Cancel on the Close form closes it, and the risk stays open", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Content not ready");
+    const closeRisk = panel(page).getByRole("button", { name: "Close risk" });
+    await closeRisk.click();
+    const form = page.getByRole("dialog", { name: "Close R-02" });
+    await expect(form).toBeAttached();
+    await form.getByRole("button", { name: "Cancel" }).click();
+    // Not a read-only "Closed date" view of a risk that was never closed.
+    await expect(form).toHaveCount(0);
+    await expect(panel(page).locator(".pt-pill").first()).toHaveText("Open");
+    await expect(closeRisk).toBeFocused();
     expect(await pending(page)).toBe(false);
   });
 
@@ -373,6 +391,35 @@ test.describe("mitigations", () => {
       "Done",
     );
     await expect(edit).toBeFocused();
+  });
+
+  test("Cancel on an edit leaves the mitigation as it was, and focus returns to its row", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Vendor delays");
+    const edit = mRow(page, "Penalty clause in the contract").getByRole(
+      "button",
+      { name: "Edit mitigation: Transfer" },
+    );
+    await edit.click();
+    const form = page.getByRole("dialog", { name: /^Edit: / });
+    await expect.poll(() => focusIn(form)).toBe(true);
+    await form.getByRole("combobox", { name: "Status" }).click();
+    await page.getByRole("option", { name: "Done" }).click();
+    // An edit surface's Cancel reverts to its view (the library's edit-in-place); Close ends it.
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await form
+      .getByRole("button", { name: "Close", exact: true })
+      .last()
+      .click();
+    await expect(form).toHaveCount(0);
+    await expect(section(page)).toBeVisible();
+    await expect(edit).toBeFocused();
+    await expect(mRow(page, "Penalty clause in the contract")).toContainText(
+      "Not started",
+    );
+    expect(await pending(page)).toBe(false);
   });
 
   test("deleting a mitigation removes it, and its overdue flag", async ({

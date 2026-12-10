@@ -2,7 +2,8 @@ import { test, expect } from "./fixtures/auth.fixtures";
 import type { Locator, Page } from "@playwright/test";
 import { ProjectDashboardPage } from "./pages/projectDashboard.page";
 
-test.use({ viewport: { width: 1600, height: 1000 } });
+// A missing control fails the step in 30s rather than hanging until the test times out.
+test.use({ viewport: { width: 1600, height: 1000 }, actionTimeout: 30_000 });
 
 /**
  * Live coverage of a risk's life on a real SharePoint site: raised on a seeded project's
@@ -49,6 +50,8 @@ async function deleteRisk(
   dash: ProjectDashboardPage,
   title: string,
 ): Promise<void> {
+  // A failed step can leave a form or panel open over the navigation.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
   await openProjectRisks(page, dash);
   const row = risksTable(page).getByRole("row").filter({ hasText: title });
   if ((await row.count()) === 0) return;
@@ -93,7 +96,10 @@ test("a risk is raised, mitigated, found in the register, closed and deleted", a
       .getByRole("radiogroup", { name: "Strategy" })
       .getByRole("textbox")
       .fill("Run a pilot");
-    await dash.fillText(mForm, "Action plan", "Pilot with one team");
+    // A multiline field: a textarea, which the page object's text helper does not reach.
+    await mForm
+      .getByRole("textbox", { name: /^Action plan/ })
+      .fill("Pilot with one team");
     await mForm.getByRole("button", { name: "Save" }).click();
     await expect(dash.toast("Mitigation added")).toBeVisible({
       timeout: 30_000,

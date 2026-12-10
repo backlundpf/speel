@@ -71,7 +71,8 @@ export const RiskMitigations: React.FC<{
   };
 
   // The modal returns focus to the control that opened it (Add mitigation, a row's Edit) as it
-  // closes; the tests hold it to that.
+  // closes — except after an edit's Cancel has reverted it to its view, when the surface's form
+  // has remounted and focus is lost. So an edit puts focus back on its opener itself.
   const add = async (): Promise<void> => {
     const draft = Object.assign(new Mitigation(), {
       Risk: risk,
@@ -90,6 +91,10 @@ export const RiskMitigations: React.FC<{
     }
   };
   const edit = async (m: Mitigation): Promise<void> => {
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const { action } = await showForm({
       surface: "modal",
       title: `Edit: ${m.Strategy ?? "mitigation"}`,
@@ -101,6 +106,11 @@ export const RiskMitigations: React.FC<{
       toast.success("Mitigation saved");
       changed();
     }
+    // After the surface's own restore has run (or not).
+    requestAnimationFrame(() => {
+      if (opener?.isConnected && !opener.contains(document.activeElement))
+        opener.focus();
+    });
   };
   const remove = async (m: Mitigation): Promise<void> => {
     const deleted = await confirmDelete({
