@@ -165,7 +165,7 @@ Existing entities stay and are extended; new ones are added through migrations (
 | TaskComment (TaskComments)                  | keep         | Task                                                                                                                                                         | no                  |
 | ProjectArtifact (ProjectArtifacts, library) | keep         | Project                                                                                                                                                      | yes (folder)        |
 | Milestone (Milestones)                      | new          | Project, PlannedDate, ForecastDate, ActualDate, Status, Significant                                                                                          | yes (folder)        |
-| Risk (Risks)                                | new          | Project, RiskId (R-nn), Description, Likelihood, Impact, Owner, IsOpen; Rating computed                                                                      | no                  |
+| Risk (Risks)                                | new          | Project, Description, Likelihood, Impact, Owner, IsOpen, ClosedDate; Rating and ID (R-nn) computed                                                           | no                  |
 | Mitigation (Mitigations)                    | new          | Risk, Strategy, ActionPlan, Owner, DueDate, Status                                                                                                           | no                  |
 | ProjectStatus (ProjectStatuses)             | new          | Project, Month, Rag, PercentComplete, KeyUpdate, Progress, Issues, NextSteps, State (Draft/Submitted/Locked)                                                 | yes, once submitted |
 | MonthlyReport (MonthlyReports)              | new          | Month, State (Finalising/Finalised/Reopened), FinalisedBy/At, one Json field per section (Summary, Risks, Mitigations, Milestones, Tasks); see the 3c design | no                  |
@@ -288,6 +288,7 @@ Several branches, one after another, each its own spec→plan cycle against this
 3. Risks + mitigations, Status entries, Reports (finalise, snapshot, print layout), split into
    three branches built in order. The three designs ride on `feat/tracker-risks`:
    - 3a. Risks and mitigations — [design](2026-12-09-tracker-3a-risks-design.md), approved.
+     — **done**
    - 3b. Monthly status — [design](2026-12-09-tracker-3b-status-design.md), approved.
    - 3c. Reports — [design](2026-12-09-tracker-3c-reports-design.md), approved.
 
@@ -303,20 +304,27 @@ the serve started only after asking.
 The app may use Fluent v8 components directly where `@speel/react`'s adapter has no primitive.
 Each such use is listed here, to be folded into the adapter (both skins) at a later stage:
 
-| Primitive                   | Used for                                       | Interim                             |
-| --------------------------- | ---------------------------------------------- | ----------------------------------- |
-| NavTabs (Fluent `Pivot`)    | workspace sections; app nav once My Work ships | Fluent Pivot in both skins          |
-| Avatar / Persona            | owner, assignees, team, comments               | Fluent Persona in both skins        |
-| Badge                       | status pill, health badge, counts              | app-level component on theme tokens |
-| Icon (Fluent `FontIcon`)    | health glyphs, file types, empty states        | Fluent icon font in both skins      |
-| Skeleton (Fluent `Shimmer`) | loading states that keep the layout            | Fluent Shimmer, or `ui.Spinner`     |
+| Primitive                   | Used for                                              | Interim                             |
+| --------------------------- | ----------------------------------------------------- | ----------------------------------- |
+| NavTabs (Fluent `Pivot`)    | workspace sections; app nav once My Work ships        | Fluent Pivot in both skins          |
+| Avatar / Persona            | owner, assignees, team, comments                      | Fluent Persona in both skins        |
+| Badge                       | status pill, health badge, counts                     | app-level component on theme tokens |
+| Icon (Fluent `FontIcon`)    | health glyphs, rating bands, file types, empty states | Fluent icon font in both skins      |
+| Skeleton (Fluent `Shimmer`) | loading states that keep the layout                   | Fluent Shimmer, or `ui.Spinner`     |
 
 As built by the styling pass (2026-12-09): Pivot (`ProjectWorkspace`), Persona (`PersonaName`)
-and FontIcon (`HealthBadge`, `FilesTab`) are the only direct Fluent imports under `src/app/`;
+and FontIcon (`HealthBadge`, `FilesTab`, and since 3a `RatingBadge`) are the only direct Fluent
+imports under `src/app/`;
 Badge is app CSS (`.pt-pill`, `.pt-health`, `.pt-count`); Shimmer is not used — loading
 states use `ui.Spinner`. The shadcn skin's `iconFor` map gained the Fluent names the app and
 the table pass (`More`, `ExcelDocument`, `Print`, `Add`, `GroupList`, `GridViewMedium`,
-`BulletedList`, `OpenPane`), authored in `registry/` and synced into the sample.
+`BulletedList`, `OpenPane`, and in 3a `Completed`, `Undo`), authored in `registry/` and synced
+into the sample.
+
+3a (risks) found two gaps outside the adapter: a field's `defaultValue` is applied by nothing
+yet (backlundpf/speel#142), so `Risk.IsOpen` and `Mitigation.Status` default in their field
+initializers; and core's `FakeStorageProvider` joins no person `expand`, so the app loads
+owners with `include`, which both providers honour.
 
 ## Constraints
 

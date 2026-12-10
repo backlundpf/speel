@@ -277,7 +277,7 @@ export const FEATURES: readonly FeatureEntry[] = [
       },
       {
         pkg: "@speel/core",
-        api: "where … in (chunked), expand (person), include (lookup)",
+        api: "where … in (chunked); include (the owner, the project lookup)",
       },
       {
         pkg: "@speel/react",
@@ -337,7 +337,7 @@ export const FEATURES: readonly FeatureEntry[] = [
       { pkg: "@speel/react", api: "exportXlsx, print" },
       {
         pkg: "@speel/core",
-        api: "include (the risk's project, read in chunks); app-side row rule",
+        api: "include through a lookup (the risk's project); app-side row rule",
       },
     ],
     docs: [
@@ -351,7 +351,10 @@ export const FEATURES: readonly FeatureEntry[] = [
     id: "overview.topRisks",
     title: "Top risks on the Overview",
     capabilities: [
-      { pkg: "@speel/core", api: "where (a project's risks) in a Promise.all" },
+      {
+        pkg: "@speel/core",
+        api: "values computed in the app over loaded rows (no stored rating)",
+      },
       { pkg: "@speel/react", api: "ui.Link, ui.Spinner" },
     ],
     docs: ["packages/speel-core/docs/querying.md"],

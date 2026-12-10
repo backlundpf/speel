@@ -24,35 +24,51 @@ SharePoint Framework 1.22, React 17, Fluent UI v8.
 
 ## Using it
 
+- The top navigation has two screens, **Projects** and **Risks**; the current one is
+  underlined.
 - **Projects** lists the portfolio: a toolbar (New project, saved views, Group), then one row
   per project with its status, health, owner and due date. A project's title opens its
   workspace; Back, or the **Projects** breadcrumb, returns to the list.
 - A **project workspace** opens on a header: the title with its status and health, the owner,
   due date, priority and program, **Edit project** (a panel), and a More menu (Copy link,
-  Delete project). Below it are four section tabs, each its own link (arrow keys move between
+  Delete project). Below it are five section tabs, each its own link (arrow keys move between
   them; switching adds no Back step):
   - **Overview**: a summary, not a form — the objective, the details that hold something,
-    task progress by status, the next milestones, and the team.
+    task progress by status, the next milestones, the top three open risks, and the team.
   - **Tasks**: a board by status, or the same tasks as a list. On the board, a filter box
     narrows the cards by title or assignee; each card's More menu moves it (Move to), opens
     it or deletes it, and a card also moves by drag and drop. Opening a task shows a panel:
     its status, Edit and More, the fields that hold something, and its comments.
   - **Milestones**: planned, forecast and actual dates. A Complete milestone needs its actual
     date, and the significant ones feed the monthly report.
+  - **Risks**: the project's risks, open ones by default (Show: Open / All), highest rated
+    first. A risk's rating is Likelihood × Impact (High, Medium or Low), and its ID (`R-07`)
+    comes from the item id — both computed, never stored. Opening a risk shows a panel: its
+    rating and status, Edit, **Close risk** (asks for the closed date) or **Reopen**, and its
+    mitigations — strategy (one of four, or written in), action plan, owner, due date and
+    status, with overdue ones flagged. A mitigation is added or edited in a form over the
+    panel.
   - **Files**: the project's documents, uploaded into folders.
-- Deleting a project also deletes its tasks, comments, milestones and files into the site
-  recycle bin. The project goes last: if one of them cannot be deleted (a locked file, say),
+- **Risks** is the portfolio risk register: the open risks on open projects (Planning, Active
+  or On Hold), highest rated first, with each risk's project, rating, owner, mitigations and
+  next mitigation due. It has saved views, groups by project or owner, exports to Excel and
+  prints. A risk opens the same panel; its project link opens that project's Risks tab.
+- Deleting a project also deletes its tasks, comments, milestones, risks, mitigations and files
+  into the site recycle bin. The project goes last: if one of them cannot be deleted (a locked file, say),
   the project stays, and deleting it again finishes the job.
 
 The URL carries the place, so any of it can be linked:
 
-| Parameter  | Meaning                                                                   |
-| ---------- | ------------------------------------------------------------------------- |
-| `project`  | the open project's id; absent = the portfolio                             |
-| `tab`      | the workspace section: `tasks`, `milestones`, `files` (absent = Overview) |
-| `tasks`    | `list` shows the tasks as a table (absent = board)                        |
-| `g`        | the portfolio's grouping: `status`, `owner`, `program`                    |
-| `showcase` | `1` turns the showcase layer on (see below)                               |
+| Parameter  | Meaning                                                                            |
+| ---------- | ---------------------------------------------------------------------------------- |
+| `project`  | the open project's id; absent = the portfolio                                      |
+| `view`     | the screen: `risks` opens the register (absent = Projects)                         |
+| `tab`      | the workspace section: `tasks`, `milestones`, `risks`, `files` (absent = Overview) |
+| `tasks`    | `list` shows the tasks as a table (absent = board)                                 |
+| `risks`    | `all` shows a project's closed risks too (absent = open only)                      |
+| `g`        | the portfolio's grouping: `status`, `owner`, `program`                             |
+| `rg`       | the register's grouping: `project`, `owner`                                        |
+| `showcase` | `1` turns the showcase layer on (see below)                                        |
 
 ## Running it
 
@@ -64,8 +80,9 @@ npm run dev          # Tailwind + heft serve; open a page with ?debugManifestsFi
 Schema changes go through migrations: change the model in
 `src/speel/ProjectDashboardContext.ts` or `src/entities/`, run `npm run migrations:add -- <Name>`,
 commit the generated files, and apply from the Admin page. On the Admin page,
-`window.pd.seed()` creates demo programs, customers and projects, each with tasks and
-milestones; it is safe to re-run.
+`window.pd.seed()` creates demo programs, customers and projects, each with tasks,
+milestones, and three risks with their mitigations; it is safe to re-run. Risks and
+mitigations need the `AddRisks` migration.
 
 ## Layout
 
