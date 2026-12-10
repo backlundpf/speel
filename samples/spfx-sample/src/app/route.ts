@@ -5,7 +5,7 @@ export const VIEWS: readonly View[] = ["projects", "risks"];
 
 /** A project workspace's sections, as named in the URL's `tab` parameter. */
 export type WorkspaceTab =
-  "overview" | "tasks" | "milestones" | "risks" | "files";
+  "overview" | "tasks" | "milestones" | "risks" | "files" | "status";
 
 /** The workspace's sections in navigation order. */
 export const WORKSPACE_TABS: readonly { tab: WorkspaceTab; label: string }[] = [
@@ -14,6 +14,7 @@ export const WORKSPACE_TABS: readonly { tab: WorkspaceTab; label: string }[] = [
   { tab: "milestones", label: "Milestones" },
   { tab: "risks", label: "Risks" },
   { tab: "files", label: "Files" },
+  { tab: "status", label: "Status" },
 ];
 
 /** Where the app is: one screen, optionally one project (on the Projects screen only), and —
