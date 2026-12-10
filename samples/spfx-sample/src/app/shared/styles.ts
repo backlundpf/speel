@@ -130,6 +130,16 @@ export const APP_CSS = `
 }
 
 .pt-section-toolbar { margin-bottom: 16px; }
+
+/* The monthly report: a section is a heading over its table (never a card), one bounded column. */
+.pt-report-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pt-tiles {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px;
+  margin: 0;
+}
+.pt-tile { border: 1px solid ${t.border}; border-radius: 4px; padding: 12px; display: grid; gap: 4px; }
+.pt-tile > dt { margin: 0; }
+.pt-tile-value { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; }
 .pt-filter { width: 240px; max-width: 100%; }
 .pt-toggles { display: flex; gap: 4px; }
 .pt-toggle { display: inline-flex; border-radius: 4px; box-shadow: inset 0 -2px 0 transparent; }
