@@ -8,6 +8,7 @@ import { errMsg } from "../shared/errors";
 import { useOpenMonths } from "../status/finalisedMonths";
 import { latestBefore } from "../status/statusRules";
 import { StatusMonthCard } from "../status/StatusMonthCard";
+import { PastMonths } from "../status/PastMonths";
 
 /**
  * A project's monthly statuses: a card per open month, newest first — Start, or the status
@@ -55,20 +56,23 @@ export const StatusTab: React.FC<{
   if (!statuses || !months) return <ui.Spinner label="Loading status…" />;
 
   return (
-    <div data-feature="status.month" className="pt-stack">
-      {months.map((month, i) => (
-        <StatusMonthCard
-          key={month}
-          project={project}
-          month={month}
-          status={statuses.find((s) => s.Month === month) ?? null}
-          previous={latestBefore(statuses, month)}
-          tasks={tasks}
-          milestones={milestones}
-          emphasis={i === 0}
-          onChanged={reload}
-        />
-      ))}
+    <div className="pt-stack">
+      <div data-feature="status.month" className="pt-stack">
+        {months.map((month, i) => (
+          <StatusMonthCard
+            key={month}
+            project={project}
+            month={month}
+            status={statuses.find((s) => s.Month === month) ?? null}
+            previous={latestBefore(statuses, month)}
+            tasks={tasks}
+            milestones={milestones}
+            emphasis={i === 0}
+            onChanged={reload}
+          />
+        ))}
+      </div>
+      <PastMonths rows={statuses} open={months} />
     </div>
   );
 };

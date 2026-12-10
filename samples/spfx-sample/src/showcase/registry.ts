@@ -359,4 +359,47 @@ export const FEATURES: readonly FeatureEntry[] = [
     ],
     docs: ["packages/speel-core/docs/querying.md"],
   },
+  {
+    id: "status.month",
+    title: "Monthly status: start, submit, back to draft",
+    capabilities: [
+      {
+        pkg: "@speel/core",
+        api: "decorator entity: required only to submit (state-dependent required), a validations rule on Month",
+      },
+      {
+        pkg: "@speel/react",
+        api: "SpeelForm custom actions over EntityForm: form.setFieldValue, then submit",
+      },
+      {
+        pkg: "@speel/react",
+        api: "form rollback: a failed save leaves the typing and nothing pending",
+      },
+      {
+        pkg: "@speel/core",
+        api: "createScope + anyAsync: one status per project per month, checked before Start",
+      },
+    ],
+    docs: [
+      "packages/speel-core/docs/modeling.md",
+      "packages/speel-react/docs/forms.md",
+      "packages/speel-core/docs/scopes.md",
+      "packages/speel-core/docs/querying.md",
+    ],
+  },
+  {
+    id: "status.history",
+    title: "Past months",
+    capabilities: [
+      { pkg: "@speel/react", api: "SpeelTable items mode" },
+      {
+        pkg: "@speel/react",
+        api: "showForm view mode with allowEdit: false (read-only panel)",
+      },
+    ],
+    docs: [
+      "packages/speel-react/docs/tables.md",
+      "packages/speel-react/docs/surfaces.md",
+    ],
+  },
 ];
