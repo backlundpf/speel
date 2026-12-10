@@ -254,3 +254,31 @@ test("the Finalise confirm lists the missing projects as a bulleted list, in eit
     ).toBe("disc");
   }
 });
+
+test("a section's export sits beside its title, and the table right under it, in either skin", async ({
+  page,
+}) => {
+  for (const skin of ["", "&showcase=1&skin=shadcn"]) {
+    await openApp(page, `?view=reports${skin}`);
+    for (const title of ["Project summaries", "Risk register"]) {
+      const s = section(page, title);
+      const heading = s.getByRole("heading", { name: title });
+      const exportButton = s.getByRole("button", { name: "Export Excel" });
+      // Fluent's header cells are columnheaders; the shadcn table's are <th>.
+      const header = s.locator('[role="columnheader"], th').first();
+      await expect(header).toBeVisible();
+      const [h, b, c] = await Promise.all([
+        heading.boundingBox(),
+        exportButton.boundingBox(),
+        header.boundingBox(),
+      ]);
+      // One row: the export's middle is level with the title's.
+      expect(
+        Math.abs(b!.y + b!.height / 2 - (h!.y + h!.height / 2)),
+      ).toBeLessThan(4);
+      expect(b!.x).toBeGreaterThan(h!.x + h!.width);
+      // No band between them: the column headers start close under the title.
+      expect(c!.y - (h!.y + h!.height)).toBeLessThan(40);
+    }
+  }
+});
