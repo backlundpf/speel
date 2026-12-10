@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { historyAdded, openApp, trackHistory } from "./harness";
+import { addMonths, monthKey, monthShort } from "../../src/app/status/months";
+
+// The fixture's statuses sit relative to the current month.
+const today = new Date();
+const M = monthKey(today);
+const short = (key: string) => monthShort(key, today, "en-US");
+const monthStatus = `${short(M)} status`;
 
 test("the default view lists open projects and leaves completed ones out", async ({
   page,
@@ -26,6 +33,8 @@ test("an overdue project reads Late", async ({ page }) => {
   await openApp(page, "");
   const row = page.getByRole("row").filter({ hasText: "Vendor audit" });
   await expect(row.getByText("Late", { exact: true })).toBeVisible();
+  // Its only status is a draft: health is the schedule's, and says so.
+  await expect(row).toContainText("· schedule");
 });
 
 test("a link to a project that does not exist opens the portfolio, and Back leaves", async ({
@@ -310,7 +319,7 @@ test.describe("portfolio layout", () => {
   const table = (page: import("@playwright/test").Page) =>
     page.locator('[data-feature="portfolio.table"]');
 
-  test("shows Title, Status, Health, Owner, Program, Due Date and Budget, in that order", async ({
+  test("shows Title, Status, Health, the month's status, Owner, Program, Due Date and Budget, in that order", async ({
     page,
   }) => {
     await openApp(page, "");
@@ -324,6 +333,7 @@ test.describe("portfolio layout", () => {
       "Title",
       "Status",
       "Health",
+      monthStatus,
       "Owner",
       "Program",
       "Due Date",
@@ -345,8 +355,53 @@ test.describe("portfolio layout", () => {
     await openApp(page, "");
     const row = rowOf(page, "Intranet refresh");
     await expect(row.locator(".pt-pill")).toHaveText("Active");
-    await expect(row.locator(".pt-health")).toContainText("On track");
+    // Health is the latest submitted status's RAG and month.
+    await expect(row.locator(".pt-rag")).toContainText(
+      `Yellow · ${short(addMonths(M, -1))}`,
+    );
+    await expect(row.locator(".pt-health")).toHaveCount(0);
     await expect(row.getByRole("button", { name: "View" })).toHaveCount(0);
+  });
+
+  /** A row's cell under the month-status column. */
+  const monthCell = async (
+    page: import("@playwright/test").Page,
+    title: string,
+  ) => {
+    const headers = (
+      await table(page).getByRole("columnheader").allInnerTexts()
+    ).map((h) => h.replace(/[^\p{L}\p{N} ]/gu, "").trim());
+    return rowOf(page, title)
+      .getByRole("gridcell")
+      .nth(headers.indexOf(monthStatus));
+  };
+
+  test("the month's status says who still owes one", async ({ page }) => {
+    await openApp(page, "");
+    await expect(table(page).getByText("Vendor audit")).toBeVisible();
+    await expect(await monthCell(page, "Intranet refresh")).toHaveText("None");
+    await expect(await monthCell(page, "Vendor audit")).toHaveText("Draft");
+    // A project that is not open owes nothing.
+    await page.getByRole("button", { name: /Open projects/ }).click();
+    await page.getByRole("menuitemcheckbox", { name: "All projects" }).click();
+    await expect(table(page).getByText("Legacy archive")).toBeVisible();
+    await expect(await monthCell(page, "Legacy archive")).toHaveText("—");
+  });
+
+  test("a status started in the workspace shows back on the portfolio", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    await table(page).getByText("Intranet refresh").click();
+    await page.getByRole("tab", { name: "Status" }).click();
+    await page
+      .getByRole("button", { name: /^Start .* status$/ })
+      .first()
+      .click();
+    await expect(page.getByText("Status started")).toBeVisible();
+    await page.goBack();
+    await expect(table(page).getByText("Vendor audit")).toBeVisible();
+    await expect(await monthCell(page, "Intranet refresh")).toHaveText("Draft");
   });
 
   test("the Group menu folds the rows and says so in the URL", async ({
