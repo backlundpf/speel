@@ -123,7 +123,6 @@ export function useReportActions(i: {
           <ui.Button
             text={i.state === "Finalising" ? "Finalise again" : "Finalise"}
             appearance="primary"
-            iconName="Lock"
             disabled={!allowed || busy}
             onClick={() => void finalise()}
           />
