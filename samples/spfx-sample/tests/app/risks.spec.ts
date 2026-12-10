@@ -160,3 +160,111 @@ test.describe("workspace Risks tab", () => {
     expect(await pending(page)).toBe(false);
   });
 });
+
+test.describe("risk panel", () => {
+  const panel = (page: Page) => page.locator(".ms-Panel-main");
+  const open = async (page: Page, title: string) => {
+    await table(page).getByRole("button", { name: title }).click();
+    await expect(
+      panel(page).locator('[data-feature="risk.panel"]'),
+    ).toBeVisible();
+  };
+
+  test("a risk's title opens it beside the register", async ({ page }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Vendor delays");
+    await expect(panel(page)).toContainText("R-01 · Vendor delays");
+    await expect(panel(page).locator(".pt-rating")).toContainText("High");
+    await expect(panel(page).locator(".pt-pill").first()).toHaveText("Open");
+  });
+
+  test("Edit changes the risk, and its rating follows", async ({ page }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Vendor delays");
+    await panel(page).getByRole("button", { name: "Edit" }).click();
+    await choose(panel(page), "Impact", "Low");
+    await panel(page).getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Risk saved")).toBeVisible();
+    await expect(panel(page).locator(".pt-rating")).toContainText("Medium");
+    await expect(
+      rowOf(page, "Vendor delays").locator(".pt-rating"),
+    ).toContainText("Medium");
+  });
+
+  test("Close asks for the closed date, then the risk leaves the Open view", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Content not ready");
+    await panel(page).getByRole("button", { name: "Close risk" }).click();
+    const form = page.getByRole("dialog", { name: "Close R-02" });
+    // Pre-filled with today, and required (the field's name carries the required mark).
+    const date = form.getByRole("combobox", { name: /^Closed date/ });
+    await expect(date).toContainText(String(new Date().getFullYear()));
+    await expect(date).toHaveAccessibleName("Closed date *");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Risk closed")).toBeVisible();
+    await expect(panel(page).locator(".pt-pill").first()).toHaveText("Closed");
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    await expect(rowOf(page, "Content not ready")).toHaveCount(0);
+  });
+
+  test("a Close that fails leaves the risk open, with nothing pending", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Content not ready");
+    await flip(page, "failUpdates");
+    await panel(page).getByRole("button", { name: "Close risk" }).click();
+    const form = page.getByRole("dialog", { name: "Close R-02" });
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form.getByRole("alert").first()).toBeVisible();
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await expect(panel(page).locator(".pt-pill").first()).toHaveText("Open");
+    expect(await pending(page)).toBe(false);
+  });
+
+  test("Reopen opens a closed risk and clears its closed date", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks&risks=all");
+    await open(page, "Budget overrun");
+    await expect(panel(page)).toContainText("Closed date");
+    await panel(page).getByRole("button", { name: "Reopen" }).click();
+    await expect(page.getByText("Risk reopened")).toBeVisible();
+    await expect(panel(page).locator(".pt-pill").first()).toHaveText("Open");
+    await expect(panel(page)).not.toContainText("Closed date");
+    await expect(rowOf(page, "Budget overrun")).toContainText("Open");
+  });
+
+  test("a Reopen that fails says so and leaves the risk closed", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks&risks=all");
+    await open(page, "Budget overrun");
+    await flip(page, "failUpdates");
+    await panel(page).getByRole("button", { name: "Reopen" }).click();
+    await expect(page.getByText("Could not reopen the risk")).toBeVisible();
+    await expect(panel(page).locator(".pt-pill").first()).toHaveText("Closed");
+    expect(await pending(page)).toBe(false);
+  });
+
+  test("More › Delete risk deletes it and closes the panel", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await open(page, "Content not ready");
+    await panel(page)
+      .getByRole("button", { name: "More risk actions" })
+      .click();
+    await page.getByRole("menuitem", { name: "Delete risk" }).click();
+    await page
+      .getByRole("dialog", { name: "Delete risk?" })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.getByText("Risk deleted")).toBeVisible();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(rowOf(page, "Content not ready")).toHaveCount(0);
+  });
+});

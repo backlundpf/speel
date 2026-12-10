@@ -13,6 +13,7 @@ import { useRisks } from "../risks/useRisks";
 import { RISK_SECTIONS, riskFormSections } from "../risks/riskForm";
 import { deleteRiskAsync } from "../risks/deleteRisk";
 import { riskId } from "../risks/rating";
+import { RiskPanel } from "../risks/RiskPanel";
 import {
   idColumn,
   mitigationsColumn,
@@ -25,16 +26,13 @@ import {
 type Show = "open" | "all";
 
 /** A project's risk register: open risks by default, highest rated first. */
-export const RisksTab: React.FC<{
-  project: Project;
-  /** Opens the risk panel; absent, the title is plain text. */
-  onOpen?: (r: Risk) => void;
-}> = ({ project, onOpen }) => {
+export const RisksTab: React.FC<{ project: Project }> = ({ project }) => {
   const ui = useSpeelUI();
   const { showForm, toast } = useOverlays();
   const confirmDelete = useConfirmDelete();
   const projectId = project.Id ?? 0;
   const { rows, mitigationsOf, reload } = useRisks(projectId);
+  const [open, setOpen] = React.useState<Risk | null>(null);
   // Which risks, not where the user is: a toggled pair, kept in the URL (replace).
   const [{ risks: showParam }, setShow] = useUrlState({ risks: urlString() });
   const show: Show = showParam === "all" ? "all" : "open";
@@ -120,7 +118,7 @@ export const RisksTab: React.FC<{
         search={{ placeholder: "Search risks" }}
         columns={(r) => [
           idColumn,
-          onOpen ? titleColumn(ui, onOpen) : r.Title,
+          titleColumn(ui, setOpen),
           ratingColumn,
           r.Likelihood,
           r.Impact,
@@ -137,6 +135,11 @@ export const RisksTab: React.FC<{
             ? "No risks yet — add one."
             : "No open risks — add one, or show All."
         }
+      />
+      <RiskPanel
+        risk={open}
+        onClose={() => setOpen(null)}
+        onChanged={() => void reload()}
       />
     </div>
   );

@@ -291,4 +291,29 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-react/docs/table-columns.md",
     ],
   },
+  {
+    id: "risk.panel",
+    title: "Risk detail: close, reopen, mitigations",
+    capabilities: [
+      { pkg: "@speel/react", api: "SpeelPanel, SpeelForm view ⇄ edit" },
+      {
+        pkg: "@speel/core",
+        api: "DbSet.clone + update(copy): Close in a form, rolled back on failure",
+      },
+      {
+        pkg: "@speel/core",
+        api: "createScope + entry().reload(): Reopen with nothing left pending",
+      },
+      {
+        pkg: "@speel/core",
+        api: "conditional required (Closed date once closed)",
+      },
+    ],
+    docs: [
+      "packages/speel-react/docs/surfaces.md",
+      "packages/speel-react/docs/forms.md",
+      "packages/speel-core/docs/entities.md",
+      "packages/speel-core/docs/scopes.md",
+    ],
+  },
 ];

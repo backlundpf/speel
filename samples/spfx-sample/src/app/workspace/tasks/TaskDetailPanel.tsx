@@ -5,6 +5,7 @@ import type { Tasks } from "../../../entities/Tasks";
 import { filledFields } from "../../shared/fields";
 import { StatusPill } from "../../shared/StatusPill";
 import { useConfirmDelete } from "../../shared/useConfirmDelete";
+import { useInlineEdit } from "../../shared/useInlineEdit";
 import { TASK_SECTIONS } from "./taskForm";
 import { TaskComments } from "./TaskComments";
 import { deleteTaskAsync } from "./deleteTask";
@@ -35,41 +36,10 @@ export const TaskDetailPanel: React.FC<{
   const ui = useSpeelUI();
   const { toast } = useOverlays();
   const confirmDelete = useConfirmDelete();
-  const [mode, setMode] = React.useState<"view" | "edit">("view");
+  const { mode, edit, backToView, formArea, editButton } = useInlineEdit(task);
   const [moreOpen, setMoreOpen] = React.useState(false);
   // Bumped after a save: the entity changed in place, so the header and view re-read it.
   const [version, setVersion] = React.useState(0);
-  React.useEffect(() => setMode("view"), [task]);
-
-  // The app switches view and edit, so it places focus too: into the form's first field on
-  // Edit, back onto Edit after Save or Cancel (the button it was on is gone by then).
-  const formArea = React.useRef<HTMLDivElement>(null);
-  const editButton = React.useRef<HTMLSpanElement>(null);
-  const focusOnView = React.useRef(false);
-  React.useEffect(() => {
-    if (mode === "view") {
-      if (!focusOnView.current) return undefined;
-      focusOnView.current = false;
-      editButton.current?.querySelector("button")?.focus();
-      return undefined;
-    }
-    // The form renders its fields a frame or two after it mounts.
-    let frame = 0;
-    let tries = 0;
-    const focusFirst = (): void => {
-      const field = formArea.current?.querySelector<HTMLElement>(
-        "input:not([type=hidden]):not([disabled]), textarea:not([disabled]), [role=combobox]",
-      );
-      if (field) field.focus();
-      else if (++tries < 30) frame = requestAnimationFrame(focusFirst);
-    };
-    focusFirst();
-    return () => cancelAnimationFrame(frame);
-  }, [mode]);
-  const backToView = (): void => {
-    focusOnView.current = true;
-    setMode("view");
-  };
 
   const remove = async (t: Tasks): Promise<void> => {
     const deleted = await confirmDelete({
@@ -106,7 +76,7 @@ export const TaskDetailPanel: React.FC<{
                     text="Edit"
                     iconName="Edit"
                     appearance="secondary"
-                    onClick={() => setMode("edit")}
+                    onClick={edit}
                   />
                 </span>
               )}
