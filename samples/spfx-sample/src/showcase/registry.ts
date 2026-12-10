@@ -402,4 +402,22 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-react/docs/surfaces.md",
     ],
   },
+  {
+    id: "overview.latestStatus",
+    title: "Latest status and reported health",
+    capabilities: [
+      {
+        pkg: "@speel/core",
+        api: "values computed in the app over loaded rows (health is never stored)",
+      },
+      {
+        pkg: "@speel/core",
+        api: "include of a reference (each status with its project)",
+      },
+    ],
+    docs: [
+      "packages/speel-core/docs/querying.md",
+      "packages/speel-core/docs/loading.md",
+    ],
+  },
 ];
