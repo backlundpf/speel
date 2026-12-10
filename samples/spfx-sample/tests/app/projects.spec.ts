@@ -319,7 +319,7 @@ test.describe("portfolio layout", () => {
   const table = (page: import("@playwright/test").Page) =>
     page.locator('[data-feature="portfolio.table"]');
 
-  test("shows Title, Status, Health, the month's status, Owner, Program, Due Date and Budget, in that order", async ({
+  test("shows Title, Status, Health, the month's status, Owner, Due Date and Budget, in that order", async ({
     page,
   }) => {
     await openApp(page, "");
@@ -335,7 +335,6 @@ test.describe("portfolio layout", () => {
       "Health",
       monthStatus,
       "Owner",
-      "Program",
       "Due Date",
       "Budget",
     ];
@@ -343,6 +342,8 @@ test.describe("portfolio layout", () => {
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(headers).not.toContain("Priority");
+    // Off by default so the view fits a laptop; the column chooser brings it back.
+    expect(headers).not.toContain("Program");
     expect(headers).not.toContain("Description");
   });
 

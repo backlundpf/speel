@@ -97,6 +97,35 @@ test("the risk register fits a 894px column, scrolling its table rather than the
   expect(w.overflow).toBeLessThanOrEqual(0);
 });
 
+// The portfolio's default view must not scroll sideways on a laptop: Budget, the last default
+// column, would sit past the edge. Both skins, since their header buttons differ in width.
+for (const skin of ["fluent", "shadcn"] as const) {
+  test(`the portfolio's default view fits a 894px column (${skin})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1094, height: 900 });
+    await openApp(
+      page,
+      `?host=page&w=894${skin === "shadcn" ? "&showcase=1&skin=shadcn" : ""}`,
+    );
+    const table = page.locator('[data-feature="portfolio.table"]');
+    await expect(table.getByText("Vendor audit")).toBeVisible();
+    // How far the table scrolls sideways: its scroller's overflow. A cell whose text is cut
+    // off with an ellipsis overflows too, but it doesn't scroll, so it doesn't count.
+    const inner = await table.evaluate((root) =>
+      Math.max(
+        0,
+        ...[root, ...root.querySelectorAll("*")]
+          .filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowX))
+          .map((e) => e.scrollWidth - e.clientWidth),
+      ),
+    );
+    expect(inner).toBeLessThanOrEqual(0);
+    const w = await widths(page);
+    expect(w.overflow).toBeLessThanOrEqual(0);
+  });
+}
+
 test("the Status tab fits a 894px column, with its past months", async ({
   page,
 }) => {
