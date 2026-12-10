@@ -75,6 +75,7 @@ test.describe("workspace Risks tab", () => {
       "Milestones",
       "Risks",
       "Files",
+      "Status",
     ]);
     await expect(
       page.getByRole("tab", { name: "Risks", selected: true }),
