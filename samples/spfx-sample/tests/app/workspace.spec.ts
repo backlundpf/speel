@@ -324,3 +324,18 @@ test.describe("overview", () => {
     await expect(card(page, "About")).toContainText("A faster home page");
   });
 });
+
+test("the breadcrumb back to Projects leaves the project's section settings behind", async ({
+  page,
+}) => {
+  await openApp(page, "?project=1&tab=tasks&tasks=list");
+  await expect(
+    page.getByRole("heading", { name: "Intranet refresh", level: 2 }),
+  ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Projects", exact: true })
+    .click();
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
+  await expect(page).not.toHaveURL(/tasks=list/);
+});

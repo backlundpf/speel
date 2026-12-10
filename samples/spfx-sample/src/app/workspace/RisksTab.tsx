@@ -32,7 +32,7 @@ export const RisksTab: React.FC<{ project: Project }> = ({ project }) => {
   const { showForm, toast } = useOverlays();
   const confirmDelete = useConfirmDelete();
   const projectId = project.Id ?? 0;
-  const { rows, mitigationsOf, reload } = useRisks(projectId);
+  const { rows, mitigationsOf, reload, failed } = useRisks(projectId);
   const [open, setOpen] = React.useState<Risk | null>(null);
   // Which risks, not where the user is: a toggled pair, kept in the URL (replace).
   const [{ risks: showParam }, setShow] = useUrlState({ risks: urlString() });
@@ -71,14 +71,14 @@ export const RisksTab: React.FC<{ project: Project }> = ({ project }) => {
     }
   };
   const remove = async (r: Risk): Promise<void> => {
-    const deleted = await confirmDelete({
+    await confirmDelete({
       title: "Delete risk?",
       message: `"${riskId(r.Id ?? 0)} ${r.Title ?? ""}" and its mitigations go to the site recycle bin.`,
       label: "Deleting risk…",
       run: (scope) => deleteRiskAsync(scope, r.Id ?? 0),
       done: "Risk deleted",
+      attempted: () => void reload(),
     });
-    if (deleted) void reload();
   };
 
   if (!rows) return <ui.Spinner label="Loading risks…" />;
@@ -132,9 +132,11 @@ export const RisksTab: React.FC<{ project: Project }> = ({ project }) => {
           onDelete: (r) => void remove(r),
         }}
         emptyMessage={
-          show === "all"
-            ? "No risks yet — add one."
-            : "No open risks — add one, or show All."
+          failed
+            ? "Could not load risks."
+            : show === "all"
+              ? "No risks yet — add one."
+              : "No open risks — add one, or show All."
         }
       />
       <RiskPanel

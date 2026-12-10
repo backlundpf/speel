@@ -15,9 +15,14 @@ import { useConfirmDelete } from "../shared/useConfirmDelete";
 import { useInlineEdit } from "../shared/useInlineEdit";
 import { RatingBadge } from "./RatingBadge";
 import { rating, riskId } from "./rating";
-import { riskFormSections } from "./riskForm";
+import { missingRequired, riskFormSections } from "./riskForm";
 import { deleteRiskAsync } from "./deleteRisk";
-import { closeRiskAsync, reopenRiskAsync, startOfToday } from "./closeRisk";
+import {
+  closeRiskAsync,
+  reopenRiskAsync,
+  startOfToday,
+  type ClosePatch,
+} from "./closeRisk";
 
 /** The panel header already shows the title, so view mode leaves it out, as it does every
  *  field with nothing recorded. */
@@ -57,6 +62,7 @@ export const RiskPanel: React.FC<{
     onChanged();
   };
 
+  const [sectionsKey, setSectionsKey] = React.useState(0);
   const alive = React.useRef(true);
   React.useEffect(
     () => () => {
@@ -65,24 +71,27 @@ export const RiskPanel: React.FC<{
     [],
   );
 
-  // Close is a copy of the risk, closed as of today, in a form that asks only for the date.
-  // The form applies the copy to the risk when it saves and puts it back if the save fails;
-  // Cancel touches nothing.
+  // Close is a copy of the risk, closed as of today, in a one-question form: "create" mode, so
+  // Cancel closes it (an edit-mode surface's Cancel drops back to a read-only view). The copy
+  // only collects the answers; the save goes through a scope, like Reopen, then the panel's
+  // risk is re-read. A risk edited outside the app may lack a required field the save checks:
+  // the form asks for those too, rather than refusing over a field it does not show.
   const close = async (r: Risk): Promise<void> => {
     const draft = db.set(Risk).clone(r);
     draft.IsOpen = false;
     draft.ClosedDate = startOfToday();
-    // A one-question form, not an edit of the risk: "create" mode, so Cancel closes it (an
-    // edit-mode surface's Cancel drops back to a read-only view). The draft only collects the
-    // date; the save goes through a scope, like Reopen, then the panel's risk is re-read.
+    const missing = missingRequired(r);
     const { action } = await showForm({
       surface: "modal",
       title: `Close ${riskId(r.Id ?? 0)}`,
       entity: draft,
       mode: "create",
-      fields: ["ClosedDate"],
+      fields: [...missing, "ClosedDate"],
       onSubmit: async (d) => {
-        await closeRiskAsync(db, r.Id ?? 0, (d as Risk).ClosedDate);
+        const answered = d as Risk;
+        const patch: ClosePatch = { ClosedDate: answered.ClosedDate };
+        for (const f of missing) Object.assign(patch, { [f]: answered[f] });
+        await closeRiskAsync(db, r.Id ?? 0, patch);
         try {
           await db.entry(r).reload();
         } catch {
@@ -130,11 +139,14 @@ export const RiskPanel: React.FC<{
       label: "Deleting risk…",
       run: (scope) => deleteRiskAsync(scope, r.Id ?? 0),
       done: "Risk deleted",
+      // Its mitigations go in a save of their own, first: even a failed delete may have
+      // taken some, so the list and the panel's sections re-read.
+      attempted: () => {
+        onChanged();
+        setSectionsKey((k) => k + 1);
+      },
     });
-    if (deleted) {
-      onClose();
-      onChanged();
-    }
+    if (deleted) onClose();
   };
 
   const title = risk
@@ -237,7 +249,7 @@ export const RiskPanel: React.FC<{
               <p className="pt-meta">Nothing else recorded yet.</p>
             )}
           </div>
-          {children?.(risk)}
+          <React.Fragment key={sectionsKey}>{children?.(risk)}</React.Fragment>
         </div>
       )}
     </SpeelPanel>

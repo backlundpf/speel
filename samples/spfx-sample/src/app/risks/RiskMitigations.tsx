@@ -46,16 +46,20 @@ export const RiskMitigations: React.FC<{
     [],
   );
 
+  const latest = React.useRef(0);
   const load = React.useCallback(async (): Promise<void> => {
+    const run = ++latest.current;
     try {
       const found = await db
         .set(Mitigation)
         .where((m) => m.RiskId.eq(id))
         .include((m) => m.Owner)
         .toArrayAsync();
-      if (alive.current) setRows([...found].sort(byDue));
+      // A slower, older load never overwrites a newer one.
+      if (alive.current && run === latest.current)
+        setRows([...found].sort(byDue));
     } catch (e) {
-      if (alive.current) {
+      if (alive.current && run === latest.current) {
         toast.error(errMsg(e), { title: "Could not load mitigations" });
         setRows((r) => r ?? []);
       }
@@ -113,7 +117,7 @@ export const RiskMitigations: React.FC<{
     });
   };
   const remove = async (m: Mitigation): Promise<void> => {
-    const deleted = await confirmDelete({
+    await confirmDelete({
       title: "Delete mitigation?",
       message: `"${m.Strategy ?? "This mitigation"}" goes to the site recycle bin.`,
       label: "Deleting mitigation…",
@@ -122,8 +126,8 @@ export const RiskMitigations: React.FC<{
         if (row) scope.set(Mitigation).remove(row);
       },
       done: "Mitigation deleted",
+      attempted: changed,
     });
-    if (deleted) changed();
   };
 
   const today = new Date();

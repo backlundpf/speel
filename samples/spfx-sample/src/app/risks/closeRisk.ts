@@ -5,20 +5,28 @@ import { Risk } from "../../entities/Risk";
 export const startOfToday = (now = new Date()): Date =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
+/** What a Close writes: the closed date, plus any required field the risk was missing. */
+export type ClosePatch = Partial<
+  Pick<Risk, "Title" | "Likelihood" | "Impact">
+> & {
+  ClosedDate: Date | null;
+};
+
 /**
- * Closes a risk on `closedDate`, through a scope of its own, so a close that fails leaves
- * nothing pending on the shared context. Throws if the risk is gone.
+ * Closes a risk on `patch.ClosedDate` (also writing whatever else `patch` carries), through a
+ * scope of its own, so a close that fails leaves nothing pending on the shared context. Throws
+ * if the risk is gone.
  */
 export async function closeRiskAsync(
   db: DbContext,
   riskId: number,
-  closedDate: Date | null,
+  patch: ClosePatch,
 ): Promise<void> {
   const scope = db.createScope();
   const risk = await scope.set(Risk).findAsync(riskId);
   if (!risk) throw new Error("This risk no longer exists.");
+  Object.assign(risk, patch);
   risk.IsOpen = false;
-  risk.ClosedDate = closedDate;
   await scope.saveChangesAsync();
 }
 

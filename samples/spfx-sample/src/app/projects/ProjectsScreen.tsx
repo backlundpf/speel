@@ -109,8 +109,9 @@ const Portfolio: React.FC = () => {
       reload();
     }
   };
-  // Deleting asks first, and takes the project's tasks, milestones, risks and files with it in one
-  // scoped save; the project goes last, only once all of them have.
+  // Deleting asks first, and takes the project's tasks, milestones, risks and files with it,
+  // through a scope, in saves from the bottom up; the project goes last, only once all of them
+  // have.
   const removeProject = async (p: Project): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete project?",

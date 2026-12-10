@@ -108,3 +108,53 @@ test("a project in a register link is dropped without a Back step", async ({
   await expect(page).toHaveURL(/view=risks/);
   expect(await historyAdded(page)).toBe(0);
 });
+
+test("a risk with no open/closed value counts as open, as it does on its project", async ({
+  page,
+}) => {
+  await openApp(page, "");
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        __provider: { seedRow: (list: object, row: object) => number };
+      }
+    ).__provider.seedRow(
+      { kind: "title", value: "Risks" },
+      {
+        Title: "Status unset",
+        Likelihood: "Low",
+        Impact: "Low",
+        IsOpen: null,
+        ProjectId: 1,
+      },
+    ),
+  );
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: "Risks" })
+    .click();
+  await expect(rowOf(page, "Status unset")).toHaveCount(1);
+});
+
+test("the main navigation and a register link leave a project's section settings behind", async ({
+  page,
+}) => {
+  await openApp(page, "?project=2&tab=risks&risks=all");
+  await expect(
+    page.locator('[data-feature="risks.table"]').getByText("Missing contracts"),
+  ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: "Risks" })
+    .click();
+  await expect(rowOf(page, "Vendor delays")).toHaveCount(1);
+  await expect(page).not.toHaveURL(/risks=all/);
+  await rowOf(page, "Vendor delays")
+    .getByRole("link", { name: "Intranet refresh" })
+    .click();
+  await expect(page).not.toHaveURL(/risks=all/);
+  await expect(
+    page.getByRole("group", { name: "Show" }).locator(".pt-toggle[data-on]"),
+  ).toHaveText("Open");
+});

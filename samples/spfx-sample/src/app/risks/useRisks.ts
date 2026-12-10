@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { DbContext } from "@speel/core";
+import { or, type DbContext } from "@speel/core";
 import { useOverlays, useSpeelContext } from "@speel/react";
 import { Risk } from "../../entities/Risk";
 import { Mitigation } from "../../entities/Mitigation";
@@ -15,6 +15,8 @@ export interface RiskRows {
   mitigationsOf: (r: Risk) => readonly Mitigation[];
   /** Re-reads; the old rows stay on screen until the new ones land. */
   reload: () => Promise<void>;
+  /** The last load failed: what is shown (perhaps nothing) is not the list. */
+  failed: boolean;
 }
 
 const NONE: readonly Mitigation[] = [];
@@ -40,7 +42,9 @@ export async function loadRisksAsync(
           .toArrayAsync()
       : (
           await base
-            .where((r) => r.IsOpen.isTrue())
+            // No value counts as open, as it does on the project's Risks tab: a risk added
+            // outside the app may have none (the column has no default).
+            .where((r) => or(r.IsOpen.isTrue(), r.IsOpen.isNull()))
             .include((r) => r.Owner)
             .include((r) => r.Project)
             .toArrayAsync()
@@ -70,6 +74,7 @@ export function useRisks(projectId?: number): RiskRows {
     risks: Risk[];
     mitigations: Map<number, Mitigation[]>;
   } | null>(null);
+  const [failed, setFailed] = React.useState(false);
   const alive = React.useRef(true);
   const latest = React.useRef(0);
   React.useEffect(
@@ -84,11 +89,15 @@ export function useRisks(projectId?: number): RiskRows {
     try {
       const next = await loadRisksAsync(db, projectId);
       // A slower, older load never overwrites a newer one.
-      if (alive.current && run === latest.current) setState(next);
+      if (alive.current && run === latest.current) {
+        setState(next);
+        setFailed(false);
+      }
     } catch (e) {
       if (alive.current && run === latest.current) {
         toast.error(errMsg(e), { title: "Could not load risks" });
         setState((s) => s ?? { risks: [], mitigations: new Map() });
+        setFailed(true);
       }
     }
   }, [db, projectId]);
@@ -101,5 +110,5 @@ export function useRisks(projectId?: number): RiskRows {
     (r: Risk) => (r.Id ? state?.mitigations.get(r.Id) : undefined) ?? NONE,
     [state],
   );
-  return { rows: state?.risks ?? null, mitigationsOf, reload };
+  return { rows: state?.risks ?? null, mitigationsOf, reload, failed };
 }

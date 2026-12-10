@@ -42,7 +42,7 @@ const isGrouping = (g: string | null): g is Grouping =>
 export const RisksScreen: React.FC = () => {
   const ui = useSpeelUI();
   const [, navigate] = useAppRoute();
-  const { rows, mitigationsOf, reload } = useRisks();
+  const { rows, mitigationsOf, reload, failed } = useRisks();
   const views = useAppTableViews("rk", DEFAULT_VIEWS);
   const [{ rg }, setGroup] = useUrlState({ rg: urlString() });
   const grouping: Grouping = isGrouping(rg) ? rg : "none";
@@ -122,7 +122,9 @@ export const RisksScreen: React.FC = () => {
           nextDueColumn(mitigationsOf, today),
         ]}
         rowActions={{ onView: setOpen }}
-        emptyMessage="No open risks on open projects."
+        emptyMessage={
+          failed ? "Could not load risks." : "No open risks on open projects."
+        }
       />
       <RiskPanel
         risk={open}

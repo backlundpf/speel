@@ -51,6 +51,18 @@ const choose = async (scope: Locator, field: string, option: string) =>
     .getByText(option, { exact: true })
     .click();
 
+/** Adds a row to a list behind the app's back, as an edit outside it would. */
+const seedRow = (page: Page, list: string, row: Record<string, unknown>) =>
+  page.evaluate(
+    ([l, r]) =>
+      (
+        window as unknown as {
+          __provider: { seedRow: (list: object, row: object) => number };
+        }
+      ).__provider.seedRow({ kind: "title", value: l }, r),
+    [list, row] as const,
+  );
+
 test.describe("workspace Risks tab", () => {
   test("sits between Milestones and Files", async ({ page }) => {
     await openApp(page, "?project=1&tab=risks");
@@ -159,6 +171,39 @@ test.describe("workspace Risks tab", () => {
     await expect(page.getByText("Delete failed")).toBeVisible();
     await expect(rowOf(page, "Vendor delays")).toHaveCount(1);
     expect(await pending(page)).toBe(false);
+  });
+
+  test("a risk whose delete fails after its mitigations went shows them gone", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1&tab=risks");
+    await flip(page, "failDeletesIn", "Risks");
+    await rowOf(page, "Vendor delays")
+      .getByRole("button", { name: "Delete" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Delete risk?" })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(page.getByText("Delete failed")).toBeVisible();
+    // The mitigations were deleted first; the list says so rather than showing them.
+    await expect(
+      rowOf(page, "Vendor delays").locator(".pt-health"),
+    ).toHaveCount(0);
+    expect(await mitigationsOf(page, 1)).toBe(0);
+  });
+
+  test("a load that fails says so, rather than that there are none", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1");
+    await expect(
+      page.getByRole("heading", { name: "Intranet refresh", level: 2 }),
+    ).toBeVisible();
+    await flip(page, "readsFail");
+    await page.getByRole("tab", { name: "Risks" }).click();
+    await expect(table(page).getByText("Could not load risks.")).toBeVisible();
+    await expect(table(page).getByText(/^No open risks/)).toHaveCount(0);
   });
 });
 
@@ -272,6 +317,31 @@ test.describe("risk panel", () => {
     await expect(panel(page).locator(".pt-pill").first()).toHaveText("Open");
     await expect(closeRisk).toBeFocused();
     expect(await pending(page)).toBe(false);
+  });
+
+  test("Close also asks for what the risk is missing, so it can be closed", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=2");
+    await expect(
+      page.getByRole("heading", { name: "Vendor audit", level: 2 }),
+    ).toBeVisible();
+    // Edited outside the app: no levels.
+    await seedRow(page, "Risks", {
+      Title: "No levels",
+      IsOpen: true,
+      ProjectId: 2,
+    });
+    await page.getByRole("tab", { name: "Risks" }).click();
+    await open(page, "No levels");
+    await panel(page).getByRole("button", { name: "Close risk" }).click();
+    const form = page.getByRole("dialog", { name: /^Close R-/ });
+    await choose(form, "Likelihood", "Low");
+    await choose(form, "Impact", "Low");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Risk closed")).toBeVisible();
+    await expect(panel(page).locator(".pt-pill").first()).toHaveText("Closed");
+    await expect(panel(page).locator(".pt-rating")).toContainText("Low");
   });
 
   test("Reopen opens a closed risk and clears its closed date", async ({

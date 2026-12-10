@@ -109,8 +109,10 @@ restores now that there are two screens):
 **Workspace Overview:** a "Top risks" card in the right column, showing the three
 highest-rated open risks (or "No open risks") with a link to the Risks tab.
 
-**Cascade:** `deleteProjectAsync` adds risks and their mitigations to its first save (the
-children), before the project.
+**Cascade:** `deleteProjectAsync` deletes bottom up, in three saves on one scope: comments
+and mitigations; then tasks, milestones, risks and files; then the project. SharePoint batches
+are not transactional, so a child that fails keeps its parent (no orphans), and deleting again
+finishes the job.
 
 ## Showcase and docs
 

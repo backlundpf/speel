@@ -1,5 +1,6 @@
 import type { FormSection } from "@speel/react";
 import type { Risk } from "../../entities/Risk";
+import { RISK_LEVELS } from "../../entities/riskValues";
 
 /** The risk form — create, edit and view. The project is implied; Open and Closed date are
  *  set by Close and Reopen, never typed. */
@@ -26,3 +27,21 @@ export const MITIGATION_SECTIONS: FormSection[] = [
     fields: ["Strategy", "ActionPlan", "Owner", "DueDate", "Status"],
   },
 ];
+
+/** The fields a risk must hold to be saved at all — required on the form. */
+type RequiredRiskField = "Title" | "Likelihood" | "Impact";
+
+/**
+ * The required fields `risk` holds no valid value for: a risk edited outside the app. The Close
+ * form asks for these alongside the closed date, since the save checks the whole risk and would
+ * otherwise refuse over a field the form does not show.
+ */
+export function missingRequired(risk: Risk): RequiredRiskField[] {
+  const isLevel = (v: unknown): boolean =>
+    (RISK_LEVELS as readonly unknown[]).includes(v);
+  return [
+    ...(risk.Title?.trim() ? [] : (["Title"] as const)),
+    ...(isLevel(risk.Likelihood) ? [] : (["Likelihood"] as const)),
+    ...(isLevel(risk.Impact) ? [] : (["Impact"] as const)),
+  ];
+}

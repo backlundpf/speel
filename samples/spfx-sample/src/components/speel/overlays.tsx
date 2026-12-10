@@ -161,10 +161,6 @@ function useWarnIfUnnamed(kind: string, p: DialogProps): void {
 }
 
 /**
- * The surface's name: the visible title, else `ariaLabel` for screen readers only. Radix
- * requires a title element, so an unnamed surface keeps an empty, hidden one.
- */
-/**
  * Whether an "outside" interaction landed in another dialog — a surface stacked over this
  * one, such as a form opened from a panel. That surface is portaled outside this one's DOM
  * and outside its React tree, so Radix reports a press inside it as outside this surface,
@@ -177,6 +173,10 @@ function inAnotherDialog(e: Event): boolean {
   return Boolean(target?.closest?.('[role="dialog"], [role="alertdialog"]'));
 }
 
+/**
+ * The surface's name: the visible title, else `ariaLabel` for screen readers only. Radix
+ * requires a title element, so an unnamed surface keeps an empty, hidden one.
+ */
 const titleText = (p: DialogProps): string => p.title ?? p.ariaLabel ?? "";
 const titleHidden = (p: DialogProps): boolean => p.title === undefined;
 
