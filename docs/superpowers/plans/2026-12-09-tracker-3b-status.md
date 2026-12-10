@@ -34,21 +34,21 @@ project per month, % Complete rule, open projects). Layout rules:
 Built on `feat/tracker-risks` as the 3a plan (`docs/superpowers/plans/2026-12-09-tracker-3a-risks.md`)
 names it. Reconcile each item with 3a as built before starting the task that uses it.
 
-| 3a item                                                                                                                                                                      | Used by     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `src/app/projects/openProjects.ts`: `isOpenProject(status)` (`OPEN_PROJECT_STATUSES`)                                                                                        | Task 8      |
-| `src/app/route.ts`: `WorkspaceTab` with `"risks"`; `WORKSPACE_TABS` Overview, Tasks, Milestones, Risks, Files; `View = "projects" \| "risks"`                                | Task 4      |
-| `ProjectWorkspace.tsx`: renders `RisksTab`; the breadcrumb's `hrefWith` clears `risks`                                                                                       | Tasks 4, 7  |
-| `deleteProjectAsync`: risks and mitigations in the **first** save; confirm text "… and its tasks, milestones, risks and files …" in `ProjectsScreen.tsx` and `ProjectWorkspace.tsx` | Task 3      |
-| `tests/app/projects.spec.ts`: the `recordsOf(page, id)` helper returning `{ tasks, milestones, files, comments, risks, mitigations }`                                         | Task 3      |
-| `ProjectsScreen.tsx` Portfolio on `useAppTableViews("pj", DEFAULT_VIEWS)` (`src/app/shared/useAppTableViews.ts`)                                                             | Task 8      |
-| `OverviewTab.tsx`: a `Promise.all` that also loads `Risk`; a right-column "Top risks" card after Next milestones                                                             | Task 7      |
-| `src/app/risks/RatingBadge.tsx` and `.pt-rating` styles: the badge pattern `RagBadge` copies                                                                                 | Task 7      |
-| `tests/app/risks.spec.ts`: asserts the tab list "Overview, Tasks, Milestones, Risks, Files"                                                                                  | Task 4      |
-| `tests/app/appFixture.tsx`: risk seeds and the captured `legacy` project id; `tests/README.md` fixture lines                                                                 | Task 2      |
-| `playwright.config.ts`: `risks` in the e2e `testMatch`; `tests/risks.spec.ts` (live)                                                                                         | Task 9      |
-| `src/showcase/registry.ts` 3a entries; seed `RISK_SEEDS`; parent spec "As built" note naming `RatingBadge`                                                                   | Task 9      |
-| Entity default convention: class initializer, not `defaultValue` (backlundpf/speel#142), as in `Risk.ts`                                                                     | Task 2      |
+| 3a item                                                                                                                                                                             | Used by    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `src/app/projects/openProjects.ts`: `isOpenProject(status)` (`OPEN_PROJECT_STATUSES`)                                                                                               | Task 8     |
+| `src/app/route.ts`: `WorkspaceTab` with `"risks"`; `WORKSPACE_TABS` Overview, Tasks, Milestones, Risks, Files; `View = "projects" \| "risks"`                                       | Task 4     |
+| `ProjectWorkspace.tsx`: renders `RisksTab`; the breadcrumb's `hrefWith` clears `risks`                                                                                              | Tasks 4, 7 |
+| `deleteProjectAsync`: risks and mitigations in the **first** save; confirm text "… and its tasks, milestones, risks and files …" in `ProjectsScreen.tsx` and `ProjectWorkspace.tsx` | Task 3     |
+| `tests/app/projects.spec.ts`: the `recordsOf(page, id)` helper returning `{ tasks, milestones, files, comments, risks, mitigations }`                                               | Task 3     |
+| `ProjectsScreen.tsx` Portfolio on `useAppTableViews("pj", DEFAULT_VIEWS)` (`src/app/shared/useAppTableViews.ts`)                                                                    | Task 8     |
+| `OverviewTab.tsx`: a `Promise.all` that also loads `Risk`; a right-column "Top risks" card after Next milestones                                                                    | Task 7     |
+| `src/app/risks/RatingBadge.tsx` and `.pt-rating` styles: the badge pattern `RagBadge` copies                                                                                        | Task 7     |
+| `tests/app/risks.spec.ts`: asserts the tab list "Overview, Tasks, Milestones, Risks, Files"                                                                                         | Task 4     |
+| `tests/app/appFixture.tsx`: risk seeds and the captured `legacy` project id; `tests/README.md` fixture lines                                                                        | Task 2     |
+| `playwright.config.ts`: `risks` in the e2e `testMatch`; `tests/risks.spec.ts` (live)                                                                                                | Task 9     |
+| `src/showcase/registry.ts` 3a entries; seed `RISK_SEEDS`; parent spec "As built" note naming `RatingBadge`                                                                          | Task 9     |
+| Entity default convention: class initializer, not `defaultValue` (backlundpf/speel#142), as in `Risk.ts`                                                                            | Task 2     |
 
 **Not used:** `useInlineEdit` (the open-month form is always in edit mode, see the calls
 below), `HealthBadge`'s `label` and `projectLink`'s `tab`.
@@ -114,7 +114,7 @@ below), `HealthBadge`'s `label` and `projectLink`'s `tab`.
 - **The schedule fallback** is the existing `HealthBadge` followed by a muted "· schedule".
   The badge's own text stays "Late" / "On track", so the existing exact-text tests keep
   holding.
-- **Latest status card** shows the latest *submitted* status (the health rule), at the top of
+- **Latest status card** shows the latest _submitted_ status (the health rule), at the top of
   the Overview's right column, with an "Open status" link.
 - **The past-months panel** is `showForm` in view mode (`allowEdit: false`), reusing the
   status form's sections.
@@ -295,12 +295,12 @@ below), `HealthBadge`'s `label` and `projectLink`'s `tab`.
   `@/app/status/months`), where M is the current month. Item ids are 1–4 in this order, and
   later tasks rely on them.
 
-  | Id  | Project          | Month | State     | RAG    | %   | Key update                       | Issues                    | Next steps                  |
-  | --- | ---------------- | ----- | --------- | ------ | --- | -------------------------------- | ------------------------- | --------------------------- |
-  | 1   | Intranet refresh | M−2   | Submitted | Green  | 20  | Wireframes signed off            | Content owners not named  | Start the home page build   |
-  | 2   | Intranet refresh | M−1   | Submitted | Yellow | 25  | Build under way; content is late | Content audit is overdue  | Finish the home page build  |
-  | 3   | Vendor audit     | M     | Draft     | —      | 0   | —                                | —                         | —                           |
-  | 4   | Legacy archive   | M−1   | Locked    | Green  | 100 | Archive closed out               | —                         | —                           |
+  | Id  | Project          | Month | State     | RAG    | %   | Key update                       | Issues                   | Next steps                 |
+  | --- | ---------------- | ----- | --------- | ------ | --- | -------------------------------- | ------------------------ | -------------------------- |
+  | 1   | Intranet refresh | M−2   | Submitted | Green  | 20  | Wireframes signed off            | Content owners not named | Start the home page build  |
+  | 2   | Intranet refresh | M−1   | Submitted | Yellow | 25  | Build under way; content is late | Content audit is overdue | Finish the home page build |
+  | 3   | Vendor audit     | M     | Draft     | —      | 0   | —                                | —                        | —                          |
+  | 4   | Legacy archive   | M−1   | Locked    | Green  | 100 | Archive closed out               | —                        | —                          |
 
   Rows 1 and 2 also have Progress ("Wireframes reviewed with the sponsor", "Home page build
   started"). Each Title follows `newStatusValues`.
@@ -467,9 +467,9 @@ below), `HealthBadge`'s `label` and `projectLink`'s `tab`.
   double click saves once.
 - The form's `actions` (a `SpeelAction<EntityForm>[]`):
 
-  | State     | Actions                                                                        |
-  | --------- | ------------------------------------------------------------------------------ |
-  | Draft     | "Submit" (`primary: emphasis`) → `saveAs(ef, "Submitted")`; "Save draft" → `saveAs(ef, "Draft")` |
+  | State     | Actions                                                                                           |
+  | --------- | ------------------------------------------------------------------------------------------------- |
+  | Draft     | "Submit" (`primary: emphasis`) → `saveAs(ef, "Submitted")`; "Save draft" → `saveAs(ef, "Draft")`  |
   | Submitted | "Save" (`primary: emphasis`) → `saveAs(ef, "Submitted")`; "Back to draft" → `saveAs(ef, "Draft")` |
 
 - `onSaved`:
@@ -683,11 +683,11 @@ below), `HealthBadge`'s `label` and `projectLink`'s `tab`.
 
 - Registry entries:
 
-  | `data-feature`          | Capabilities                                                                                                                                                                                               | Docs                                                                                                                                           |
-  | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `status.month`          | decorator entity with state-dependent `required` and a `validations` rule; `SpeelForm` custom `actions` over `EntityForm` (`form.setFieldValue` + `submit`); form rollback; `createScope` + `anyAsync` pre-create check | `speel-core/docs/modeling.md`, `speel-react/docs/forms.md`, `speel-core/docs/scopes.md`, `speel-core/docs/querying.md`                        |
-  | `status.history`        | `SpeelTable` items mode; `showForm` view mode with `allowEdit: false`                                                                                                                                       | `speel-react/docs/tables.md`, `speel-react/docs/surfaces.md`                                                                                   |
-  | `overview.latestStatus` | values computed in the app over loaded rows (health is never stored); `include` of a reference                                                                                                              | `speel-core/docs/querying.md`, `speel-core/docs/loading.md`                                                                                    |
+  | `data-feature`          | Capabilities                                                                                                                                                                                                            | Docs                                                                                                                   |
+  | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+  | `status.month`          | decorator entity with state-dependent `required` and a `validations` rule; `SpeelForm` custom `actions` over `EntityForm` (`form.setFieldValue` + `submit`); form rollback; `createScope` + `anyAsync` pre-create check | `speel-core/docs/modeling.md`, `speel-react/docs/forms.md`, `speel-core/docs/scopes.md`, `speel-core/docs/querying.md` |
+  | `status.history`        | `SpeelTable` items mode; `showForm` view mode with `allowEdit: false`                                                                                                                                                   | `speel-react/docs/tables.md`, `speel-react/docs/surfaces.md`                                                           |
+  | `overview.latestStatus` | values computed in the app over loaded rows (health is never stored); `include` of a reference                                                                                                                          | `speel-core/docs/querying.md`, `speel-core/docs/loading.md`                                                            |
 
 - Seed: `STATUS_SEEDS`, per seeded project that has no statuses yet (idempotent per project,
   like milestones).
