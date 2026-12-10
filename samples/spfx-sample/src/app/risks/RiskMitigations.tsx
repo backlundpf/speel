@@ -51,7 +51,7 @@ export const RiskMitigations: React.FC<{
       const found = await db
         .set(Mitigation)
         .where((m) => m.RiskId.eq(id))
-        .expand((m) => m.Owner)
+        .include((m) => m.Owner)
         .toArrayAsync();
       if (alive.current) setRows([...found].sort(byDue));
     } catch (e) {

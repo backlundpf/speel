@@ -73,6 +73,7 @@ test.describe("workspace Risks tab", () => {
     await openApp(page, "?project=1&tab=risks");
     await expect(rowOf(page, "Vendor delays")).toHaveCount(1);
     expect(await ids(page)).toEqual(["R-01", "R-02"]);
+    await expect(rowOf(page, "Vendor delays")).toContainText("Avery Park");
     const rating = rowOf(page, "Vendor delays").locator(".pt-rating");
     await expect(rating).toContainText("High");
     await expect(rating.locator("[data-icon-name]")).toHaveCount(1);
@@ -291,6 +292,9 @@ test.describe("mitigations", () => {
     await openApp(page, "?project=1&tab=risks");
     await open(page, "Vendor delays");
     await expect(mRow(page, "Weekly vendor check-in")).toContainText("Overdue");
+    await expect(mRow(page, "Weekly vendor check-in")).toContainText(
+      "Avery Park",
+    );
     await expect(
       mRow(page, "Penalty clause in the contract"),
     ).not.toContainText("Overdue");

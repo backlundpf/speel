@@ -1,19 +1,13 @@
 import * as React from "react";
 import {
   SpeelEntityTable,
-  createEntitySharedViewStore,
-  useIdentity,
   useOverlays,
-  useSpeelContext,
   useSpeelUI,
-  useTableViews,
   useUrlState,
   urlString,
   type AppDefaultView,
   type SpeelEntityTableHandle,
 } from "@speel/react";
-import { SHARED_VIEWS_LIST } from "@speel/core";
-import { list } from "@speel/identity";
 import { Project } from "../../entities/Project";
 import { useAppRoute } from "../useAppRoute";
 import { HEALTH_LABEL, projectHealth } from "./health";
@@ -26,6 +20,7 @@ import { useConfirmDelete } from "../shared/useConfirmDelete";
 import { deleteProjectAsync } from "./deleteProject";
 import { hrefWith } from "../shared/href";
 import { OPEN_PROJECT_STATUSES } from "./openProjects";
+import { useAppTableViews } from "../shared/useAppTableViews";
 
 /** The portfolio's own views. The first is what a bare link opens. Priority and Description
  *  are off by default — the column chooser brings them back. */
@@ -72,8 +67,6 @@ const projectHref = (id: number): string =>
 /** The portfolio: every project, in saved views, each opening its workspace. */
 const Portfolio: React.FC = () => {
   const ui = useSpeelUI();
-  const db = useSpeelContext();
-  const identity = useIdentity();
   const { toast, showForm } = useOverlays();
   const confirmDelete = useConfirmDelete();
   const [, navigate] = useAppRoute();
@@ -83,24 +76,7 @@ const Portfolio: React.FC = () => {
   const [groupOpen, setGroupOpen] = React.useState(false);
   const reload = (): void => void tableRef.current?.reload();
 
-  const sharedViewStore = React.useMemo(
-    () =>
-      createEntitySharedViewStore(db, {
-        canPublish: async () =>
-          identity
-            ? identity.authorization.hasPermission(
-                "addListItems",
-                list(SHARED_VIEWS_LIST),
-              )
-            : false,
-      }),
-    [db, identity],
-  );
-  const views = useTableViews({
-    tableId: "pj",
-    defaultViews: DEFAULT_VIEWS,
-    sharedViewStore,
-  });
+  const views = useAppTableViews("pj", DEFAULT_VIEWS);
 
   const idOf = (p: Project): number => p.Id ?? 0; // a loaded row always has its Id
 

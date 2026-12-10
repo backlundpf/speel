@@ -68,7 +68,9 @@ export const APP_CSS = `
   margin-bottom: 24px;
 }
 .pt-app-name { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
-.pt-nav { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.pt-nav { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; align-self: stretch; }
+.pt-nav-item { display: flex; align-items: center; box-shadow: inset 0 -2px 0 transparent; }
+.pt-nav-item[data-current] { box-shadow: inset 0 -2px 0 ${t.primary}; }
 
 .pt-ws-header { display: grid; gap: 8px; margin-bottom: 16px; }
 .pt-breadcrumb { display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; }

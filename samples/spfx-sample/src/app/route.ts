@@ -1,7 +1,7 @@
 /** The app's screens, as named in the URL's `view` parameter. */
-export type View = "projects";
+export type View = "projects" | "risks";
 
-export const VIEWS: readonly View[] = ["projects"];
+export const VIEWS: readonly View[] = ["projects", "risks"];
 
 /** A project workspace's sections, as named in the URL's `tab` parameter. */
 export type WorkspaceTab =
@@ -16,8 +16,8 @@ export const WORKSPACE_TABS: readonly { tab: WorkspaceTab; label: string }[] = [
   { tab: "files", label: "Files" },
 ];
 
-/** Where the app is: one screen, optionally one project, and — exactly when a project is
- *  open — one of its sections. */
+/** Where the app is: one screen, optionally one project (on the Projects screen only), and —
+ *  exactly when a project is open — one of its sections. */
 export interface AppRoute {
   view: View;
   project: number | undefined;
@@ -39,16 +39,20 @@ const isTab = (t: string | null): t is WorkspaceTab =>
 
 /**
  * The route a URL names. A stale or mistyped view opens the default screen rather than
- * nothing, a project id that cannot be a list item id is dropped, and an open project's
- * unknown section opens its Overview.
+ * nothing, a project id that cannot be a list item id (or on another screen) is dropped, and
+ * an open project's unknown section opens its Overview.
  */
 export function parseRoute(raw: RawRoute): AppRoute {
+  const view: View = isView(raw.view) ? raw.view : "projects";
   const project =
-    raw.project !== null && Number.isInteger(raw.project) && raw.project > 0
+    view === "projects" &&
+    raw.project !== null &&
+    Number.isInteger(raw.project) &&
+    raw.project > 0
       ? raw.project
       : undefined;
   return {
-    view: isView(raw.view) ? raw.view : "projects",
+    view,
     project,
     tab:
       project === undefined ? undefined : isTab(raw.tab) ? raw.tab : "overview",

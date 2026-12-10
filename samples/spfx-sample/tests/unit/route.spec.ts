@@ -48,6 +48,20 @@ test.describe("parseRoute", () => {
     ).toBeUndefined();
   });
 
+  test("view=risks opens the risk register", () => {
+    expect(parseRoute({ view: "risks", project: null, tab: null }).view).toBe(
+      "risks",
+    );
+  });
+
+  test("a project and tab mean nothing off the Projects screen", () => {
+    expect(parseRoute({ view: "risks", project: 3, tab: "tasks" })).toEqual({
+      view: "risks",
+      project: undefined,
+      tab: undefined,
+    });
+  });
+
   test("a project id that is not a positive integer is dropped", () => {
     for (const bad of [0, -2, 1.5]) {
       expect(

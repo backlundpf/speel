@@ -84,6 +84,19 @@ test("the task board's four lanes fit a 894px column", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("the risk register fits a 894px column, scrolling its table rather than the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1094, height: 900 });
+  await openApp(page, "?host=page&w=894&view=risks");
+  await expect(
+    page.locator('[data-feature="risks.register"]').getByText("Vendor delays"),
+  ).toBeVisible();
+  const w = await widths(page);
+  expect(w.app).toBeCloseTo(w.column, 0);
+  expect(w.overflow).toBeLessThanOrEqual(0);
+});
+
 test("the shadcn tokens stay inside the shadcn skin", async ({ page }) => {
   await openApp(page, "?showcase=1&skin=shadcn");
   const read = (sel: string) =>

@@ -20,7 +20,8 @@ export interface RiskRows {
 const NONE: readonly Mitigation[] = [];
 
 /**
- * Loads risks with their owners and mitigations. With a project: all of that project's
+ * Loads risks with their owners (an `include`, as the app loads every person it shows) and
+ * mitigations. With a project: all of that project's
  * risks. Without: the register's rows — open risks on open projects. A project's status is
  * only reachable through the lookup, which SharePoint cannot filter on, so open risks come
  * back with their projects (an `include`, read in chunks) and the project rule applies here.
@@ -35,12 +36,12 @@ export async function loadRisksAsync(
     projectId !== undefined
       ? await base
           .where((r) => r.ProjectId.eq(projectId))
-          .expand((r) => r.Owner)
+          .include((r) => r.Owner)
           .toArrayAsync()
       : (
           await base
             .where((r) => r.IsOpen.isTrue())
-            .expand((r) => r.Owner)
+            .include((r) => r.Owner)
             .include((r) => r.Project)
             .toArrayAsync()
         ).filter((r) => isOpenProject(r.Project?.Status));

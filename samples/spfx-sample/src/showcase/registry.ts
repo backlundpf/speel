@@ -325,4 +325,26 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-core/docs/scopes.md",
     ],
   },
+  {
+    id: "risks.register",
+    title: "Portfolio risk register",
+    capabilities: [
+      {
+        pkg: "@speel/react",
+        api: "useTableViews + shared view store over a SpeelTable",
+      },
+      { pkg: "@speel/react", api: "groupBy (project, owner)" },
+      { pkg: "@speel/react", api: "exportXlsx, print" },
+      {
+        pkg: "@speel/core",
+        api: "include (the risk's project, read in chunks); app-side row rule",
+      },
+    ],
+    docs: [
+      "packages/speel-react/docs/table-views.md",
+      "packages/speel-react/docs/table-grouping.md",
+      "packages/speel-react/docs/table-export.md",
+      "packages/speel-core/docs/loading.md",
+    ],
+  },
 ];
