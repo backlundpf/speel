@@ -35,24 +35,24 @@ This plan is built on the branch after 3a and 3b have landed. Names follow the 3
 `plans/2026-12-09-tracker-3b-status.md`). Before starting a task, reconcile each item it uses
 with what was actually built.
 
-| Item (stage)                                                                                                                                                    | Used by        |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `src/app/risks/rating.ts`: `rating`, `riskId`, `byRating`, `mitigationState`, `type Rating` (3a)                                                                 | 2, 6           |
-| `src/app/projects/openProjects.ts`: `isOpenProject` (3a)                                                                                                         | 2, 3           |
-| `src/app/risks/RatingBadge.tsx` (3a); `src/app/status/RagBadge.tsx` (3b)                                                                                         | 6              |
-| `Risk`, `Mitigation` entities, `ctx.risks` / `ctx.mitigations`; fixture risks R-01…R-05 and three mitigations (3a)                                               | 2, 4, 6, 7     |
-| `route.ts`: `View = "projects" \| "risks"`, `parseRoute` drops `project`/`tab` off Projects; `SCREENS` with Risks; `nav "Main"` with the underline (3a)          | 5              |
-| `src/app/shared/href.ts`: `projectLink(projectId, tab?)` (3a)                                                                                                    | 5              |
-| `src/entities/statusValues.ts`: `RAG_VALUES`, `STATUS_STATES`, `type StatusState`, `MONTH_KEY`, `isSubmittedState` (3b)                                          | 2, 3, 4, 7     |
-| `src/app/status/months.ts`: `monthKey`, `addMonths`, `openMonths`, `monthName`, `monthShort` (3b)                                                                | 2, 3, 4, 5     |
-| `src/app/status/statusRules.ts`: `interface StatusRow`, `monthState(rows, month)` (3b)                                                                           | 2, 3           |
-| `ProjectStatus` entity, `ctx.statuses`; `WorkspaceTab` gains `"status"` (3b)                                                                                     | 4, 5, 7, 8     |
-| `src/app/status/finalisedMonths.ts`: `useFinalisedMonths(): ReadonlySet<string>`, which returns an empty set. **3c replaces it** (Task 4)                          | 4              |
-| Its callers: `StatusTab` (`openMonths(new Date(), useFinalisedMonths())`) and the portfolio's month-status column in `ProjectsScreen.tsx` (3b)                   | 4              |
-| `StatusMonthCard`'s Locked view (`mode="view"`, no actions, "Locked — this month's report is final."); `PastMonths` (3b)                                         | 8              |
-| Fixture statuses 1–4: Intranet M−2 Submitted Green, Intranet M−1 Submitted Yellow, Vendor M Draft, Legacy M−1 Locked (3b)                                        | 4–8            |
-| e2e `testMatch` anchored to top-level `tests/*.spec.ts` (3b Task 9)                                                                                              | 10             |
-| Seed `STATUS_SEEDS`: M−2 and M−1 Submitted for every seeded project; a Customer Portal M Draft (3b)                                                              | 10             |
+| Item (stage)                                                                                                                                            | Used by    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `src/app/risks/rating.ts`: `rating`, `riskId`, `byRating`, `mitigationState`, `type Rating` (3a)                                                        | 2, 6       |
+| `src/app/projects/openProjects.ts`: `isOpenProject` (3a)                                                                                                | 2, 3       |
+| `src/app/risks/RatingBadge.tsx` (3a); `src/app/status/RagBadge.tsx` (3b)                                                                                | 6          |
+| `Risk`, `Mitigation` entities, `ctx.risks` / `ctx.mitigations`; fixture risks R-01…R-05 and three mitigations (3a)                                      | 2, 4, 6, 7 |
+| `route.ts`: `View = "projects" \| "risks"`, `parseRoute` drops `project`/`tab` off Projects; `SCREENS` with Risks; `nav "Main"` with the underline (3a) | 5          |
+| `src/app/shared/href.ts`: `projectLink(projectId, tab?)` (3a)                                                                                           | 5          |
+| `src/entities/statusValues.ts`: `RAG_VALUES`, `STATUS_STATES`, `type StatusState`, `MONTH_KEY`, `isSubmittedState` (3b)                                 | 2, 3, 4, 7 |
+| `src/app/status/months.ts`: `monthKey`, `addMonths`, `openMonths`, `monthName`, `monthShort` (3b)                                                       | 2, 3, 4, 5 |
+| `src/app/status/statusRules.ts`: `interface StatusRow`, `monthState(rows, month)` (3b)                                                                  | 2, 3       |
+| `ProjectStatus` entity, `ctx.statuses`; `WorkspaceTab` gains `"status"` (3b)                                                                            | 4, 5, 7, 8 |
+| `src/app/status/finalisedMonths.ts`: `useFinalisedMonths(): ReadonlySet<string>`, which returns an empty set. **3c replaces it** (Task 4)               | 4          |
+| Its callers: `StatusTab` (`openMonths(new Date(), useFinalisedMonths())`) and the portfolio's month-status column in `ProjectsScreen.tsx` (3b)          | 4          |
+| `StatusMonthCard`'s Locked view (`mode="view"`, no actions, "Locked — this month's report is final."); `PastMonths` (3b)                                | 8          |
+| Fixture statuses 1–4: Intranet M−2 Submitted Green, Intranet M−1 Submitted Yellow, Vendor M Draft, Legacy M−1 Locked (3b)                               | 4–8        |
+| e2e `testMatch` anchored to top-level `tests/*.spec.ts` (3b Task 9)                                                                                     | 10         |
+| Seed `STATUS_SEEDS`: M−2 and M−1 Submitted for every seeded project; a Customer Portal M Draft (3b)                                                     | 10         |
 
 ## Global Constraints
 
@@ -105,6 +105,7 @@ with what was actually built.
   ReportProject's required `ReportId` needs the report's id, and writing the Finalising
   marker first means any later failure is visible. Save 2 sets Finalised, FinalisedBy and
   FinalisedAt. ReportProject rows go in one save: speel chunks at 100 operations.
+
 - **Finalise refuses a month that's already Finalised** (finalised elsewhere after the screen
   loaded). It returns `"already"`, and the screen warns and reloads, so it never overwrites a
   frozen month.
@@ -261,6 +262,7 @@ with what was actually built.
     - plus risks on open projects whose `ClosedDate` falls in `month`, marked "Closed".
 
     Sorted with `byRating`.
+
   - Section 5: mitigations of section-4 risks, in section-4 order, then by DueDate (undated
     last).
   - Section 6: significant milestones on open projects that are:
@@ -269,6 +271,7 @@ with what was actually built.
     - or not Complete with a date from `asOf` through the end of month+3.
 
     Sorted by date.
+
   - Section 7: tasks whose `Status !== "Done"`, on open projects, with DueDate in month+1,
     sorted by DueDate.
 
@@ -303,6 +306,7 @@ with what was actually built.
     - RiskIds are [R-01, R-06, R-03, R-02];
     - R-03 State is "Closed";
     - R-01 has Score 9, Rating "High", Project "Alpha", Owner name.
+
   - **Trend:** previous risks
     `[{R-01, 6}, {R-06, 4}, {R-02, 4}, {R-99, 9}]` give R-01 Up, R-06 Same, R-03 New,
     R-02 Down. R-99 (its project deleted) causes no error and no row. `previous = null`
@@ -314,6 +318,7 @@ with what was actually built.
     - m4 on risk 6, Not started, no due date.
 
     Expected: RiskIds [R-01, R-01, R-06], with m2's Status "Overdue". m3 is absent.
+
   - **Section 6.** Milestones, all Significant unless noted:
     - ms1: P1, Complete, actual 2026-11-10;
     - ms2: P1, Complete, actual 2026-10-05;
@@ -327,6 +332,7 @@ with what was actually built.
     - titles are [ms1, ms3, ms4];
     - ms3 Status "Overdue";
     - ms1 ActualOrForecast is 2026-11-10.
+
   - **Section 7.** Tasks:
     - t1: P1, To Do, due 2026-12-03;
     - t2: P1, Done, due 2026-12-04;
@@ -336,6 +342,7 @@ with what was actually built.
     - t6: P1, To Do, no due date.
 
     Expected: [t1, t5].
+
   - **Section 1:**
     - ActiveProjects 3, OnTrack 1, AtRisk 1, OffTrack 0, NoStatus 1;
     - OpenHighRisks 1 (R-03 is closed);
@@ -468,24 +475,25 @@ with what was actually built.
 
   Display names are the pack's headers:
 
-  | Field              | Display name      |
-  | ------------------ | ----------------- |
-  | Project's Title    | "Project"         |
-  | Rag                | "Status"          |
-  | PercentComplete    | "% Complete"      |
-  | KeyUpdate          | "Key Update"      |
-  | Progress           | "Progress This Month" |
-  | Issues             | "Issues/Blockers" |
-  | NextSteps          | "Next Steps"      |
-  | RiskId             | "ID" in risks, "Risk ID" in mitigations |
-  | Risk's Title       | "Risk"            |
-  | ActionPlan         | "Action Plan"     |
-  | PlannedDate        | "Planned Date"    |
-  | ActualOrForecast   | "Actual/Forecast" |
-  | DueDate            | "Due Date"        |
-  | AssignedTo         | "Assigned to"     |
-  | Milestone's Title  | "Milestone"       |
-  | Task's Title       | "Task"            |
+  | Field             | Display name                            |
+  | ----------------- | --------------------------------------- |
+  | Project's Title   | "Project"                               |
+  | Rag               | "Status"                                |
+  | PercentComplete   | "% Complete"                            |
+  | KeyUpdate         | "Key Update"                            |
+  | Progress          | "Progress This Month"                   |
+  | Issues            | "Issues/Blockers"                       |
+  | NextSteps         | "Next Steps"                            |
+  | RiskId            | "ID" in risks, "Risk ID" in mitigations |
+  | Risk's Title      | "Risk"                                  |
+  | ActionPlan        | "Action Plan"                           |
+  | PlannedDate       | "Planned Date"                          |
+  | ActualOrForecast  | "Actual/Forecast"                       |
+  | DueDate           | "Due Date"                              |
+  | AssignedTo        | "Assigned to"                           |
+  | Milestone's Title | "Milestone"                             |
+  | Task's Title      | "Task"                                  |
+
 - `MonthlyReport` (`@Entity({ list: "MonthlyReports" })`):
   - `Id` (`@Key`).
   - `Title`: `@TextField({ required, maxLength: 255 })`. Its value is `"Report <YYYY-MM>"`.
@@ -810,6 +818,7 @@ with what was actually built.
 
     Clear the switch, then Finalise again: the pill reads "Finalised", storage has State
     Finalised, 2 ReportProjects, and exactly one M report.
+
   - **Finalised elsewhere.** After load, seed a Finalised M−1 report into `__provider`. Then
     Finalise <M−1>:
     - "is already finalised";
@@ -850,6 +859,7 @@ with what was actually built.
   - the report's State becomes `"Reopened"`.
 
   It throws when there's no report.
+
 - Reopen button: secondary, icon `Undo`, shown when `canReopen(state)`, with the same gating
   and the same `pt-meta` lines as Finalise.
   - `confirm({ title: "Reopen <monthName>?", confirmText: "Reopen", message: "Its statuses unlock and the report shows live data until it is finalised again." })`.
@@ -953,11 +963,11 @@ with what was actually built.
 
 **Interfaces:** registry entries:
 
-| `data-feature`     | Capabilities                                                                                                                                                                                       | Docs                                                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `reports.month`    | `useUrlState` (replace); `groups.getByName` + `groups.isMember`; `createScope` saves (finalise, reopen); `confirm`, `tasks.run`                                                                    | `speel-react/docs/url-state.md`, `speel-identity/docs/identity.md`, `speel-core/docs/scopes.md`, `speel-react/docs/surfaces.md`       |
-| `reports.progress` | no-tracking queries; values computed over loaded rows                                                                                                                                              | `speel-core/docs/querying.md`                                                                                                         |
-| `reports.sections` | `@JsonShape`, `@JsonField`, `@MultiJsonField` (frozen sections); `SpeelTable` items mode over a shape; `exportXlsx`                                                                                | `speel-core/docs/shapes.md`, `speel-react/docs/tables.md`, `speel-react/docs/table-export.md`                                         |
+| `data-feature`     | Capabilities                                                                                                                    | Docs                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `reports.month`    | `useUrlState` (replace); `groups.getByName` + `groups.isMember`; `createScope` saves (finalise, reopen); `confirm`, `tasks.run` | `speel-react/docs/url-state.md`, `speel-identity/docs/identity.md`, `speel-core/docs/scopes.md`, `speel-react/docs/surfaces.md` |
+| `reports.progress` | no-tracking queries; values computed over loaded rows                                                                           | `speel-core/docs/querying.md`                                                                                                   |
+| `reports.sections` | `@JsonShape`, `@JsonField`, `@MultiJsonField` (frozen sections); `SpeelTable` items mode over a shape; `exportXlsx`             | `speel-core/docs/shapes.md`, `speel-react/docs/tables.md`, `speel-react/docs/table-export.md`                                   |
 
 - **Seed:** after the statuses, if there's no MonthlyReport for M−2, call
   `finaliseMonthAsync(ctx, M−2, { userId: (await identity.users.me()).Id ?? null })`. That's
