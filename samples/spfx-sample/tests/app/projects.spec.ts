@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { historyAdded, openApp, trackHistory } from "./harness";
+import { historyAdded, openApp, pending, trackHistory } from "./harness";
 import { addMonths, monthKey, monthShort } from "../../src/app/status/months";
 
 // The fixture's statuses sit relative to the current month.
@@ -118,14 +118,7 @@ test("a delete that fails leaves nothing pending for the next save", async ({
     .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(page.getByText("Delete failed")).toBeVisible();
-  const pending = await page.evaluate(() =>
-    (
-      window as unknown as {
-        __ctx: { changeTracker: { hasChanges(): boolean } };
-      }
-    ).__ctx.changeTracker.hasChanges(),
-  );
-  expect(pending).toBe(false);
+  expect(await pending(page)).toBe(false);
   await expect(rowOf(page, "Vendor audit")).toHaveCount(1);
 });
 

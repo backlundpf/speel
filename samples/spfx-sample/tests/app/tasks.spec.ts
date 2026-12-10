@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openApp } from "./harness";
+import { openApp, pending } from "./harness";
 
 const list = (page: Page) => page.locator('[data-feature="tasks.list"]');
 const rowOf = (page: Page, title: string) =>
@@ -57,14 +57,7 @@ test.describe("task list", () => {
     await form.getByRole("button", { name: "Save" }).click();
     await expect(form.getByRole("alert").first()).toBeVisible();
     await form.getByRole("button", { name: "Cancel" }).click();
-    const pending = await page.evaluate(() =>
-      (
-        window as unknown as {
-          __ctx: { changeTracker: { hasChanges(): boolean } };
-        }
-      ).__ctx.changeTracker.hasChanges(),
-    );
-    expect(pending).toBe(false);
+    expect(await pending(page)).toBe(false);
   });
 
   test("deleting a task asks first", async ({ page }) => {
@@ -371,14 +364,7 @@ test.describe("task board", () => {
     await expect(page.getByText("Could not move task")).toBeVisible();
     await expect(column(page, "To Do")).toContainText("Content audit");
     await expect(column(page, "Done")).not.toContainText("Content audit");
-    const pending = await page.evaluate(() =>
-      (
-        window as unknown as {
-          __ctx: { changeTracker: { hasChanges(): boolean } };
-        }
-      ).__ctx.changeTracker.hasChanges(),
-    );
-    expect(pending).toBe(false);
+    expect(await pending(page)).toBe(false);
   });
 
   test("List switches to the table and says so in the URL", async ({
