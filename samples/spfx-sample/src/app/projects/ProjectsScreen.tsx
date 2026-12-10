@@ -109,13 +109,13 @@ const Portfolio: React.FC = () => {
       reload();
     }
   };
-  // Deleting asks first, and takes the project's tasks, milestones, risks and files with it,
-  // through a scope, in saves from the bottom up; the project goes last, only once all of them
-  // have.
+  // Deleting asks first, and takes the project's tasks, milestones, risks, statuses and files
+  // with it, through a scope, in saves from the bottom up; the project goes last, only once all
+  // of them have.
   const removeProject = async (p: Project): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete project?",
-      message: `"${p.Title ?? "This project"}" and its tasks, milestones, risks and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
+      message: `"${p.Title ?? "This project"}" and its tasks, milestones, risks, statuses and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
       label: "Deleting project…",
       run: (scope) => deleteProjectAsync(scope, idOf(p)),
       done: "Project deleted",
