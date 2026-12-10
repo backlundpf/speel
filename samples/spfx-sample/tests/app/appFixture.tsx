@@ -54,6 +54,9 @@ class FlakyProvider extends FakeStorageProvider {
   readsFail = false;
   /** A list title: every read of that list fails, while the rest of the app reads fine. */
   failReadsIn: string | null = null;
+  /** A list title: any write batch with an operation on that list fails before writing
+   *  anything. */
+  failWritesIn: string | null = null;
   private readGate<T>(
     read: () => Promise<T>,
     ...sources: { value?: unknown }[]
@@ -95,6 +98,10 @@ class FlakyProvider extends FakeStorageProvider {
     const failing = (kind: string): boolean =>
       ops.some((op) => op.kind === kind);
     if (
+      (this.failWritesIn !== null &&
+        ops.some(
+          (op) => "list" in op && op.list.value === this.failWritesIn,
+        )) ||
       (this.failDeletes && failing("delete")) ||
       (this.failUpdates && failing("update")) ||
       (this.failInserts && failing("insert"))
@@ -320,22 +327,153 @@ status(legacy, "Legacy archive", addMonths(M, -1), {
   KeyUpdate: "Archive closed out",
 });
 
+// A finalised report for M-3, frozen when the tracker looked different: its one project
+// ("Old intranet", id 99) has since been deleted, and it carries a risk (R-09) that no longer
+// exists. The JSON columns are stored as the codec writes them: strings, ISO dates.
+const M3 = addMonths(M, -3);
+const endOfM3 = new Date(Number(M3.slice(0, 4)), Number(M3.slice(5, 7)), 0, 17);
+const oldReport = provider.seedRow(title("MonthlyReports"), {
+  Title: `Report ${M3}`,
+  Month: M3,
+  State: "Finalised",
+  FinalisedById: 7,
+  FinalisedAt: endOfM3,
+  Summary: JSON.stringify({
+    Version: 1,
+    GeneratedAt: endOfM3.toISOString(),
+    ActiveProjects: 1,
+    OnTrack: 1,
+    AtRisk: 0,
+    OffTrack: 0,
+    NoStatus: 0,
+    OpenHighRisks: 1,
+    MilestonesCompleted: 0,
+  }),
+  Risks: JSON.stringify([
+    {
+      RiskId: "R-01",
+      Title: "Vendor delays",
+      Project: "Intranet refresh",
+      Likelihood: "Medium",
+      Impact: "High",
+      Score: 6,
+      Rating: "High",
+      Owner: "Avery Park",
+      Trend: "—",
+      State: "Open",
+    },
+    {
+      RiskId: "R-02",
+      Title: "Content not ready",
+      Project: "Intranet refresh",
+      Likelihood: "Medium",
+      Impact: "Low",
+      Score: 2,
+      Rating: "Low",
+      Owner: null,
+      Trend: "—",
+      State: "Open",
+    },
+    {
+      RiskId: "R-09",
+      Title: "Old risk",
+      Project: "Old intranet",
+      Likelihood: "Low",
+      Impact: "Low",
+      Score: 1,
+      Rating: "Low",
+      Owner: null,
+      Trend: "—",
+      State: "Open",
+    },
+  ]),
+  Mitigations: JSON.stringify([
+    {
+      RiskId: "R-01",
+      Strategy: "Reduce",
+      ActionPlan: "Weekly vendor check-in",
+      Owner: "Avery Park",
+      DueDate: null,
+      Status: "In progress",
+    },
+  ]),
+  Milestones: JSON.stringify([]),
+  Tasks: JSON.stringify([]),
+});
+provider.seedRow(title("ReportProjects"), {
+  Title: "Old intranet",
+  ProjectId: 99,
+  ReportId: oldReport,
+  Entry: JSON.stringify({
+    ProjectId: 99,
+    Title: "Old intranet",
+    Owner: "Avery Park",
+    Rag: "Green",
+    PercentComplete: 10,
+    KeyUpdate: "Kick-off done",
+    Objective: "Replace the old intranet",
+    Progress: "Kick-off held",
+    Issues: "",
+    NextSteps: "Plan the build",
+    Submitted: true,
+  }),
+});
+
 const ctx = initSpeelDbContext(ProjectDashboardContext, (b) =>
   b.useProvider(provider),
 );
 // Handles for tests: flip `provider.failDeletes`, inspect the context's pending changes.
 Object.assign(window, { __provider: provider, __ctx: ctx });
 
-const identityProvider = new FakeIdentityProvider();
-identityProvider.seedUser({
+/** Identity's fake, kept in step with core's: a group it creates is also a site group the
+ *  context can read (as one SharePoint web is both). `failGroupCreate` makes a create fail. */
+class LinkedIdentityProvider extends FakeIdentityProvider {
+  failGroupCreate = false;
+  override async createGroupAsync(
+    groupTitle: string,
+    description?: string,
+  ): Promise<Record<string, unknown>> {
+    if (this.failGroupCreate) throw new Error("Simulated network failure");
+    const rec = await super.createGroupAsync(groupTitle, description);
+    provider.seedPrincipal({
+      ...rec,
+      Id: rec.Id as number,
+      Title: String(rec.Title),
+      LoginName: String(rec.Title),
+      PrincipalType: 8,
+    });
+    return rec;
+  }
+}
+
+const avery = {
   Id: 7,
   Title: "Avery Park",
   LoginName: "i:0#.f|membership|avery@contoso.com",
   Email: "avery@contoso.com",
-});
+};
+const identityProvider = new LinkedIdentityProvider();
+identityProvider.seedUser(avery);
+identityProvider.setCurrentUser(avery);
+// "Report Managers" (group 50), with Avery in it. `?reportGroup=other` leaves Avery out;
+// `?reportGroup=none` has no such group.
+const reportGroup = new URLSearchParams(window.location.search).get(
+  "reportGroup",
+);
+if (reportGroup !== "none") {
+  provider.seedPrincipal({
+    Id: 50,
+    Title: "Report Managers",
+    LoginName: "Report Managers",
+    PrincipalType: 8,
+  });
+  identityProvider.seedGroup({ Id: 50, Title: "Report Managers" });
+  if (reportGroup !== "other") identityProvider.seedMembership(50, 7);
+}
 const identity = initSpeelIdentity(ctx, (b) =>
   b.useProvider(identityProvider).useSettings(createLocalUserSettingsStore()),
 );
+Object.assign(window, { __identityProvider: identityProvider });
 
 // `?fixture=no-identity` renders the app as the web part does when identity fails to start.
 const withIdentity =
