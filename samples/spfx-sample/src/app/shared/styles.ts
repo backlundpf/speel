@@ -138,6 +138,8 @@ export const APP_CSS = `
 
 /* The monthly report: a section is a heading over its table (never a card), one bounded column. */
 .pt-report-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* A section's heading and its actions (Excel export) share one row. */
+.pt-report-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 .pt-tiles {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px;
   margin: 0;
