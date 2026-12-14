@@ -70,7 +70,7 @@ list (Projects, Tasks, Milestones, ProjectArtifacts, ProjectStatuses). Inheritan
 once on each customer folder: the team group keeps its access and the customer's group gets
 Read. Items inherit from their folder. Internal projects (no customer) live at the list root,
 which only the team can read. Internal-only lists (Risks, Mitigations, TaskComments,
-MonthlyReports) never grant customer access. Customer groups also get Read on the app page.
+MonthlyReports, ReportProjects) never grant customer access. Customer groups also get Read on the app page.
 
 Draft statuses must not be visible to the customer even though they belong to a customer
 project. _Call:_ a draft is created in the customer folder with its own unique permissions
@@ -115,7 +115,8 @@ The pack management receives today, and where each section comes from:
    pre-filled with numbers (tasks done, milestones hit, a suggested % Complete) and the owner
    sets G/Y/R, Key Update, Progress This Month, Issues/Blockers, Next Steps. Draft → Submitted.
 2. The Reports screen shows, for a chosen month, which open projects have submitted.
-3. A report manager finalises the month. Finalising writes one MonthlyReport row holding a
+3. A report manager finalises the month. Finalising writes one MonthlyReport row (with a
+   child row per project; see the 3c design for why the snapshot is split) holding a
    frozen snapshot (JSON) of **all seven sections** — including each project's Title, Owner
    and Objective as they stood — and locks that month's submitted statuses. Later edits to
    anything never change a finalised month; the finalised print layout renders only from the
@@ -155,20 +156,21 @@ The pack management receives today, and where each section comes from:
 Existing entities stay and are extended; new ones are added through migrations (the existing
 `speel-migrations` workflow — each step a migration, snapshot committed).
 
-| Entity (list)                               | State        | Key fields / relationships                                                                                                                          | Customer-visible    |
-| ------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Customer (Customers)                        | extend       | + Group (SiteGroup nav)                                                                                                                             | —                   |
-| Programs                                    | keep         | Customer, OwnedProjects                                                                                                                             | —                   |
-| Project (Projects)                          | extend       | + Objective; + Customer (direct nav, optional — empty = internal project, read-only after create); entity validation: Program's customer must match | yes (folder)        |
-| Tasks                                       | extend       | + AssignedTo (person); Status drives the board                                                                                                      | yes (folder)        |
-| TaskComment (TaskComments)                  | keep         | Task                                                                                                                                                | no                  |
-| ProjectArtifact (ProjectArtifacts, library) | keep         | Project                                                                                                                                             | yes (folder)        |
-| Milestone (Milestones)                      | new          | Project, PlannedDate, ForecastDate, ActualDate, Status, Significant                                                                                 | yes (folder)        |
-| Risk (Risks)                                | new          | Project, RiskId (R-nn), Description, Likelihood, Impact, Owner, IsOpen; Rating computed                                                             | no                  |
-| Mitigation (Mitigations)                    | new          | Risk, Strategy, ActionPlan, Owner, DueDate, Status                                                                                                  | no                  |
-| ProjectStatus (ProjectStatuses)             | new          | Project, Month, Rag, PercentComplete, KeyUpdate, Progress, Issues, NextSteps, State (Draft/Submitted/Locked)                                        | yes, once submitted |
-| MonthlyReport (MonthlyReports)              | new          | Month, FinalisedBy/At, Snapshot (JSON shape)                                                                                                        | no                  |
-| UserSetting, SharedTableView                | via identity | table views and preferences                                                                                                                         | —                   |
+| Entity (list)                               | State        | Key fields / relationships                                                                                                                                   | Customer-visible    |
+| ------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| Customer (Customers)                        | extend       | + Group (SiteGroup nav)                                                                                                                                      | —                   |
+| Programs                                    | keep         | Customer, OwnedProjects                                                                                                                                      | —                   |
+| Project (Projects)                          | extend       | + Objective; + Customer (direct nav, optional — empty = internal project, read-only after create); entity validation: Program's customer must match          | yes (folder)        |
+| Tasks                                       | extend       | + AssignedTo (person); Status drives the board                                                                                                               | yes (folder)        |
+| TaskComment (TaskComments)                  | keep         | Task                                                                                                                                                         | no                  |
+| ProjectArtifact (ProjectArtifacts, library) | keep         | Project                                                                                                                                                      | yes (folder)        |
+| Milestone (Milestones)                      | new          | Project, PlannedDate, ForecastDate, ActualDate, Status, Significant                                                                                          | yes (folder)        |
+| Risk (Risks)                                | new          | Project, Description, Likelihood, Impact, Owner, IsOpen, ClosedDate; Rating and ID (R-nn) computed                                                           | no                  |
+| Mitigation (Mitigations)                    | new          | Risk, Strategy, ActionPlan, Owner, DueDate, Status                                                                                                           | no                  |
+| ProjectStatus (ProjectStatuses)             | new          | Project, Month, Rag, PercentComplete, KeyUpdate, Progress, Issues, NextSteps, State (Draft/Submitted/Locked)                                                 | yes, once submitted |
+| MonthlyReport (MonthlyReports)              | new          | Month, State (Finalising/Finalised/Reopened), FinalisedBy/At, one Json field per section (Summary, Risks, Mitigations, Milestones, Tasks); see the 3c design | no                  |
+| ReportProject (ReportProjects)              | new          | Report, ProjectId (plain number), Entry (Json: the project's section 2 row + section 3 page)                                                                 | no                  |
+| UserSetting, SharedTableView                | via identity | table views and preferences                                                                                                                                  | —                   |
 
 Decorators vs fluent: the sample already demonstrates both. New entities use decorators;
 Project stays fluent. Builder decides per entity, keeping both styles represented.
@@ -279,11 +281,17 @@ Several branches, one after another, each its own spec→plan cycle against this
 2. Project workspace: Overview, Tasks board/list + comments, Milestones, Files — **done**
    (#140)
    - 2a. Styling pass (app): a layout system for stages 1–2, before more screens build on it.
-     See [the styling design](2026-12-09-tracker-styling-design.md).
+     See [the styling design](2026-12-09-tracker-styling-design.md). — **done** (#141)
    - 2b. `@speel/react` polish found by the styling review: table row height and alignment,
      view-mode labels, the modal footer separator, empty-table chrome, `aria-pressed`.
      Separate PR with a changeset.
-3. Risks + mitigations, Status entries, Reports (finalise, snapshot, print layout)
+3. Risks + mitigations, Status entries, Reports (finalise, snapshot, print layout), split into
+   three branches built in order. The three designs ride on `feat/tracker-risks`:
+   - 3a. Risks and mitigations — [design](2026-12-09-tracker-3a-risks-design.md), approved.
+     — **done**
+   - 3b. Monthly status — [design](2026-12-09-tracker-3b-status-design.md), approved.
+   - 3c. Reports — [design](2026-12-09-tracker-3c-reports-design.md), approved.
+
 4. Access: customer groups and folders, customer read-only experience, My Work
 5. Templates, preferences, caching polish
 
@@ -296,20 +304,27 @@ the serve started only after asking.
 The app may use Fluent v8 components directly where `@speel/react`'s adapter has no primitive.
 Each such use is listed here, to be folded into the adapter (both skins) at a later stage:
 
-| Primitive                   | Used for                                       | Interim                             |
-| --------------------------- | ---------------------------------------------- | ----------------------------------- |
-| NavTabs (Fluent `Pivot`)    | workspace sections; app nav once My Work ships | Fluent Pivot in both skins          |
-| Avatar / Persona            | owner, assignees, team, comments               | Fluent Persona in both skins        |
-| Badge                       | status pill, health badge, counts              | app-level component on theme tokens |
-| Icon (Fluent `FontIcon`)    | health glyphs, file types, empty states        | Fluent icon font in both skins      |
-| Skeleton (Fluent `Shimmer`) | loading states that keep the layout            | Fluent Shimmer, or `ui.Spinner`     |
+| Primitive                   | Used for                                              | Interim                             |
+| --------------------------- | ----------------------------------------------------- | ----------------------------------- |
+| NavTabs (Fluent `Pivot`)    | workspace sections; app nav once My Work ships        | Fluent Pivot in both skins          |
+| Avatar / Persona            | owner, assignees, team, comments                      | Fluent Persona in both skins        |
+| Badge                       | status pill, health badge, counts                     | app-level component on theme tokens |
+| Icon (Fluent `FontIcon`)    | health glyphs, rating bands, file types, empty states | Fluent icon font in both skins      |
+| Skeleton (Fluent `Shimmer`) | loading states that keep the layout                   | Fluent Shimmer, or `ui.Spinner`     |
 
 As built by the styling pass (2026-12-09): Pivot (`ProjectWorkspace`), Persona (`PersonaName`)
-and FontIcon (`HealthBadge`, `FilesTab`) are the only direct Fluent imports under `src/app/`;
+and FontIcon (`HealthBadge`, `FilesTab`, and since 3a `RatingBadge`) are the only direct Fluent
+imports under `src/app/`;
 Badge is app CSS (`.pt-pill`, `.pt-health`, `.pt-count`); Shimmer is not used — loading
 states use `ui.Spinner`. The shadcn skin's `iconFor` map gained the Fluent names the app and
 the table pass (`More`, `ExcelDocument`, `Print`, `Add`, `GroupList`, `GridViewMedium`,
-`BulletedList`, `OpenPane`), authored in `registry/` and synced into the sample.
+`BulletedList`, `OpenPane`, and in 3a `Completed`, `Undo`), authored in `registry/` and synced
+into the sample.
+
+3a (risks) found two gaps outside the adapter: a field's `defaultValue` is applied by nothing
+yet (backlundpf/speel#142), so `Risk.IsOpen` and `Mitigation.Status` default in their field
+initializers; and core's `FakeStorageProvider` joins no person `expand`, so the app loads
+owners with `include`, which both providers honour.
 
 ## Constraints
 

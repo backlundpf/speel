@@ -6,6 +6,9 @@ import { Tags } from "../../../entities/Tags";
 import { Customer } from "../../../entities/Customer";
 import { Tasks, type TaskStatus } from "../../../entities/Tasks";
 import { Milestone, type MilestoneStatus } from "../../../entities/Milestone";
+import { Risk } from "../../../entities/Risk";
+import { Mitigation } from "../../../entities/Mitigation";
+import type { MitigationStatus, RiskLevel } from "../../../entities/riskValues";
 
 // People-field slots (Owner / Reviewers), filled from the people in the site's
 // Members group in order (repeating when it has fewer than five), or the
@@ -150,6 +153,71 @@ const MILESTONE_SEEDS: {
   { Title: "Launch", Status: "Planned", plannedDaysOut: 45, Significant: true },
 ];
 
+/** Every seeded project's risks, one per rating band, each with its mitigations. */
+const RISK_SEEDS: {
+  Title: string;
+  Likelihood: RiskLevel;
+  Impact: RiskLevel;
+  owner?: UserSlot;
+  mitigations: {
+    Strategy: string;
+    ActionPlan: string;
+    daysOut: number;
+    Status: MitigationStatus;
+    owner?: UserSlot;
+  }[];
+}[] = [
+  {
+    Title: "Key supplier delivers late",
+    Likelihood: "High",
+    Impact: "High",
+    owner: "user1",
+    mitigations: [
+      {
+        Strategy: "Reduce",
+        ActionPlan: "Weekly delivery check-in with the supplier",
+        daysOut: -5, // overdue
+        Status: "In progress",
+        owner: "user1",
+      },
+      {
+        Strategy: "Transfer",
+        ActionPlan: "Late-delivery penalty in the contract",
+        daysOut: 14,
+        Status: "Not started",
+      },
+    ],
+  },
+  {
+    Title: "Users resist the new process",
+    Likelihood: "Medium",
+    Impact: "Medium",
+    owner: "user2",
+    mitigations: [
+      {
+        Strategy: "Run a pilot", // written in: not one of the four strategies
+        ActionPlan: "Pilot with one team before the rollout",
+        daysOut: 10,
+        Status: "Not started",
+        owner: "user2",
+      },
+    ],
+  },
+  {
+    Title: "Test environment unavailable",
+    Likelihood: "Low",
+    Impact: "Medium",
+    mitigations: [
+      {
+        Strategy: "Accept",
+        ActionPlan: "Book the shared environment a week ahead",
+        daysOut: 21,
+        Status: "Done",
+      },
+    ],
+  },
+];
+
 const inDays = (n: number): Date => new Date(Date.now() + n * 86_400_000);
 
 /** Idempotently create the named lookup rows (Programs/Tags) and return Title → Id. */
@@ -180,7 +248,7 @@ async function ensureLookups<T extends { Id?: number; Title?: string | null }>(
 
 /**
  * Seed the Project Dashboard's live lists with demo Programs, Tags, Customers, Projects, and
- * each project's tasks and milestones.
+ * each project's tasks, milestones, risks and mitigations.
  * Idempotent by Title (re-running won't duplicate). Requires the lists to exist —
  * run migrations first. Exposed on `window.pd.seed()`. People fields are
  * filled from the site's Members group.
@@ -329,6 +397,46 @@ export function buildSeed(
       console.log(
         `  filled ${filled} project workspace(s); the rest had theirs.`,
       );
+
+      // 5. Risks for each seeded project that has none yet, then their mitigations — in a
+      // second save, once each risk has the Id its mitigations point at.
+      const withRisks = new Set(
+        (await ctx.risks.toArrayAsync()).map((r) => r.ProjectId),
+      );
+      const added: { risk: Risk; seed: (typeof RISK_SEEDS)[number] }[] = [];
+      for (const p of await ctx.projects.toArrayAsync()) {
+        if (!p.Title || !seededTitles.has(p.Title) || p.Id == null) continue;
+        if (withRisks.has(p.Id)) continue;
+        for (const seed of RISK_SEEDS) {
+          const r = new Risk();
+          r.Title = seed.Title;
+          r.Likelihood = seed.Likelihood;
+          r.Impact = seed.Impact;
+          r.IsOpen = true;
+          r.ProjectId = p.Id;
+          const who = seed.owner ? userId[seed.owner] : undefined;
+          if (who != null) r.OwnerId = who;
+          ctx.risks.add(r);
+          added.push({ risk: r, seed });
+        }
+      }
+      if (added.length) {
+        await ctx.saveChangesAsync();
+        for (const { risk, seed } of added)
+          for (const m of seed.mitigations) {
+            const mit = new Mitigation();
+            mit.Strategy = m.Strategy;
+            mit.ActionPlan = m.ActionPlan;
+            mit.DueDate = inDays(m.daysOut);
+            mit.Status = m.Status;
+            mit.RiskId = risk.Id ?? null;
+            const who = m.owner ? userId[m.owner] : undefined;
+            if (who != null) mit.OwnerId = who;
+            ctx.mitigations.add(mit);
+          }
+        await ctx.saveChangesAsync();
+      }
+      console.log(`  added ${added.length} risk(s) with their mitigations.`);
     } finally {
       console.groupEnd();
     }

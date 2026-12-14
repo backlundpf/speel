@@ -267,4 +267,96 @@ export const FEATURES: readonly FeatureEntry[] = [
       "packages/speel-react/docs/tables.md",
     ],
   },
+  {
+    id: "risks.table",
+    title: "Project risks",
+    capabilities: [
+      {
+        pkg: "@speel/core",
+        api: "@OneToMany / @ManyToOne decorators (Risk ↔ Mitigation)",
+      },
+      {
+        pkg: "@speel/core",
+        api: "where … in (chunked); include (the owner, the project lookup)",
+      },
+      {
+        pkg: "@speel/react",
+        api: "SpeelTable items mode: computed columns with sort and export values",
+      },
+    ],
+    docs: [
+      "packages/speel-core/docs/relationships.md",
+      "packages/speel-core/docs/loading.md",
+      "packages/speel-react/docs/tables.md",
+      "packages/speel-react/docs/table-columns.md",
+    ],
+  },
+  {
+    id: "risk.panel",
+    title: "Risk detail: close, reopen, mitigations",
+    capabilities: [
+      { pkg: "@speel/react", api: "SpeelPanel, SpeelForm view ⇄ edit" },
+      {
+        pkg: "@speel/core",
+        api: "DbSet.clone as a form draft + createScope: Close in a one-question form",
+      },
+      {
+        pkg: "@speel/core",
+        api: "createScope + entry().reload(): Reopen with nothing left pending",
+      },
+      {
+        pkg: "@speel/core",
+        api: "conditional required (Closed date once closed)",
+      },
+      {
+        pkg: "@speel/core",
+        api: "fill-in ChoiceField (a written-in mitigation strategy)",
+      },
+      {
+        pkg: "@speel/react",
+        api: "showForm modal over a panel; SpeelTable items mode",
+      },
+    ],
+    docs: [
+      "packages/speel-react/docs/surfaces.md",
+      "packages/speel-react/docs/forms.md",
+      "packages/speel-react/docs/fields.md",
+      "packages/speel-core/docs/entities.md",
+      "packages/speel-core/docs/scopes.md",
+    ],
+  },
+  {
+    id: "risks.register",
+    title: "Portfolio risk register",
+    capabilities: [
+      {
+        pkg: "@speel/react",
+        api: "useTableViews + shared view store over a SpeelTable",
+      },
+      { pkg: "@speel/react", api: "groupBy (project, owner)" },
+      { pkg: "@speel/react", api: "exportXlsx, print" },
+      {
+        pkg: "@speel/core",
+        api: "include through a lookup (the risk's project); app-side row rule",
+      },
+    ],
+    docs: [
+      "packages/speel-react/docs/table-views.md",
+      "packages/speel-react/docs/table-grouping.md",
+      "packages/speel-react/docs/table-export.md",
+      "packages/speel-core/docs/loading.md",
+    ],
+  },
+  {
+    id: "overview.topRisks",
+    title: "Top risks on the Overview",
+    capabilities: [
+      {
+        pkg: "@speel/core",
+        api: "values computed in the app over loaded rows (no stored rating)",
+      },
+      { pkg: "@speel/react", api: "ui.Link, ui.Spinner" },
+    ],
+    docs: ["packages/speel-core/docs/querying.md"],
+  },
 ];

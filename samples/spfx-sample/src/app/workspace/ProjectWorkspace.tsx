@@ -19,6 +19,7 @@ import { OverviewTab } from "./OverviewTab";
 import { TasksTab } from "./tasks/TasksTab";
 import { MilestonesTab } from "./MilestonesTab";
 import { FilesTab } from "./FilesTab";
+import { RisksTab } from "./RisksTab";
 
 const PANEL_ID = "pt-section-panel";
 
@@ -99,7 +100,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   const removeProject = async (): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete project?",
-      message: `"${project.Title ?? "This project"}" and its tasks, milestones and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
+      message: `"${project.Title ?? "This project"}" and its tasks, milestones, risks and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
       label: "Deleting project…",
       run: (scope) => deleteProjectAsync(scope, projectId),
       done: "Project deleted",
@@ -121,7 +122,12 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
       <div data-feature="workspace.header" className="pt-ws-header">
         <nav aria-label="Breadcrumb" className="pt-breadcrumb">
           <ui.Link
-            href={hrefWith({ project: null, tab: null, tasks: null })}
+            href={hrefWith({
+              project: null,
+              tab: null,
+              tasks: null,
+              risks: null,
+            })}
             text="Projects"
             onClick={() => toPortfolio()}
           />
@@ -224,6 +230,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
         )}
         {tab === "tasks" && <TasksTab project={project} />}
         {tab === "milestones" && <MilestonesTab project={project} />}
+        {tab === "risks" && <RisksTab project={project} />}
         {tab === "files" && <FilesTab project={project} />}
       </div>
     </>

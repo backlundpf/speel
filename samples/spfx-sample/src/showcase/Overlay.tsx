@@ -11,15 +11,23 @@ interface Marker {
   left: number;
 }
 
-/** Where each `[data-feature]` area is on the page, in document coordinates. */
+/** Half a badge: it is centred on its point. */
+const BADGE_HALF = 11;
+
+/**
+ * Where each `[data-feature]` area is on the page, in document coordinates. A badge sits on
+ * its area's top-right corner, pulled in to stay on the page: an area at the right edge (a
+ * panel's), or one still sliding in when measured, would otherwise widen the page.
+ */
 function measure(): Marker[] {
+  const maxRight = document.documentElement.clientWidth - BADGE_HALF;
   return Array.from(document.querySelectorAll<HTMLElement>("[data-feature]"))
     .map((el) => {
       const r = el.getBoundingClientRect();
       return {
         id: el.dataset["feature"] ?? "",
         top: r.top + window.scrollY,
-        left: r.right + window.scrollX,
+        left: Math.min(r.right, maxRight) + window.scrollX,
         visible: r.width > 0 || r.height > 0,
       };
     })

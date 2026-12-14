@@ -36,10 +36,30 @@ test.describe("parseRoute", () => {
     );
   });
 
+  test("the Risks tab opens Risks", () => {
+    expect(parseRoute({ view: null, project: 3, tab: "risks" }).tab).toBe(
+      "risks",
+    );
+  });
+
   test("a tab without a project means nothing", () => {
     expect(
       parseRoute({ view: null, project: null, tab: "tasks" }).tab,
     ).toBeUndefined();
+  });
+
+  test("view=risks opens the risk register", () => {
+    expect(parseRoute({ view: "risks", project: null, tab: null }).view).toBe(
+      "risks",
+    );
+  });
+
+  test("a project and tab mean nothing off the Projects screen", () => {
+    expect(parseRoute({ view: "risks", project: 3, tab: "tasks" })).toEqual({
+      view: "risks",
+      project: undefined,
+      tab: undefined,
+    });
   });
 
   test("a project id that is not a positive integer is dropped", () => {

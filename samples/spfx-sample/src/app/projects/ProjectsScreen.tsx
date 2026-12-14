@@ -1,19 +1,13 @@
 import * as React from "react";
 import {
   SpeelEntityTable,
-  createEntitySharedViewStore,
-  useIdentity,
   useOverlays,
-  useSpeelContext,
   useSpeelUI,
-  useTableViews,
   useUrlState,
   urlString,
   type AppDefaultView,
   type SpeelEntityTableHandle,
 } from "@speel/react";
-import { SHARED_VIEWS_LIST } from "@speel/core";
-import { list } from "@speel/identity";
 import { Project } from "../../entities/Project";
 import { useAppRoute } from "../useAppRoute";
 import { HEALTH_LABEL, projectHealth } from "./health";
@@ -25,8 +19,8 @@ import { ProjectWorkspace } from "../workspace/ProjectWorkspace";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
 import { deleteProjectAsync } from "./deleteProject";
 import { hrefWith } from "../shared/href";
-
-const OPEN_STATUSES = ["Planning", "Active", "On Hold"];
+import { OPEN_PROJECT_STATUSES } from "./openProjects";
+import { useAppTableViews } from "../shared/useAppTableViews";
 
 /** The portfolio's own views. The first is what a bare link opens. Priority and Description
  *  are off by default — the column chooser brings them back. */
@@ -39,7 +33,9 @@ const DEFAULT_VIEWS: readonly AppDefaultView[] = [
     name: "Open projects",
     descriptor: {
       columns: hideDescription,
-      filters: { Status: { kind: "select", selected: OPEN_STATUSES } },
+      filters: {
+        Status: { kind: "select", selected: [...OPEN_PROJECT_STATUSES] },
+      },
     },
   },
   { name: "All projects", descriptor: { columns: hideDescription } },
@@ -71,8 +67,6 @@ const projectHref = (id: number): string =>
 /** The portfolio: every project, in saved views, each opening its workspace. */
 const Portfolio: React.FC = () => {
   const ui = useSpeelUI();
-  const db = useSpeelContext();
-  const identity = useIdentity();
   const { toast, showForm } = useOverlays();
   const confirmDelete = useConfirmDelete();
   const [, navigate] = useAppRoute();
@@ -82,24 +76,7 @@ const Portfolio: React.FC = () => {
   const [groupOpen, setGroupOpen] = React.useState(false);
   const reload = (): void => void tableRef.current?.reload();
 
-  const sharedViewStore = React.useMemo(
-    () =>
-      createEntitySharedViewStore(db, {
-        canPublish: async () =>
-          identity
-            ? identity.authorization.hasPermission(
-                "addListItems",
-                list(SHARED_VIEWS_LIST),
-              )
-            : false,
-      }),
-    [db, identity],
-  );
-  const views = useTableViews({
-    tableId: "pj",
-    defaultViews: DEFAULT_VIEWS,
-    sharedViewStore,
-  });
+  const views = useAppTableViews("pj", DEFAULT_VIEWS);
 
   const idOf = (p: Project): number => p.Id ?? 0; // a loaded row always has its Id
 
@@ -132,12 +109,13 @@ const Portfolio: React.FC = () => {
       reload();
     }
   };
-  // Deleting asks first, and takes the project's tasks, milestones and files with it in one
-  // scoped save; the project goes last, only once all of them have.
+  // Deleting asks first, and takes the project's tasks, milestones, risks and files with it,
+  // through a scope, in saves from the bottom up; the project goes last, only once all of them
+  // have.
   const removeProject = async (p: Project): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete project?",
-      message: `"${p.Title ?? "This project"}" and its tasks, milestones and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
+      message: `"${p.Title ?? "This project"}" and its tasks, milestones, risks and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
       label: "Deleting project…",
       run: (scope) => deleteProjectAsync(scope, idOf(p)),
       done: "Project deleted",

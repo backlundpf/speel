@@ -12,15 +12,19 @@ const ICON: Record<Health, string | undefined> = {
 };
 
 /** How something stands against its date: an icon and a word, in the success, warning or
- *  danger token — so colour is never the only signal. */
-export const HealthBadge: React.FC<{ health: Health }> = ({ health }) => {
+ *  danger token — so colour is never the only signal. `label` replaces the word ("Overdue",
+ *  "1 overdue"). */
+export const HealthBadge: React.FC<{ health: Health; label?: string }> = ({
+  health,
+  label,
+}) => {
   const icon = ICON[health];
   return (
     <span className="pt-health" data-health={health}>
       {icon && (
         <FontIcon iconName={icon} className="pt-health-icon" aria-hidden />
       )}
-      <span>{HEALTH_LABEL[health]}</span>
+      <span>{label ?? HEALTH_LABEL[health]}</span>
     </span>
   );
 };

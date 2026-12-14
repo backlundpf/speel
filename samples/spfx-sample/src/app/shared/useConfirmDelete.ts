@@ -14,6 +14,11 @@ export interface DeleteRequest {
   run: (scope: DbContext) => Promise<void>;
   /** The toast once it is done, e.g. "Task deleted". */
   done: string;
+  /**
+   * After a delete was attempted, whether or not it worked: a delete that saves in steps can
+   * fail after some rows went, so the screen re-reads rather than trusting what it shows.
+   */
+  attempted?: () => void;
 }
 
 /**
@@ -47,6 +52,8 @@ export function useConfirmDelete(): (req: DeleteRequest) => Promise<boolean> {
       } catch (e) {
         toast.error(errMsg(e), { title: "Delete failed" });
         return false;
+      } finally {
+        req.attempted?.();
       }
     },
     [db, confirm, tasks, toast],

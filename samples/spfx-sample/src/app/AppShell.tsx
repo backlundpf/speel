@@ -35,12 +35,16 @@ export const AppShell: React.FC = () => {
     <>
       <header className="pt-header" data-feature="app.navigation">
         <h2 className="pt-app-name">Project Tracker</h2>
-        {/* One screen needs no navigation; it returns with the second (My Work). */}
+        {/* One screen needs no navigation. Where-am-I reads as an underline tab. */}
         {SCREENS.length > 1 && (
           <nav aria-label="Main">
             <ul className="pt-nav">
               {SCREENS.map((s) => (
-                <li key={s.view}>
+                <li
+                  key={s.view}
+                  className="pt-nav-item"
+                  data-current={s.view === current.view || undefined}
+                >
                   <ui.Button
                     text={s.label}
                     appearance="subtle"

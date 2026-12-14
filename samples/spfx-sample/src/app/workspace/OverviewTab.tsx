@@ -8,6 +8,7 @@ import {
 import type { Project } from "../../entities/Project";
 import { Tasks } from "../../entities/Tasks";
 import { Milestone } from "../../entities/Milestone";
+import { Risk } from "../../entities/Risk";
 import { useAppRoute } from "../useAppRoute";
 import { dueState } from "../projects/health";
 import { errMsg } from "../shared/errors";
@@ -18,6 +19,8 @@ import { Card } from "../shared/Card";
 import { HealthBadge } from "../shared/HealthBadge";
 import { PersonaName } from "../shared/PersonaName";
 import { nextMilestones, progressOf } from "./overview";
+import { rating, riskId, topRisks } from "../risks/rating";
+import { RatingBadge } from "../risks/RatingBadge";
 
 /** What Details shows, when recorded. Title, Status, Owner, Due, Priority and Program are
  *  in the header; Objective and Description in About; Reviewers in Team. */
@@ -38,6 +41,7 @@ export const OverviewTab: React.FC<{
   const [, navigate] = useAppRoute();
   const [tasks, setTasks] = React.useState<Tasks[] | null>(null);
   const [milestones, setMilestones] = React.useState<Milestone[] | null>(null);
+  const [risks, setRisks] = React.useState<Risk[] | null>(null);
   const projectId = project.Id ?? 0;
 
   React.useEffect(() => {
@@ -51,11 +55,16 @@ export const OverviewTab: React.FC<{
         .set(Milestone)
         .where((m) => m.ProjectId.eq(projectId))
         .toArrayAsync(),
+      db
+        .set(Risk)
+        .where((r) => r.ProjectId.eq(projectId))
+        .toArrayAsync(),
     ])
-      .then(([t, m]) => {
+      .then(([t, m, r]) => {
         if (!live) return;
         setTasks(t);
         setMilestones(m);
+        setRisks(r);
       })
       .catch((e) => {
         if (live)
@@ -70,6 +79,7 @@ export const OverviewTab: React.FC<{
   const details = filledFields(project, DETAIL_FIELDS);
   const progress = tasks && progressOf(tasks);
   const next = milestones && nextMilestones(milestones);
+  const top = risks && topRisks(risks);
   const toBoard = (): void => navigate({ tab: "tasks" });
 
   return (
@@ -153,6 +163,34 @@ export const OverviewTab: React.FC<{
             </ul>
           )}
         </Card>
+        <div data-feature="overview.topRisks">
+          <Card
+            title="Top risks"
+            actions={
+              <ui.Link
+                href={hrefWith({ tab: "risks", risks: null })}
+                text="All risks"
+                onClick={() => navigate({ tab: "risks" })}
+              />
+            }
+          >
+            {!top ? (
+              <ui.Spinner label="Loading risks…" />
+            ) : top.length === 0 ? (
+              <p className="pt-meta">No open risks.</p>
+            ) : (
+              <ul className="pt-list">
+                {top.map((r) => (
+                  <li key={r.Id} className="pt-list-row">
+                    <span className="pt-meta">{riskId(r.Id ?? 0)}</span>
+                    <span className="pt-grow">{r.Title}</span>
+                    <RatingBadge rating={rating(r.Likelihood, r.Impact)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
         <Card title="Team">
           <ul className="pt-list">
             <li>

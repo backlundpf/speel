@@ -77,3 +77,23 @@ test("the skin is ignored while the showcase is off", async ({ page }) => {
   ).toBeVisible();
   await expect(page.locator(".speel-shadcn")).toHaveCount(0);
 });
+
+test("a marker for an area at the page's right edge stays on the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openApp(page, "?project=1&tab=risks&showcase=1&skin=shadcn");
+  await page
+    .locator('[data-feature="risks.table"]')
+    .getByRole("button", { name: "Vendor delays" })
+    .click();
+  // A panel slides in from the right edge: its areas' markers must not land past it.
+  await expect(page.getByRole("region", { name: "Mitigations" })).toBeVisible();
+  await page.waitForTimeout(1000);
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

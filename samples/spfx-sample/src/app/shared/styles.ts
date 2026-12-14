@@ -68,7 +68,9 @@ export const APP_CSS = `
   margin-bottom: 24px;
 }
 .pt-app-name { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
-.pt-nav { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.pt-nav { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; align-self: stretch; }
+.pt-nav-item { display: flex; align-items: center; box-shadow: inset 0 -2px 0 transparent; }
+.pt-nav-item[data-current] { box-shadow: inset 0 -2px 0 ${t.primary}; }
 
 .pt-ws-header { display: grid; gap: 8px; margin-bottom: 16px; }
 .pt-breadcrumb { display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; }
@@ -161,9 +163,13 @@ export const APP_CSS = `
 .pt-task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .pt-coin { display: inline-flex; }
 
-.pt-panel-body { display: grid; gap: 16px; padding-top: 16px; }
+/* One column no wider than the panel: a wide table inside scrolls itself, rather than pushing the
+   head actions and its own last columns past the panel edge. */
+.pt-panel-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px; }
 .pt-panel-head { display: flex; align-items: center; gap: 8px; }
 .pt-comments { display: grid; gap: 12px; border-top: 1px solid ${t.border}; padding-top: 16px; }
+/* A titled section of a panel (a risk's mitigations): ruled off like comments, one bounded column. */
+.pt-panel-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border-top: 1px solid ${t.border}; padding-top: 16px; }
 .pt-comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .pt-comment { display: flex; align-items: flex-start; gap: 12px; }
 .pt-comment-main { min-width: 0; display: grid; gap: 4px; }
@@ -196,6 +202,13 @@ export const APP_CSS = `
 .pt-health[data-health="due-soon"] { color: ${t.foreground}; }
 .pt-health[data-health="due-soon"] .pt-health-icon { color: ${t.warning}; }
 .pt-health[data-health="none"] { color: ${t.mutedForeground}; font-weight: 400; }
+.pt-rating { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.pt-rating[data-band="High"] { color: ${t.danger}; }
+.pt-rating[data-band="Medium"] { color: ${t.foreground}; }
+.pt-rating[data-band="Medium"] .pt-rating-icon { color: ${t.warning}; }
+.pt-rating[data-band="Low"] { color: ${t.mutedForeground}; }
+.pt-rating[data-band="none"] { color: ${t.mutedForeground}; font-weight: 400; }
+.pt-cell-row { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .pt-count {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 20px; padding: 0 4px; border-radius: 999px;
