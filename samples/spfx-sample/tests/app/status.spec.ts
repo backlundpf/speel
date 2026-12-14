@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { historyAdded, openApp, trackHistory } from "./harness";
+import { historyAdded, openApp, pending, trackHistory } from "./harness";
 import {
   addMonths,
   monthKey,
@@ -24,14 +24,6 @@ const flip = (page: Page, key: Switch, value: unknown = true) =>
       ] = v;
     },
     [key, value] as const,
-  );
-const pending = (page: Page) =>
-  page.evaluate(() =>
-    (
-      window as unknown as {
-        __ctx: { changeTracker: { hasChanges(): boolean } };
-      }
-    ).__ctx.changeTracker.hasChanges(),
   );
 type StoredStatus = {
   Id: number;
