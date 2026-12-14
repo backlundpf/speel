@@ -5,14 +5,12 @@ import { useOverlays, useSpeelContext, useSpeelUI } from "@speel/react";
 import { Project } from "../../entities/Project";
 import { WORKSPACE_TABS, type WorkspaceTab } from "../route";
 import { useAppRoute } from "../useAppRoute";
-import { projectHealth } from "../projects/health";
 import { PROJECT_SECTIONS } from "../projects/projectForm";
 import { deleteProjectAsync } from "../projects/deleteProject";
 import { errMsg } from "../shared/errors";
 import { hrefWith, projectLink } from "../shared/href";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
 import { StatusPill } from "../shared/StatusPill";
-import { HealthBadge } from "../shared/HealthBadge";
 import { PersonaName } from "../shared/PersonaName";
 import { shortDate } from "../shared/dates";
 import { OverviewTab } from "./OverviewTab";
@@ -20,6 +18,10 @@ import { TasksTab } from "./tasks/TasksTab";
 import { MilestonesTab } from "./MilestonesTab";
 import { FilesTab } from "./FilesTab";
 import { RisksTab } from "./RisksTab";
+import { StatusTab } from "./StatusTab";
+import { useProjectStatuses } from "../status/useProjectStatuses";
+import { healthView, latestSubmitted } from "../status/reportedHealth";
+import { ProjectHealthBadge } from "../status/ProjectHealthBadge";
 
 const PANEL_ID = "pt-section-panel";
 
@@ -46,6 +48,8 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   const [project, setProject] = React.useState<Project | null>(null);
   // Bumped after a save: the entity is edited in place, so the header re-reads it.
   const [version, setVersion] = React.useState(0);
+  // Loaded once for the workspace: the header's health, the Overview and the Status tab.
+  const statuses = useProjectStatuses(projectId);
 
   // A link to a project that is gone (or cannot load) lands on the portfolio, and the bad
   // link is replaced rather than left one Back step away.
@@ -100,7 +104,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   const removeProject = async (): Promise<void> => {
     const deleted = await confirmDelete({
       title: "Delete project?",
-      message: `"${project.Title ?? "This project"}" and its tasks, milestones, risks and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
+      message: `"${project.Title ?? "This project"}" and its tasks, milestones, risks, statuses and files go to the site recycle bin. If any of them cannot be deleted, the project stays.`,
       label: "Deleting project…",
       run: (scope) => deleteProjectAsync(scope, projectId),
       done: "Project deleted",
@@ -138,7 +142,13 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
         <div className="pt-title-row">
           <h2 className="pt-title">{title}</h2>
           <StatusPill status={project.Status} />
-          <HealthBadge health={projectHealth(project, today)} />
+          {/* Nothing until the statuses load, so the schedule's health never flashes first. */}
+          {statuses.rows && (
+            <ProjectHealthBadge
+              view={healthView(project, statuses.rows, today)}
+              today={today}
+            />
+          )}
           <div className="pt-toolbar-end">
             <span data-feature="project.form">
               <ui.Button
@@ -226,12 +236,30 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
         className="pt-tabpanel"
       >
         {tab === "overview" && (
-          <OverviewTab project={project} version={version} />
+          <OverviewTab
+            project={project}
+            version={version}
+            latest={
+              !statuses.rows
+                ? undefined
+                : statuses.failed && statuses.rows.length === 0
+                  ? "failed"
+                  : latestSubmitted(statuses.rows)
+            }
+          />
         )}
         {tab === "tasks" && <TasksTab project={project} />}
         {tab === "milestones" && <MilestonesTab project={project} />}
         {tab === "risks" && <RisksTab project={project} />}
         {tab === "files" && <FilesTab project={project} />}
+        {tab === "status" && (
+          <StatusTab
+            project={project}
+            statuses={statuses.rows}
+            reload={statuses.reload}
+            failed={statuses.failed}
+          />
+        )}
       </div>
     </>
   );

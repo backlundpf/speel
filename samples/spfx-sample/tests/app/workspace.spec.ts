@@ -1,5 +1,15 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openApp } from "./harness";
+import {
+  addMonths,
+  monthKey,
+  monthName,
+  monthShort,
+} from "../../src/app/status/months";
+
+// The fixture's statuses sit relative to the current month.
+const today = new Date();
+const M1 = addMonths(monthKey(today), -1);
 
 const sections = (page: Page) =>
   page.getByRole("tablist", { name: "Project sections" });
@@ -28,13 +38,35 @@ test("the header shows status, health and the project's facts", async ({
   await openApp(page, "?project=1");
   const h = header(page);
   await expect(h.locator(".pt-pill")).toHaveText("Active");
-  await expect(h.getByText("On track", { exact: true })).toBeVisible();
+  // Health is the latest submitted status's RAG and month, not the schedule's.
+  await expect(h.locator(".pt-rag")).toContainText(
+    `Yellow · ${monthShort(M1, today, "en-US")}`,
+  );
+  await expect(h.locator(".pt-rag [data-icon-name]")).toHaveCount(1);
+  await expect(h.getByText("On track", { exact: true })).toHaveCount(0);
   const facts = h.getByRole("list", { name: "Project facts" });
   await expect(facts).toContainText("Avery Park");
   await expect(facts).toContainText("Due");
   await expect(facts).toContainText("Priority");
   await expect(facts).toContainText("Medium");
   await expect(facts).toContainText("Northwind rollout");
+});
+
+test("with only a draft, health is the schedule's, and says so", async ({
+  page,
+}) => {
+  await openApp(page, "?project=2");
+  const h = header(page);
+  await expect(h.locator(".pt-health")).toContainText("Late");
+  await expect(h).toContainText("· schedule");
+  await expect(h.locator(".pt-rag")).toHaveCount(0);
+});
+
+test("a locked status counts as reported health", async ({ page }) => {
+  await openApp(page, "?project=3");
+  await expect(header(page).locator(".pt-rag")).toContainText(
+    `Green · ${monthShort(M1, today, "en-US")}`,
+  );
 });
 
 test("switching section names it in the URL without adding a Back step", async ({
@@ -193,6 +225,42 @@ test("a link to a project that does not exist drops its section too", async ({
 test.describe("overview", () => {
   const card = (page: Page, name: string) =>
     page.getByRole("tabpanel").getByRole("group", { name, exact: true });
+
+  test("Latest status leads the right column", async ({ page }) => {
+    await openApp(page, "?project=1");
+    const latest = card(page, "Latest status");
+    await expect(latest.locator(".pt-rag")).toContainText("Yellow");
+    await expect(latest).toContainText(monthName(M1, today, "en-US"));
+    await expect(latest).toContainText("Build under way; content is late");
+    await expect(
+      page.locator('[data-feature="overview.latestStatus"]'),
+    ).toBeVisible();
+    // First in its column: above Progress.
+    const top = async (name: string) =>
+      (await card(page, name).boundingBox())!.y;
+    expect(await top("Latest status")).toBeLessThan(await top("Progress"));
+  });
+
+  test("Open status opens the Status tab without a Back step", async ({
+    page,
+  }) => {
+    await openApp(page, "?project=1");
+    const open = card(page, "Latest status").getByRole("link", {
+      name: "Open status",
+    });
+    await expect(open).toHaveAttribute("href", /tab=status/);
+    const before = await historyLength(page);
+    await open.click();
+    await expect(tab(page, "Status")).toHaveAttribute("aria-selected", "true");
+    expect(await historyLength(page)).toBe(before);
+  });
+
+  test("a project with no submitted status says so", async ({ page }) => {
+    await openApp(page, "?project=2");
+    await expect(card(page, "Latest status")).toContainText(
+      "No status submitted yet.",
+    );
+  });
 
   test("Top risks lists the open risks, highest rated first", async ({
     page,

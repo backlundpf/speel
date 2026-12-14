@@ -15,9 +15,12 @@ Four layers:
   `http://app.test/` so URL state behaves as on SharePoint. The fixture seeds a portfolio and
   one full workspace (Intranet refresh: tasks in every board column, a comment, milestones, a
   file, and risks R-01 to R-03 with mitigations, one overdue and one written in), plus R-04 on
-  Vendor audit and an open R-05 on the Complete Legacy archive, and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
+  Vendor audit and an open R-05 on the Complete Legacy archive; monthly statuses relative to
+  the current month M (Intranet refresh submitted M−2 Green and M−1 Yellow, Vendor audit an M
+  draft only, Legacy archive's M−1 Locked); and exposes `window.__provider`, whose switches fail writes (`failDeletes`, `failUpdates`,
   `failInserts`, or `failDeletesIn` for one list's deletes inside an otherwise good batch),
-  slow them (`writeDelays`), or fail reads once a write lands (`failReadsAfterWrite`), and
+  slow them (`writeDelays`), fail reads once a write lands (`failReadsAfterWrite`), or fail every read of one list
+  (`failReadsIn`), and
   `window.__ctx`. The fixture also registers Fluent's icon font (served from
   `@fluentui/font-icons-mdl2`) and the theme-token bridge, as the web part does; `?host=flex`,
   `?host=grid` or `?host=page` with `&w=<px>` wraps the app in a fixed-width column that would
@@ -39,12 +42,18 @@ Four layers:
   `pd.conformance`), so any spec that reaches for `pd` opens `admin`. Run: `npm run test:e2e`
   (headed: `npm run test:e2e:ui`).
   - `providerConformance.spec.ts` — the `@speel/core` provider conformance suite against the
-    live provider: `PW_E2E=1 npx playwright test providerConformance --project e2e`.
+    live provider: `PW_E2E=1 npx playwright test providerConformance --project e2e-probes`.
   - `risks.spec.ts` — a risk's life on a seeded project (raise, mitigate, find in the
     register, close, delete; self-cleaning). Needs the `AddRisks` migration and the seed.
   - The e2e project lists its spec files by name in `playwright.config.ts`, anchored to the
     top of `tests/` (`tests/app/risks.spec.ts` is the app's). A new live spec joins that list;
     `PW_E2E=1 npx playwright test --project=e2e --list` shows what it picks up.
+  - `folderPlacement.spec.ts` and `providerConformance.spec.ts` are the exception. They form the
+    `e2e-probes` project, which `e2e` depends on, so they run first and alone. Both write Projects
+    rows whose Reviewers hold raw principal ids (a group among them). While such a row exists,
+    SharePoint can fail any Projects read that projects Reviewers' email with a 500 ("Cannot get
+    value for projected field"), so a portfolio spec running alongside would see an empty table.
+    If a probe fails, Playwright skips the rest of the e2e run.
 
 ## Layout tests
 

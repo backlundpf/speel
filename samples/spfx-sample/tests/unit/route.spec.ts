@@ -42,6 +42,12 @@ test.describe("parseRoute", () => {
     );
   });
 
+  test("the Status tab opens Status", () => {
+    expect(parseRoute({ view: null, project: 3, tab: "status" }).tab).toBe(
+      "status",
+    );
+  });
+
   test("a tab without a project means nothing", () => {
     expect(
       parseRoute({ view: null, project: null, tab: "tasks" }).tab,

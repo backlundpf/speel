@@ -7,8 +7,8 @@ capability through a real feature. A hidden **showcase layer** maps each feature
 
 The app is growing in stages (design:
 [`docs/superpowers/specs/2026-12-08-project-tracker-app-design.md`](../../docs/superpowers/specs/2026-12-08-project-tracker-app-design.md)).
-Today it has the app shell, the **Projects** portfolio and the project workspace; risks,
-status and monthly reporting, customer access and My Work follow.
+Today it has the app shell, the **Projects** portfolio, the project workspace, risks and
+monthly status; monthly reporting, customer access and My Work follow.
 
 ## Web parts
 
@@ -27,14 +27,19 @@ SharePoint Framework 1.22, React 17, Fluent UI v8.
 - The top navigation has two screens, **Projects** and **Risks**; the current one is
   underlined.
 - **Projects** lists the portfolio: a toolbar (New project, saved views, Group), then one row
-  per project with its status, health, owner and due date. A project's title opens its
-  workspace; Back, or the **Projects** breadcrumb, returns to the list.
+  per project with its status, health, this month's status (None, Draft, Submitted or Locked —
+  who still owes one; "—" for a project that isn't open), owner and due date. A project's
+  title opens its workspace; Back, or the **Projects** breadcrumb, returns to the list.
+- **Health** is the latest submitted monthly status's RAG with its month ("Yellow · Nov");
+  with none submitted, the schedule's health (late, due soon, on track), labelled "· schedule".
+  A draft never changes it.
 - A **project workspace** opens on a header: the title with its status and health, the owner,
   due date, priority and program, **Edit project** (a panel), and a More menu (Copy link,
-  Delete project). Below it are five section tabs, each its own link (arrow keys move between
+  Delete project). Below it are six section tabs, each its own link (arrow keys move between
   them; switching adds no Back step):
   - **Overview**: a summary, not a form — the objective, the details that hold something,
-    task progress by status, the next milestones, the top three open risks, and the team.
+    the latest submitted status (RAG, month, key update), task progress by status, the next
+    milestones, the top three open risks, and the team.
   - **Tasks**: a board by status, or the same tasks as a list. On the board, a filter box
     narrows the cards by title or assignee; each card's More menu moves it (Move to), opens
     it or deletes it, and a card also moves by drag and drop. Opening a task shows a panel:
@@ -49,26 +54,35 @@ SharePoint Framework 1.22, React 17, Fluent UI v8.
     status, with overdue ones flagged. A mitigation is added or edited in a form over the
     panel.
   - **Files**: the project's documents, uploaded into folders.
+  - **Status**: one card per open month (this month, and last month until its report is
+    final), newest first. With no status, **Start** creates a draft: % complete suggested from
+    the tasks, last month's issues and next steps carried over, the rest blank. Opening the
+    tab never creates one. A status is edited in place beside what the tracker knows (tasks
+    done, milestones hit, the suggested %): **Submit** asks for a RAG and a key update, **Save
+    draft** saves without; a submitted one can be saved again or put **Back to draft**. A
+    locked month (final) is read-only. Past months are listed below and open read-only in a
+    panel.
 - **Risks** is the portfolio risk register: the open risks on open projects (Planning, Active
   or On Hold), highest rated first, with each risk's project, rating, owner, mitigations and
   next mitigation due. It has saved views, groups by project or owner, exports to Excel and
   prints. A risk opens the same panel; its project link opens that project's Risks tab.
-- Deleting a project also deletes its tasks, comments, milestones, risks, mitigations and files
+- Deleting a project also deletes its tasks, comments, milestones, risks, mitigations, statuses
+  and files
   into the site recycle bin. The project goes last: if one of them cannot be deleted (a locked file, say),
   the project stays, and deleting it again finishes the job.
 
 The URL carries the place, so any of it can be linked:
 
-| Parameter  | Meaning                                                                            |
-| ---------- | ---------------------------------------------------------------------------------- |
-| `project`  | the open project's id; absent = the portfolio                                      |
-| `view`     | the screen: `risks` opens the register (absent = Projects)                         |
-| `tab`      | the workspace section: `tasks`, `milestones`, `risks`, `files` (absent = Overview) |
-| `tasks`    | `list` shows the tasks as a table (absent = board)                                 |
-| `risks`    | `all` shows a project's closed risks too (absent = open only)                      |
-| `g`        | the portfolio's grouping: `status`, `owner`, `program`                             |
-| `rg`       | the register's grouping: `project`, `owner`                                        |
-| `showcase` | `1` turns the showcase layer on (see below)                                        |
+| Parameter  | Meaning                                                                                      |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `project`  | the open project's id; absent = the portfolio                                                |
+| `view`     | the screen: `risks` opens the register (absent = Projects)                                   |
+| `tab`      | the workspace section: `tasks`, `milestones`, `risks`, `files`, `status` (absent = Overview) |
+| `tasks`    | `list` shows the tasks as a table (absent = board)                                           |
+| `risks`    | `all` shows a project's closed risks too (absent = open only)                                |
+| `g`        | the portfolio's grouping: `status`, `owner`, `program`                                       |
+| `rg`       | the register's grouping: `project`, `owner`                                                  |
+| `showcase` | `1` turns the showcase layer on (see below)                                                  |
 
 ## Running it
 
@@ -81,8 +95,9 @@ Schema changes go through migrations: change the model in
 `src/speel/ProjectDashboardContext.ts` or `src/entities/`, run `npm run migrations:add -- <Name>`,
 commit the generated files, and apply from the Admin page. On the Admin page,
 `window.pd.seed()` creates demo programs, customers and projects, each with tasks,
-milestones, and three risks with their mitigations; it is safe to re-run. Risks and
-mitigations need the `AddRisks` migration.
+milestones, three risks with their mitigations, and its last two months' statuses (plus this
+month's draft on the first project); it is safe to re-run. Risks and mitigations need the
+`AddRisks` migration, statuses `AddStatuses`.
 
 ## Layout
 
