@@ -66,12 +66,17 @@ export function SpeelModal<T extends IEntity>(
               document.getElementById(actionButtonId(footerId, focusKey)),
           }
         : {})}
-      footer={
-        <ContentFooter
-          {...(actions ? { actions } : {})}
-          {...(focusKey !== undefined ? { idPrefix: footerId } : {})}
-        />
-      }
+      // No actions, no footer: the skin draws its footer bar only when handed one.
+      {...(actions !== undefined
+        ? {
+            footer: (
+              <ContentFooter
+                actions={actions}
+                {...(focusKey !== undefined ? { idPrefix: footerId } : {})}
+              />
+            ),
+          }
+        : {})}
     >
       {children}
     </ui.Dialog>

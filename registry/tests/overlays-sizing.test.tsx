@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { SpeelModal, SpeelProvider } from "@speel/react";
+import { FakeStorageProvider } from "@speel/core/testing";
 import { shadcnAdapter as ui } from "@/speel-shadcn/adapter";
+import { DemoContext } from "@/demo/DemoContext";
 
 /** Modal size and placement come from `style` (and the presets without it) — the v8 contract. */
 
@@ -100,5 +103,35 @@ describe("shadcn Drawer sizing", () => {
     const d = screen.getByRole("dialog");
     expect(d.style.width).toBe("40vw");
     expect(d.style.maxWidth).toBe("min(700px, 96vw)");
+  });
+});
+
+describe("shadcn content modal footer", () => {
+  const modal = (actions?: { key: string; text: string }[]) => (
+    <SpeelProvider
+      db={new DemoContext({ provider: new FakeStorageProvider() })}
+      ui={ui}
+    >
+      <SpeelModal
+        open
+        onOpenChange={noop}
+        title="M"
+        {...(actions ? { actions } : {})}
+      >
+        body
+      </SpeelModal>
+    </SpeelProvider>
+  );
+
+  it("draws no footer bar without actions", () => {
+    render(modal());
+    expect(document.querySelector('[data-slot="dialog-footer"]')).toBeNull();
+  });
+
+  it("draws the footer when there are actions", () => {
+    render(modal([{ key: "ok", text: "OK" }]));
+    expect(
+      document.querySelector('[data-slot="dialog-footer"]'),
+    ).not.toBeNull();
   });
 });

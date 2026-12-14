@@ -5,7 +5,12 @@ import { SpeelProvider } from "../src/SpeelProvider.js";
 import { SpeelModal } from "../src/surface/SpeelModal.js";
 import { SpeelPanel } from "../src/surface/SpeelPanel.js";
 import { useSurfaces } from "../src/surface/useSurfaces.js";
-import type { ButtonProps } from "../src/adapter/SpeelUIAdapter.js";
+import type {
+  ButtonProps,
+  DialogProps,
+  DrawerProps,
+} from "../src/adapter/SpeelUIAdapter.js";
+import { fluentV8Adapter } from "../src/fluent-v8/index.js";
 import { fakeAdapter } from "./fakeAdapter.js";
 import { makeFakeProvider } from "./fakeProvider.js";
 
@@ -299,5 +304,85 @@ describe("autoFocus finds its button by id, whatever the skin's Button renders",
       </SpeelProvider>,
     );
     expect(document.activeElement).toBe(screen.getByText("Cancel"));
+  });
+});
+
+describe("a content surface without actions has no footer", () => {
+  /** Records the footer each surface was handed. */
+  function spyUi(): { ui: typeof fakeAdapter; footers: unknown[] } {
+    const footers: unknown[] = [];
+    const ui = {
+      ...fakeAdapter,
+      Dialog: (p: DialogProps) => {
+        footers.push(p.footer);
+        return fakeAdapter.Dialog!(p);
+      },
+      Drawer: (p: DrawerProps) => {
+        footers.push(p.footer);
+        return fakeAdapter.Drawer!(p);
+      },
+    };
+    return { ui, footers };
+  }
+
+  it("a modal with no actions hands the skin no footer; with actions, one", () => {
+    const { ui, footers } = spyUi();
+    const { rerender } = render(
+      <SpeelProvider db={ctx() as never} ui={ui}>
+        <SpeelModal open onOpenChange={() => {}} title="M">
+          body
+        </SpeelModal>
+      </SpeelProvider>,
+    );
+    expect(footers.at(-1)).toBeUndefined();
+    rerender(
+      <SpeelProvider db={ctx() as never} ui={ui}>
+        <SpeelModal
+          open
+          onOpenChange={() => {}}
+          title="M"
+          actions={[{ key: "ok", text: "OK" }]}
+        >
+          body
+        </SpeelModal>
+      </SpeelProvider>,
+    );
+    expect(footers.at(-1)).toBeDefined();
+  });
+
+  it("a panel with no actions hands the skin no footer", () => {
+    const { ui, footers } = spyUi();
+    render(
+      <SpeelProvider db={ctx() as never} ui={ui}>
+        <SpeelPanel open onOpenChange={() => {}} title="P">
+          body
+        </SpeelPanel>
+      </SpeelProvider>,
+    );
+    expect(footers.at(-1)).toBeUndefined();
+  });
+
+  it("draws no footer bar in the Fluent v8 skin", () => {
+    const { rerender } = render(
+      <SpeelProvider db={ctx() as never} ui={fluentV8Adapter}>
+        <SpeelModal open onOpenChange={() => {}} title="M">
+          body
+        </SpeelModal>
+      </SpeelProvider>,
+    );
+    expect(document.querySelector(".speel-modal-footer")).toBeNull();
+    rerender(
+      <SpeelProvider db={ctx() as never} ui={fluentV8Adapter}>
+        <SpeelModal
+          open
+          onOpenChange={() => {}}
+          title="M"
+          actions={[{ key: "ok", text: "OK" }]}
+        >
+          body
+        </SpeelModal>
+      </SpeelProvider>,
+    );
+    expect(document.querySelector(".speel-modal-footer")).not.toBeNull();
   });
 });

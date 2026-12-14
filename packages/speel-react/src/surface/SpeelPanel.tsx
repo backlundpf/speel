@@ -49,7 +49,10 @@ export function SpeelPanel<T extends IEntity>(
       {...(resizable !== undefined ? { resizable } : {})}
       {...(returnFocus !== undefined ? { returnFocus } : {})}
       {...(style !== undefined ? { style } : {})}
-      footer={<ContentFooter {...(actions ? { actions } : {})} />}
+      // No actions, no footer: the skin draws its footer bar only when handed one.
+      {...(actions !== undefined
+        ? { footer: <ContentFooter actions={actions} /> }
+        : {})}
     >
       {children}
     </ui.Drawer>

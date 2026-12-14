@@ -584,6 +584,39 @@ const popupName = (p: DialogProps): { ariaLabel?: string } =>
  * placement come from `useModalFrame`. Resizable via a corner handle; draggable
  * by the header.
  */
+/**
+ * Whether `el` overflows (its content is taller than its box), kept current as the box or
+ * its content resizes — a resize, fullscreen, or content growing or shrinking.
+ */
+function useOverflows(el: HTMLElement | null): boolean {
+  const [overflows, setOverflows] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (!el) return;
+    const check = (): void =>
+      setOverflows(el.scrollHeight > el.clientHeight + 1);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    const observeAll = (): void => {
+      ro.disconnect();
+      ro.observe(el);
+      for (const child of Array.from(el.children)) ro.observe(child);
+    };
+    observeAll();
+    // Children swapped in or out (a form replacing a spinner) are observed in turn.
+    const mo = new MutationObserver(() => {
+      observeAll();
+      check();
+    });
+    mo.observe(el, { childList: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [el]);
+  return overflows;
+}
+
 export function V8Dialog(p: DialogProps): JSX.Element {
   const resizable = p.resizable ?? true;
   const draggable = p.draggable ?? true;
@@ -609,7 +642,11 @@ export function V8Dialog(p: DialogProps): JSX.Element {
   // body's first focusable element — a form's first field; a modal with nothing to fill
   // in focuses its own frame instead, never a footer button, so Enter cannot confirm a
   // dialog nobody has read yet.
-  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement | null>(null);
+  const [bodyEl, setBodyEl] = React.useState<HTMLDivElement | null>(null);
+  const bodyScrolls = useOverflows(bodyEl);
+  const theme = useTheme();
+  const rule = `1px solid ${theme.semanticColors.bodyDivider}`;
   const initialFocus = React.useRef(p.initialFocus);
   initialFocus.current = p.initialFocus;
   React.useEffect(() => {
@@ -704,7 +741,7 @@ export function V8Dialog(p: DialogProps): JSX.Element {
             alignItems: "center",
             gap: 8,
             padding: "12px 20px",
-            borderBottom: "1px solid rgba(0,0,0,0.1)",
+            borderBottom: rule,
             cursor: draggable && !fullscreen ? "move" : "default",
           }}
         >
@@ -744,7 +781,10 @@ export function V8Dialog(p: DialogProps): JSX.Element {
         </div>
         {/* Scrolling body — the only scroll container. */}
         <div
-          ref={bodyRef}
+          ref={(el) => {
+            bodyRef.current = el;
+            setBodyEl(el);
+          }}
           // Fluent's List finds its scroll parent by this attribute: without it, a virtualized
           // table in the modal measures against the window and stops drawing rows.
           data-is-scrollable="true"
@@ -760,6 +800,7 @@ export function V8Dialog(p: DialogProps): JSX.Element {
         {/* Sticky footer. */}
         {p.footer ? (
           <div
+            className="speel-modal-footer"
             style={{
               flex: "0 0 auto",
               display: "flex",
@@ -767,7 +808,8 @@ export function V8Dialog(p: DialogProps): JSX.Element {
               justifyContent: "flex-end",
               alignItems: "center",
               padding: "12px 20px",
-              borderTop: "1px solid rgba(0,0,0,0.1)",
+              // Fluent's Panel way: the separator shows only while the body scrolls.
+              borderTop: bodyScrolls ? rule : "1px solid transparent",
             }}
           >
             {p.footer}
