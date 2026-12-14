@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { getTheme } from "@fluentui/react";
 import {
   V8Button,
   V8Checkbox,
@@ -243,5 +244,33 @@ describe("V8Table header filter", () => {
     const b = screen.getByRole("button", { name: "Filter Name" });
     expect(b.className).toContain("is-checked");
     expect(b.hasAttribute("aria-pressed")).toBe(false);
+  });
+});
+
+describe("V8Table row intent", () => {
+  it("paints an intent row and leaves a normal row alone", () => {
+    render(
+      <V8Table
+        columns={[
+          { key: "n", header: "N", render: (r) => (r as { n: string }).n },
+        ]}
+        items={[{ n: "bad" }, { n: "ok" }]}
+        getRowKey={(r) => (r as { n: string }).n}
+        getRowIntent={(r) =>
+          (r as { n: string }).n === "bad" ? "error" : undefined
+        }
+        containerWidth={400}
+      />,
+    );
+    const row = (t: string) =>
+      screen.getByText(t).closest('[data-automationid="DetailsRow"]')!;
+    const want = document.createElement("div");
+    want.style.background = getTheme().semanticColors.errorBackground;
+    expect(getComputedStyle(row("bad")).backgroundColor).toBe(
+      want.style.backgroundColor,
+    );
+    expect(getComputedStyle(row("ok")).backgroundColor).not.toBe(
+      want.style.backgroundColor,
+    );
   });
 });

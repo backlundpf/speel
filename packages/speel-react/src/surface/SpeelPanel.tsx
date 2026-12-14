@@ -1,6 +1,7 @@
 import type { IEntity } from "@speel/core";
 import { useSpeelUI } from "../context.js";
 import { SurfaceForm } from "./SurfaceForm.js";
+import { hasActions } from "../actions.js";
 import { ContentFooter } from "./ContentFooter.js";
 import type {
   PanelChromeProps,
@@ -50,7 +51,7 @@ export function SpeelPanel<T extends IEntity>(
       {...(returnFocus !== undefined ? { returnFocus } : {})}
       {...(style !== undefined ? { style } : {})}
       // No actions, no footer: the skin draws its footer bar only when handed one.
-      {...(actions !== undefined
+      {...(hasActions(actions)
         ? { footer: <ContentFooter actions={actions} /> }
         : {})}
     >

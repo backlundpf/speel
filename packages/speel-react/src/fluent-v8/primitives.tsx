@@ -576,16 +576,6 @@ const popupName = (p: DialogProps): { ariaLabel?: string } =>
     : {};
 
 /**
- * Centered modal on Fluent `Modal` (not `Dialog`, which imposes its own header +
- * a second scroll container). The content is a flex column that fills the modal:
- * a sticky header (title + fullscreen + close — also the drag handle), a single
- * scrolling body, and a sticky footer. `main` (the FocusTrapZone), its
- * scrollableContent and the wrapper are one flex-column chain, so a fixed height
- * fills down to the body and `height: auto` grows from the content up. Size and
- * placement come from `useModalFrame`. Resizable via a corner handle; draggable
- * by the header.
- */
-/**
  * Whether `el` overflows (its content is taller than its box), kept current as the box or
  * its content resizes — a resize, fullscreen, or content growing or shrinking.
  */
@@ -618,6 +608,16 @@ function useOverflows(el: HTMLElement | null): boolean {
   return overflows;
 }
 
+/**
+ * Centered modal on Fluent `Modal` (not `Dialog`, which imposes its own header +
+ * a second scroll container). The content is a flex column that fills the modal:
+ * a sticky header (title + fullscreen + close — also the drag handle), a single
+ * scrolling body, and a sticky footer. `main` (the FocusTrapZone), its
+ * scrollableContent and the wrapper are one flex-column chain, so a fixed height
+ * fills down to the body and `height: auto` grows from the content up. Size and
+ * placement come from `useModalFrame`. Resizable via a corner handle; draggable
+ * by the header.
+ */
 export function V8Dialog(p: DialogProps): JSX.Element {
   const resizable = p.resizable ?? true;
   const draggable = p.draggable ?? true;
@@ -645,6 +645,11 @@ export function V8Dialog(p: DialogProps): JSX.Element {
   // dialog nobody has read yet.
   const bodyRef = React.useRef<HTMLDivElement | null>(null);
   const [bodyEl, setBodyEl] = React.useState<HTMLDivElement | null>(null);
+  // Stable, so React does not detach and reattach it (two state updates) every commit.
+  const bodyCallbackRef = React.useCallback((el: HTMLDivElement | null) => {
+    bodyRef.current = el;
+    setBodyEl(el);
+  }, []);
   const bodyScrolls = useOverflows(bodyEl);
   const theme = useTheme();
   const rule = `1px solid ${theme.semanticColors.bodyDivider}`;
@@ -782,10 +787,7 @@ export function V8Dialog(p: DialogProps): JSX.Element {
         </div>
         {/* Scrolling body — the only scroll container. */}
         <div
-          ref={(el) => {
-            bodyRef.current = el;
-            setBodyEl(el);
-          }}
+          ref={bodyCallbackRef}
           // Fluent's List finds its scroll parent by this attribute: without it, a virtualized
           // table in the modal measures against the window and stops drawing rows.
           data-is-scrollable="true"
@@ -1316,6 +1318,25 @@ export function V8Table(
         return undefined;
     }
   };
+  // One styles object per intent (and ROW_STYLES for a normal row), not one per row per
+  // render: DetailsRow's style-set cache keys on the object it is handed.
+  const intentRowStyles = React.useMemo(() => {
+    const byIntent = new Map<RowIntent, Partial<IDetailsRowStyles>>();
+    for (const intent of ["success", "warning", "error", "muted"] as const) {
+      const background = rowBackground(intent)!;
+      byIntent.set(intent, {
+        ...ROW_STYLES,
+        root: {
+          background,
+          ...(intent === "muted"
+            ? { color: theme.palette.neutralSecondary }
+            : {}),
+          selectors: { ":hover": { background } },
+        },
+      });
+    }
+    return byIntent;
+  }, [theme]);
   if (p.items.length === 0)
     return <div ref={wrapper}>{p.emptyMessage ?? "No items."}</div>;
   // The font DetailsColumn renders a header name in: semibold, at the medium size.
@@ -1584,24 +1605,13 @@ export function V8Table(
             const item = rowProps.item as unknown;
             const intent = p.getRowIntent?.(item, rowProps.itemIndex);
             const cls = p.getRowClassName?.(item, rowProps.itemIndex);
-            const background = rowBackground(intent);
             return defaultRender({
               ...rowProps,
               ...(cls ? { className: cls } : {}),
-              styles: {
-                ...ROW_STYLES,
-                ...(background
-                  ? {
-                      root: {
-                        background,
-                        ...(intent === "muted"
-                          ? { color: theme.palette.neutralSecondary }
-                          : {}),
-                        selectors: { ":hover": { background } },
-                      },
-                    }
-                  : {}),
-              },
+              styles:
+                (intent !== undefined
+                  ? intentRowStyles.get(intent)
+                  : undefined) ?? ROW_STYLES,
             });
           }}
         />

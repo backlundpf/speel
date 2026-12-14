@@ -257,6 +257,27 @@ describe("an empty table shows its message alone", () => {
     expect(screen.getByTestId("item-count").textContent).toBe("0 of 0 items");
   });
 
+  it("clearing the search of an emptied table keeps the box while it has focus", () => {
+    const { rerender } = render(table(rows));
+    search("audit");
+    rerender(table([]));
+    box().focus();
+    search("");
+    expect(document.activeElement).toBe(box());
+    // Focus moving on lets the empty table drop its chrome.
+    act(() => {
+      box().blur();
+    });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("a search box removed while focused does not hold the chrome open", () => {
+    const { rerender } = render(table(rows));
+    box().focus();
+    rerender(table([], { search: false }));
+    expect(screen.queryByText(/\d+ items?/)).toBeNull();
+  });
+
   it("an active filter keeps the chrome", () => {
     render(
       table([], {

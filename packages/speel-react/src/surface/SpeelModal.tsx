@@ -1,5 +1,5 @@
 import type { IEntity } from "@speel/core";
-import { actionButtonId, autoFocusKey } from "../actions.js";
+import { actionButtonId, autoFocusKey, hasActions } from "../actions.js";
 import { useStableId } from "../fluent-v8/useStableId.js";
 import { useSpeelUI } from "../context.js";
 import { SurfaceForm } from "./SurfaceForm.js";
@@ -67,7 +67,7 @@ export function SpeelModal<T extends IEntity>(
           }
         : {})}
       // No actions, no footer: the skin draws its footer bar only when handed one.
-      {...(actions !== undefined
+      {...(hasActions(actions)
         ? {
             footer: (
               <ContentFooter

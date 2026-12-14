@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { Profiler } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { V8Dialog, V8Panel } from "../src/fluent-v8/primitives.js";
 
@@ -134,5 +135,26 @@ describe("V8Dialog fullscreen toggle", () => {
         .getByRole("button", { name: "Toggle fullscreen" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
+  });
+});
+
+describe("V8Dialog renders", () => {
+  it("a parent re-render costs the modal one commit, not an extra one for its body ref", () => {
+    let commits = 0;
+    const tree = (n: number) => (
+      <Profiler id="m" onRender={() => (commits += 1)}>
+        <V8Dialog
+          open
+          onOpenChange={noop}
+          title={`History${n > 99 ? "!" : ""}`}
+        >
+          body
+        </V8Dialog>
+      </Profiler>
+    );
+    const { rerender } = render(tree(0));
+    commits = 0;
+    rerender(tree(1));
+    expect(commits).toBe(1);
   });
 });

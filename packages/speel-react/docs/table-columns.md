@@ -224,19 +224,19 @@ no hover title or name from `header`, so a control in it needs its own accessibl
   invalid nested interactive content). The column still sorts through `tableState` /
   `defaultTableState` or a saved view — see [table sort, filter, and search](table-filtering.md).
 
-- **Header labels break only at spaces**, growing the header row, the filter button beside
-  them. A word wider than the label box ends in "…" with the full label as its hover title —
-  the cue to widen the column.
+- **Header labels break only at spaces**, growing the header row, the filter button beside them;
+  a word wider than the label box ends in "…", hover-titled in full — the cue to widen it.
 
 - **`align` is CSS text alignment.** It moves text and inline controls; a block-level control
   (a checkbox, a full-width component) keeps its place unless wrapped inline-block:
   `render: (r) => <span style={{ display: "inline-block" }}><ui.Checkbox … /></span>`. A link
   in a `wrap` column still truncates on one line; `wrap` suits long plain text.
 
-- **Data cells sit in a clipping box (v8).** A data cell renders inside a box that clips its
-  overflow — how the table tells a cut-off value and draws its "…". The box leaves room for a
-  focus ring, but a control wider than the column is cut at the cell edge like text.
-  `cellTitle: false` on a column without `wrap` or `align` renders the bare cell.
+- **Data cells sit in a clipping box (v8).** A data cell clips its overflow — how the table
+  tells a cut-off value and draws its "…" — leaving room for a focus ring, but a control wider
+  than the column is cut at the cell edge like text. `cellTitle: false` on a column without
+  `wrap` or `align` renders the bare cell. A v8 cell's lines are 20px, which centres one line
+  in the 42px row; a custom `render` that stacks lines without `wrap` grows the row by that.
 
 - **An authored `width` is a starting width.** A growing column widens past it and a shrinking
   one narrows; `.with({ width, grow: 0, shrink: 0 })` pins it.

@@ -577,7 +577,14 @@ function SpeelTableInner<T extends object>(
   // A table with nothing in it at all shows its empty message alone: no search box to
   // search nothing with, no "0 items". Search text or a filter keeps the chrome, so the
   // user can see and undo what narrowed the table.
-  const bare = items.length === 0 && search === "" && !hasActiveFilters;
+  // The box stays while it has focus: clearing the search of a table that has since emptied
+  // must not pull the focused box out from under the user. Moving on drops it.
+  const [searchFocused, setSearchFocused] = useState(false);
+  const bare =
+    items.length === 0 &&
+    search === "" &&
+    !hasActiveFilters &&
+    !(searchProp && searchFocused);
 
   const body = (
     <div>
@@ -601,15 +608,22 @@ function SpeelTableInner<T extends object>(
         {...(searchProp && !bare
           ? {
               search: (
-                <TableSearch
-                  ui={ui}
-                  value={search}
-                  onChange={setSearch}
-                  {...(typeof searchProp === "object" &&
-                  searchProp.placeholder !== undefined
-                    ? { placeholder: searchProp.placeholder }
-                    : {})}
-                />
+                // `contents`: a focus listener only, no box of its own in the toolbar.
+                <div
+                  style={{ display: "contents" }}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                >
+                  <TableSearch
+                    ui={ui}
+                    value={search}
+                    onChange={setSearch}
+                    {...(typeof searchProp === "object" &&
+                    searchProp.placeholder !== undefined
+                      ? { placeholder: searchProp.placeholder }
+                      : {})}
+                  />
+                </div>
               ),
             }
           : {})}

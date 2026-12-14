@@ -364,6 +364,26 @@ describe("a content surface without actions has no footer", () => {
     expect(footers.at(-1)).toBeUndefined();
   });
 
+  it.each([
+    ["null", null],
+    ["false", false],
+    ["an empty array", []],
+  ])("actions of %s is no actions: no footer for either surface", (_, a) => {
+    const { ui, footers } = spyUi();
+    render(
+      <SpeelProvider db={ctx() as never} ui={ui}>
+        <SpeelModal open onOpenChange={() => {}} title="M" actions={a}>
+          body
+        </SpeelModal>
+        <SpeelPanel open onOpenChange={() => {}} title="P" actions={a}>
+          body
+        </SpeelPanel>
+      </SpeelProvider>,
+    );
+    expect(footers.length).toBeGreaterThan(0);
+    expect(footers.every((f) => f === undefined)).toBe(true);
+  });
+
   it("draws no footer bar in the Fluent v8 skin", () => {
     const { rerender } = render(
       <SpeelProvider db={ctx() as never} ui={fluentV8Adapter}>
