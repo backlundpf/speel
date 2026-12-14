@@ -51,3 +51,16 @@ describe("shadcn field descriptions", () => {
     expect(screen.getByText("Who gave it")).not.toHaveClass("sr-only");
   });
 });
+
+describe("shadcn display label", () => {
+  it("reads as a label: muted, while an input's label is not", () => {
+    render(
+      <>
+        <ui.FieldDisplay label="Donor">x</ui.FieldDisplay>
+        <ui.TextInput label="Title" value="" onChange={() => {}} />
+      </>,
+    );
+    expect(screen.getByText("Donor")).toHaveClass("text-muted-foreground");
+    expect(screen.getByText("Title")).not.toHaveClass("text-muted-foreground");
+  });
+});

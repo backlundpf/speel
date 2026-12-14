@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { V8FieldDisplay } from "../src/fluent-v8/primitives.js";
+import { getTheme } from "@fluentui/react";
+import { V8FieldDisplay, V8TextInput } from "../src/fluent-v8/primitives.js";
 
 /**
  * A display (view mode, read-only) shows a field's description as help text under its
@@ -46,5 +47,26 @@ describe("V8FieldDisplay description", () => {
     expect(describedText(screen.getByRole("group", { name: "Donor" }))).toBe(
       "Who gave it",
     );
+  });
+});
+
+describe("V8FieldDisplay label", () => {
+  it("reads as a label: 12px, regular weight, the theme's secondary text", () => {
+    render(
+      <>
+        <V8FieldDisplay label="Donor">x</V8FieldDisplay>
+        <V8TextInput label="Title" value="" onChange={() => {}} />
+      </>,
+    );
+    const display = getComputedStyle(screen.getByText("Donor"));
+    expect(display.fontSize).toBe("12px");
+    expect(display.fontWeight).toBe("400");
+    const want = document.createElement("span");
+    want.style.color = getTheme().palette.neutralSecondary;
+    expect(display.color).toBe(want.style.color);
+    // An input's label is untouched.
+    const input = getComputedStyle(screen.getByText("Title"));
+    expect(input.fontSize).toBe("14px");
+    expect(input.fontWeight).toBe("600");
   });
 });

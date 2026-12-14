@@ -563,7 +563,8 @@ export function ShadMessageBar(p: MessageBarProps): ReactElement {
 export function ShadFieldDisplay(p: FieldDisplayProps): ReactElement {
   const id = useStableId();
   return (
-    <Chrome {...p} htmlFor={id}>
+    // Read-only: the label reads as a label, not an input's caption.
+    <Chrome {...p} htmlFor={id} labelClassName="text-muted-foreground">
       <div
         {...fieldAria(id, p, { labelledBy: true })}
         role="group"

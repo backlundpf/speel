@@ -1713,8 +1713,20 @@ export function V8Panel(p: DrawerProps): JSX.Element {
 export function V8FieldDisplay(p: FieldDisplayProps): JSX.Element {
   const chrome = chromeFrom(p);
   const aria = useFieldAria(chrome);
+  const theme = useTheme();
   return (
-    <V8Field chrome={chrome} aria={aria}>
+    <V8Field
+      chrome={chrome}
+      aria={aria}
+      // A display's label reads as a label, not an input's caption: smaller and muted.
+      labelStyles={{
+        root: {
+          fontSize: 12,
+          fontWeight: 400,
+          color: theme.palette.neutralSecondary,
+        },
+      }}
+    >
       {/* Read-only, so not a labelable element: `group` gives it a name an AT can
           reach, which a bare div cannot carry. */}
       <div
