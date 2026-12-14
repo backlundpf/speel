@@ -574,6 +574,10 @@ function SpeelTableInner<T extends object>(
   const hasActiveFilters = Object.keys(filters).some(
     (k) => filters[k] !== undefined && isActiveCriteria(filters[k]!),
   );
+  // A table with nothing in it at all shows its empty message alone: no search box to
+  // search nothing with, no "0 items". Search text or a filter keeps the chrome, so the
+  // user can see and undo what narrowed the table.
+  const bare = items.length === 0 && search === "" && !hasActiveFilters;
 
   const body = (
     <div>
@@ -594,7 +598,7 @@ function SpeelTableInner<T extends object>(
               ),
             }
           : {})}
-        {...(searchProp
+        {...(searchProp && !bare
           ? {
               search: (
                 <TableSearch
@@ -654,24 +658,26 @@ function SpeelTableInner<T extends object>(
             }
           : {})}
       />
-      <TableFooter
-        ui={ui}
-        shown={total}
-        total={items.length}
-        filtered={hasActiveFilters || searchActive}
-        {...(activePageSize !== undefined && !grouped
-          ? {
-              paging: {
-                page,
-                pageCount,
-                pageSize: activePageSize,
-                pageSizeOptions: sizeOptions,
-                onPage: setPage,
-                onPageSize: setPageSize,
-              },
-            }
-          : {})}
-      />
+      {bare ? null : (
+        <TableFooter
+          ui={ui}
+          shown={total}
+          total={items.length}
+          filtered={hasActiveFilters || searchActive}
+          {...(activePageSize !== undefined && !grouped
+            ? {
+                paging: {
+                  page,
+                  pageCount,
+                  pageSize: activePageSize,
+                  pageSizeOptions: sizeOptions,
+                  onPage: setPage,
+                  onPageSize: setPageSize,
+                },
+              }
+            : {})}
+        />
+      )}
     </div>
   );
 

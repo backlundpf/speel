@@ -193,3 +193,80 @@ describe("SpeelTable search", () => {
     expect(titles()).toEqual(["Audit plan"]);
   });
 });
+
+describe("an empty table shows its message alone", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const ctx = () =>
+    new TCtx({ provider: makeFakeProvider({ Tasks: [] }) } as never);
+  const table = (
+    items: readonly Task[],
+    extra: Partial<SpeelTableProps<Task>> = {},
+  ) => (
+    <SpeelProvider db={ctx() as never} ui={fakeAdapter}>
+      <SpeelTable
+        of={Task}
+        items={items}
+        search
+        emptyMessage="Nothing here yet"
+        {...extra}
+      />
+    </SpeelProvider>
+  );
+
+  it("no items, no search text, no filters: no search box and no count", () => {
+    render(table([]));
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByText(/\d+ items?/)).toBeNull();
+    expect(screen.getByText("Nothing here yet")).toBeInTheDocument();
+  });
+
+  it("keeps the consumer's own toolbar", () => {
+    render(table([], { toolbar: <button>New task</button> }));
+    expect(
+      screen.getByRole("button", { name: "New task" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a search matching nothing keeps the box, its text and its focus, and says 0 of N", () => {
+    render(table(rows));
+    box().focus();
+    search("zzz");
+    expect(box()).toBeInTheDocument();
+    expect(box().value).toBe("zzz");
+    expect(document.activeElement).toBe(box());
+    expect(screen.getByTestId("item-count").textContent).toBe("0 of 3 items");
+  });
+
+  it("the items going to none with no search text drops the box", () => {
+    const { rerender } = render(table(rows));
+    expect(box()).toBeInTheDocument();
+    rerender(table([]));
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("items going to none under a search keep the box and its text", () => {
+    const { rerender } = render(table(rows));
+    search("audit");
+    rerender(table([]));
+    expect(box().value).toBe("audit");
+    expect(screen.getByTestId("item-count").textContent).toBe("0 of 0 items");
+  });
+
+  it("an active filter keeps the chrome", () => {
+    render(
+      table([], {
+        defaultTableState: {
+          columns: [],
+          filters: { Status: { kind: "select", selected: ["Open"] } },
+        },
+      }),
+    );
+    expect(box()).toBeInTheDocument();
+    expect(screen.getByTestId("item-count")).toBeInTheDocument();
+  });
+});

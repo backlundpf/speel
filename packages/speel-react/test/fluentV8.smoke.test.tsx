@@ -1,6 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { DbContext, ModelBuilder } from "@speel/core";
 import { V8Field, useFieldAria } from "../src/fluent-v8/Field.js";
+import { fluentV8Adapter } from "../src/fluent-v8/index.js";
+import { SpeelProvider } from "../src/SpeelProvider.js";
+import { SpeelTable } from "../src/table/SpeelTable.js";
+import { makeFakeProvider } from "./fakeProvider.js";
 import {
   V8TextInput,
   V8NumberInput,
@@ -330,5 +335,37 @@ describe("v8 surface chrome", () => {
       </V8Panel>,
     );
     expect(screen.getByText("Side")).toBeInTheDocument();
+  });
+});
+
+describe("Fluent v8 empty table", () => {
+  class Note {
+    Id?: number;
+    Title?: string;
+  }
+  class NCtx extends DbContext {
+    protected override onModelCreating(mb: ModelBuilder): void {
+      mb.entity(Note, (b) => {
+        b.toList("Notes");
+        b.property((e) => e.Id).isNumber();
+        b.property((e) => e.Title)
+          .isText()
+          .hasDisplayName("Title");
+      });
+    }
+  }
+
+  it("shows its message alone: no search box, no item count", () => {
+    const ctx = new NCtx({
+      provider: makeFakeProvider({ Notes: [] }),
+    } as never);
+    render(
+      <SpeelProvider db={ctx as never} ui={fluentV8Adapter}>
+        <SpeelTable of={Note} items={[]} search emptyMessage="No notes yet" />
+      </SpeelProvider>,
+    );
+    expect(screen.getByText("No notes yet")).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByText(/\d+ items?/)).toBeNull();
   });
 });
