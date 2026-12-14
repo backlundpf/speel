@@ -279,6 +279,7 @@ export function ShadDialog(p: DialogProps): ReactElement {
               size="icon"
               className="size-8"
               aria-label="Toggle fullscreen"
+              aria-pressed={fullscreen}
               onClick={() => setFullscreen((f) => !f)}
             >
               {fullscreen ? (

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { shadcnAdapter as ui } from "@/speel-shadcn/adapter";
 
 /** Dialogs and sheets are named by their title, else by ariaLabel — the v8 contract. */
@@ -102,5 +102,23 @@ describe("shadcn close buttons are named", () => {
       </ui.Drawer>,
     );
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+});
+
+describe("shadcn Dialog fullscreen toggle", () => {
+  it("says whether the modal is fullscreen", () => {
+    render(
+      <ui.Dialog open onOpenChange={noop} title="History">
+        body
+      </ui.Dialog>,
+    );
+    const fs = screen.getByRole("button", { name: "Toggle fullscreen" });
+    expect(fs.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(fs);
+    expect(
+      screen
+        .getByRole("button", { name: "Toggle fullscreen" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 });

@@ -5,6 +5,8 @@ import {
   V8Checkbox,
   V8Combobox,
   V8Dropdown,
+  V8IconButton,
+  V8Table,
 } from "../src/fluent-v8/primitives.js";
 
 const opts = [
@@ -179,5 +181,67 @@ describe("V8Button ariaCurrent", () => {
         .getByRole("button", { name: "Risks" })
         .hasAttribute("aria-current"),
     ).toBe(false);
+  });
+});
+
+describe("V8IconButton toggled", () => {
+  it("a toggle says pressed, and says not pressed when off", () => {
+    const { rerender } = render(
+      <V8IconButton iconName="Pin" title="Pin" toggled />,
+    );
+    const b = screen.getByRole("button", { name: "Pin" });
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+    rerender(<V8IconButton iconName="Pin" title="Pin" toggled={false} />);
+    expect(b.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("a plain button claims no pressed state", () => {
+    render(<V8IconButton iconName="Pin" title="Pin" />);
+    expect(
+      screen.getByRole("button", { name: "Pin" }).hasAttribute("aria-pressed"),
+    ).toBe(false);
+  });
+
+  it("a disclosure says expanded, not pressed", () => {
+    render(<V8IconButton iconName="Filter" title="Filter" ariaExpanded />);
+    const b = screen.getByRole("button", { name: "Filter" });
+    expect(b.getAttribute("aria-expanded")).toBe("true");
+    expect(b.hasAttribute("aria-pressed")).toBe(false);
+  });
+});
+
+describe("V8Table header filter", () => {
+  const table = (active: boolean): JSX.Element => (
+    <V8Table
+      columns={[
+        {
+          key: "name",
+          header: "Name",
+          render: (r) => (r as { name: string }).name,
+          headerFilter: { active, content: <span>filter body</span> },
+        },
+      ]}
+      items={[{ name: "A" }]}
+      getRowKey={(r) => (r as { name: string }).name}
+      containerWidth={400}
+    />
+  );
+
+  it("is a disclosure: says expanded, never pressed", () => {
+    render(table(false));
+    const b = screen.getByRole("button", { name: "Filter Name" });
+    expect(b.getAttribute("aria-expanded")).toBe("false");
+    expect(b.hasAttribute("aria-pressed")).toBe(false);
+    fireEvent.click(b);
+    const open = screen.getByRole("button", { name: "Filter Name" });
+    expect(open.getAttribute("aria-expanded")).toBe("true");
+    expect(open.hasAttribute("aria-pressed")).toBe(false);
+  });
+
+  it("looks active while a filter is set, still without a pressed state", () => {
+    render(table(true));
+    const b = screen.getByRole("button", { name: "Filter Name" });
+    expect(b.className).toContain("is-checked");
+    expect(b.hasAttribute("aria-pressed")).toBe(false);
   });
 });

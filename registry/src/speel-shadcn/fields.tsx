@@ -417,8 +417,15 @@ export function ShadSearchBox(p: SearchBoxProps): ReactElement {
   );
 }
 
-export function ShadIconButton(p: IconButtonProps): ReactElement {
+/**
+ * `toggled` is a toggle and says pressed. `active` (skin-internal: the header filter's set
+ * filter) and an open disclosure (`ariaExpanded`) look the same, but say nothing pressed.
+ */
+export function ShadIconButton(
+  p: IconButtonProps & { active?: boolean },
+): ReactElement {
   const Icon = iconFor(p.iconName);
+  const lit = !!p.toggled || !!p.active || !!p.ariaExpanded;
   return (
     <TooltipProvider delayDuration={300}>
       <Tooltip>
@@ -433,10 +440,8 @@ export function ShadIconButton(p: IconButtonProps): ReactElement {
             aria-haspopup={p.ariaHasPopup}
             aria-controls={p.ariaControls}
             disabled={!!p.disabled}
-            className={cn(
-              "size-8",
-              p.toggled && "bg-accent text-accent-foreground",
-            )}
+            {...(p.active ? { "data-active": "" } : {})}
+            className={cn("size-8", lit && "bg-accent text-accent-foreground")}
             onClick={p.onClick}
           >
             {Icon ? (

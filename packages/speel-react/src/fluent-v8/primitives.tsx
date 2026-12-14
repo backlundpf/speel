@@ -465,7 +465,10 @@ export function V8IconButton(p: IconButtonProps): JSX.Element {
       title={p.title}
       ariaLabel={p.ariaLabel ?? p.title}
       disabled={!!p.disabled}
-      checked={!!p.toggled}
+      // A toggle (`toggled` given) says pressed; Fluent emits `aria-pressed` only with
+      // `toggle`. An open disclosure looks active too, but says expanded, never pressed.
+      {...(p.toggled !== undefined ? { toggle: true } : {})}
+      checked={!!p.toggled || !!p.ariaExpanded}
       {...(p.ariaExpanded !== undefined
         ? { "aria-expanded": p.ariaExpanded }
         : {})}
@@ -725,6 +728,8 @@ export function V8Dialog(p: DialogProps): JSX.Element {
               }}
               title="Toggle fullscreen"
               ariaLabel="Toggle fullscreen"
+              toggle
+              checked={fullscreen}
               onClick={() => setFullscreen((f) => !f)}
             />
           ) : null}
@@ -961,16 +966,23 @@ function V8HeaderCell({
           <V8Popover
             open={open}
             onOpenChange={setOpen}
-            trigger={
+            // A disclosure, not a toggle: it says expanded (from the popover's trigger
+            // wiring) and looks active while a filter is set, with no `aria-pressed`.
+            trigger={(t) => (
               <IconButton
                 iconProps={{ iconName: "Filter" }}
                 styles={HEADER_FILTER_BUTTON_STYLES}
                 title={`Filter ${column.header}`}
                 ariaLabel={`Filter ${column.header}`}
-                checked={column.headerFilter.active}
+                checked={column.headerFilter!.active || t.ariaExpanded}
+                aria-expanded={t.ariaExpanded}
+                aria-haspopup={t.ariaHasPopup}
+                {...(t.ariaControls !== undefined
+                  ? { "aria-controls": t.ariaControls }
+                  : {})}
                 onClick={() => setOpen((o) => !o)}
               />
-            }
+            )}
           >
             {column.headerFilter.content}
           </V8Popover>

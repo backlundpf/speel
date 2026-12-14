@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { V8Dialog, V8Panel } from "../src/fluent-v8/primitives.js";
 
 /**
@@ -116,5 +116,23 @@ describe("V8Panel name and close button", () => {
     expect(
       screen.queryByRole("button", { name: "Close" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("V8Dialog fullscreen toggle", () => {
+  it("says whether the modal is fullscreen", () => {
+    render(
+      <V8Dialog open onOpenChange={noop} title="History">
+        body
+      </V8Dialog>,
+    );
+    const fs = screen.getByRole("button", { name: "Toggle fullscreen" });
+    expect(fs.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(fs);
+    expect(
+      screen
+        .getByRole("button", { name: "Toggle fullscreen" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 });

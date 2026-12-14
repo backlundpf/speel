@@ -192,14 +192,17 @@ function HeaderCell({
           <ShadPopover
             open={filterOpen}
             onOpenChange={setFilterOpen}
-            trigger={
+            // A disclosure, not a toggle: it says expanded (from the popover's trigger
+            // wiring) and looks active while a filter is set, with no `aria-pressed`.
+            trigger={(t) => (
               <ShadIconButton
+                {...t}
                 iconName="Filter"
                 title={`Filter ${column.header}`}
-                toggled={column.headerFilter.active}
+                active={column.headerFilter!.active}
                 onClick={() => setFilterOpen((o) => !o)}
               />
-            }
+            )}
           >
             {column.headerFilter.content as ReactNode}
           </ShadPopover>

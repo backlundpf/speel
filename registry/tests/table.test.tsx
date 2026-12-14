@@ -2,9 +2,13 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { TableColumn, TableGroupNode } from "@speel/react";
+import { SpeelProvider, SpeelTable } from "@speel/react";
+import { FakeStorageProvider } from "@speel/core/testing";
 
 import { shadcnAdapter } from "@/speel-shadcn/adapter";
 import { shadMetrics } from "@/speel-shadcn/table";
+import { DemoContext } from "@/demo/DemoContext";
+import { Project } from "@/demo/entities";
 
 const T = shadcnAdapter.Table;
 const items = [{ name: "Bartholomew Longname" }];
@@ -642,5 +646,51 @@ describe("shadcn Table groups", () => {
     expect(container.querySelector("tr[data-group-level]")).toBeNull();
     expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
     expect(container.querySelectorAll("colgroup col")).toHaveLength(2);
+  });
+});
+
+describe("shadcn Table disclosures are not toggles", () => {
+  const filterColumn = (active: boolean): TableColumn => ({
+    key: "name",
+    header: "Name",
+    render: text,
+    headerFilter: { active, content: <span>filter body</span> },
+  });
+
+  it("the header filter says expanded, never pressed, and marks an active filter", () => {
+    const { rerender } = render(
+      <T columns={[filterColumn(false)]} items={items} />,
+    );
+    const b = screen.getByRole("button", { name: "Filter Name" });
+    expect(b.hasAttribute("aria-pressed")).toBe(false);
+    expect(b.getAttribute("aria-expanded")).toBe("false");
+    expect(b.hasAttribute("data-active")).toBe(false);
+    rerender(<T columns={[filterColumn(true)]} items={items} />);
+    const active = screen.getByRole("button", { name: "Filter Name" });
+    expect(active.hasAttribute("aria-pressed")).toBe(false);
+    expect(active.hasAttribute("data-active")).toBe(true);
+    expect(active.className.split(/\s+/)).toContain("bg-accent");
+  });
+
+  it("the column chooser says expanded, never pressed", () => {
+    const db = new DemoContext({ provider: new FakeStorageProvider() });
+    const project = Object.assign(new Project(), { Id: 1, Title: "Apollo" });
+    render(
+      <SpeelProvider db={db} ui={shadcnAdapter}>
+        <SpeelTable
+          of={Project}
+          items={[project]}
+          columns={[{ key: "Title" }, { key: "Status" }]}
+          columnChooser
+        />
+      </SpeelProvider>,
+    );
+    const b = screen.getByRole("button", { name: "Choose columns" });
+    expect(b.getAttribute("aria-expanded")).toBe("false");
+    expect(b.hasAttribute("aria-pressed")).toBe(false);
+    fireEvent.click(b);
+    const open = screen.getByRole("button", { name: "Choose columns" });
+    expect(open.getAttribute("aria-expanded")).toBe("true");
+    expect(open.hasAttribute("aria-pressed")).toBe(false);
   });
 });
