@@ -139,6 +139,15 @@ test("the Status tab fits a 894px column, with its past months", async ({
   expect(w.overflow).toBeLessThanOrEqual(0);
 });
 
+test("Reports fits a 894px column", async ({ page }) => {
+  await page.setViewportSize({ width: 1094, height: 900 });
+  await openApp(page, "?host=page&w=894&view=reports");
+  await expect(page.locator('[data-feature="reports.progress"]')).toBeVisible();
+  const w = await widths(page);
+  expect(w.app).toBeCloseTo(w.column, 0);
+  expect(w.overflow).toBeLessThanOrEqual(0);
+});
+
 test("the shadcn tokens stay inside the shadcn skin", async ({ page }) => {
   await openApp(page, "?showcase=1&skin=shadcn");
   const read = (sel: string) =>

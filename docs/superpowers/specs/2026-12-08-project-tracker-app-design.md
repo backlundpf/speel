@@ -250,27 +250,27 @@ lint (builder's choice of mechanism).
 
 Each capability's real home. The Lab holds only what has none.
 
-| Capability                                                                                               | Where it lives                                                                                     |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Modeling: fluent + decorators, every field type, codecs, conditional required/enabled, entity validation | Project, Tasks, new entities                                                                       |
-| Querying, includes/thenInclude, paging                                                                   | Projects, My Work, workspace tabs, report assembly                                                 |
-| Saving, change tracking, recycle                                                                         | everywhere; board drag = tracked status change                                                     |
-| Relationships, fixup, inverse collections                                                                | Project ↔ tasks/milestones/risks; Risk ↔ mitigations                                               |
-| Files & folders, `ensureFoldersAsync`, `inFolder`                                                        | Files tab; customer folders in every customer-visible list                                         |
-| Entities: clone/serialize                                                                                | New project from template                                                                          |
-| Scopes                                                                                                   | finalise month (snapshot + status locks commit as one scope, independent of other pending edits)   |
-| JSON shapes                                                                                              | MonthlyReport.Snapshot                                                                             |
-| Selection options, create-in-selection                                                                   | Program/Tags on the project form; owners and assignees                                             |
-| Caching (IndexedDB, change feed)                                                                         | Projects and tasks load instantly on return                                                        |
-| Identity: current user, groups, create group, membership                                                 | My Work; Customer → group; Team tab; Admin provisioning                                            |
-| Permissions: break/grant on folders, reconcile engine, policies, `AuthorizationService`                  | customer folder provisioning; "ReportManager" policy gating finalise; customer-user surface hiding |
-| User settings                                                                                            | per-user preferences (default landing screen, board vs list) and table views                       |
-| react: forms, sections, fields, document form                                                            | Overview, status form, task detail, upload                                                         |
-| react: tables, columns, filtering/search, grouping, export, print, views                                 | Projects, Risks, report tables                                                                     |
-| react: surfaces, feedback (toasts, tasks, confirm)                                                       | throughout                                                                                         |
-| react: URL state                                                                                         | app navigation                                                                                     |
-| react: skins                                                                                             | showcase layer only                                                                                |
-| migrations + migrations UI                                                                               | Admin                                                                                              |
+| Capability                                                                                               | Where it lives                                                                                                             |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Modeling: fluent + decorators, every field type, codecs, conditional required/enabled, entity validation | Project, Tasks, new entities                                                                                               |
+| Querying, includes/thenInclude, paging                                                                   | Projects, My Work, workspace tabs, report assembly                                                                         |
+| Saving, change tracking, recycle                                                                         | everywhere; board drag = tracked status change                                                                             |
+| Relationships, fixup, inverse collections                                                                | Project ↔ tasks/milestones/risks; Risk ↔ mitigations                                                                       |
+| Files & folders, `ensureFoldersAsync`, `inFolder`                                                        | Files tab; customer folders in every customer-visible list                                                                 |
+| Entities: clone/serialize                                                                                | New project from template                                                                                                  |
+| Scopes                                                                                                   | finalise month (snapshot + status locks commit as one scope, independent of other pending edits)                           |
+| JSON shapes                                                                                              | MonthlyReport's section columns (`@JsonField`/`@MultiJsonField`) and `ReportProject.Entry`                                 |
+| Selection options, create-in-selection                                                                   | Program/Tags on the project form; owners and assignees                                                                     |
+| Caching (IndexedDB, change feed)                                                                         | Projects and tasks load instantly on return                                                                                |
+| Identity: current user, groups, create group, membership                                                 | My Work; Customer → group; Team tab; Admin provisioning                                                                    |
+| Permissions: break/grant on folders, reconcile engine, policies, `AuthorizationService`                  | customer folder provisioning; Report Managers membership (`groups.isMember`) gating finalise; customer-user surface hiding |
+| User settings                                                                                            | per-user preferences (default landing screen, board vs list) and table views                                               |
+| react: forms, sections, fields, document form                                                            | Overview, status form, task detail, upload                                                                                 |
+| react: tables, columns, filtering/search, grouping, export, print, views                                 | Projects, Risks, report tables                                                                                             |
+| react: surfaces, feedback (toasts, tasks, confirm)                                                       | throughout                                                                                                                 |
+| react: URL state                                                                                         | app navigation                                                                                                             |
+| react: skins                                                                                             | showcase layer only                                                                                                        |
+| migrations + migrations UI                                                                               | Admin                                                                                                                      |
 
 ## Delivery
 
@@ -288,10 +288,12 @@ Several branches, one after another, each its own spec→plan cycle against this
 3. Risks + mitigations, Status entries, Reports (finalise, snapshot, print layout), split into
    three branches built in order. The three designs ride on `feat/tracker-risks`:
    - 3a. Risks and mitigations — [design](2026-12-09-tracker-3a-risks-design.md), approved.
-     — **done**
+     — **done** (#143)
    - 3b. Monthly status — [design](2026-12-09-tracker-3b-status-design.md), approved.
-     — **done**
+     — **done** (#144)
    - 3c. Reports — [design](2026-12-09-tracker-3c-reports-design.md), approved.
+     - 3c-i. Reports screen, finalise and reopen — **done**
+     - 3c-ii. Print layout
 
 4. Access: customer groups and folders, customer read-only experience, My Work
 5. Templates, preferences, caching polish
@@ -325,6 +327,12 @@ in 3a `Completed`, `Undo`), authored in `registry/` and synced into the sample.
 yet (backlundpf/speel#142), so `Risk.IsOpen` and `Mitigation.Status` default in their field
 initializers; and core's `FakeStorageProvider` joins no person `expand`, so the app loads
 owners with `include`, which both providers honour.
+
+3c-i (reports) needed one `@speel/react` change: `SpeelTable` read its `of`'s key
+unconditionally, and a JSON shape has none, so a table over a shape crashed. It now keys shape
+rows by `getRowKey`, else by position, and its props accept a shape class (a changeset rides
+the branch). No new direct Fluent imports: the report's badges reuse `RagBadge`,
+`RatingBadge` and `HealthBadge`.
 
 ## Constraints
 

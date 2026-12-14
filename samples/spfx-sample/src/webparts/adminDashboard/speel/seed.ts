@@ -1,4 +1,5 @@
 import type { SpeelIdentity } from "@speel/identity";
+import { finaliseMonthAsync } from "../../../app/reports/finaliseMonth";
 import type { ProjectDashboardContext } from "../../../speel/ProjectDashboardContext";
 import { Project } from "../../../entities/Project";
 import { Programs } from "../../../entities/Programs";
@@ -512,6 +513,20 @@ export function buildSeed(
       }
       await ctx.saveChangesAsync();
       console.log(`  added ${statusCount} monthly status(es).`);
+
+      // 7. A finalised month: M-2, through the real finalise (it locks the month's submitted
+      // statuses). M-1 (all submitted) and this month (one draft) stay open.
+      const finalMonth = addMonths(thisMonth, -2);
+      const hasReport = await ctx.reports
+        .where((r) => r.Month.eq(finalMonth))
+        .anyAsync();
+      if (!hasReport) {
+        const me = await identity.users.me();
+        const outcome = await finaliseMonthAsync(ctx, finalMonth, {
+          userId: me.Id ?? null,
+        });
+        console.log(`  report ${finalMonth}: ${outcome}.`);
+      } else console.log(`  report ${finalMonth}: already there.`);
     } finally {
       console.groupEnd();
     }
