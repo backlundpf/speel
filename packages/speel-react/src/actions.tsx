@@ -51,6 +51,16 @@ export function isActionArray<Ctx = void>(
   );
 }
 
+/**
+ * Whether `actions` holds anything to show: not absent, not a node that renders nothing
+ * (`null`, a boolean, `""`), not an empty array. A surface draws its footer bar only then.
+ */
+export function hasActions(actions: unknown): boolean {
+  if (actions === undefined || actions === null || actions === "") return false;
+  if (typeof actions === "boolean") return false;
+  return !(Array.isArray(actions) && actions.length === 0);
+}
+
 /** The key of the first `autoFocus` action, when `actions` is an array that has one. */
 export function autoFocusKey(actions: unknown): string | undefined {
   if (!isActionArray(actions)) return undefined;

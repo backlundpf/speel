@@ -153,9 +153,9 @@ Props:
   neither tracks nor saves (call `set(...).add(entity, ctx.addOptions)` yourself if
   you want context tracking).
 
-After a successful save in `'edit'` mode, `SpeelForm` transitions internally to
-`'view'` mode and the footer changes to an Edit button (none when `allowEdit` says
-no).
+After a successful save in `'edit'` mode, `SpeelForm` turns to `'view'` and the footer to an
+Edit button (none when `allowEdit` says no). A view-mode or read-only field shows its label
+muted (smaller in v8): it reads as a label, not an input's caption.
 
 ### `SpeelDocumentForm` — document libraries
 
@@ -184,9 +184,9 @@ JSON shape: see [fields.md](fields.md).
 ### `FormSection` — sectioned layouts
 
 `FormSection` is `{ title?: string; fields: string[] }`. Pass an array as `sections`
-to `SpeelForm` or `showForm` to split the field grid into titled blocks with a ruled
-divider. Multiline text fields span the full row inside each section; all other fields
-flow into the responsive column grid.
+to `SpeelForm` or `showForm` to split the field grid into titled blocks, each over a rule
+drawn from the text colour, so it shows on any theme, dark included. Multiline text fields
+span the full row inside each section; the rest flow into the responsive column grid.
 
 ### Validation surfacing
 

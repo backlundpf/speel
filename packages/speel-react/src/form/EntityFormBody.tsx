@@ -42,7 +42,9 @@ export function EntityFormBody(props: {
                     fontWeight: 600,
                     fontSize: 14,
                     paddingBottom: 4,
-                    borderBottom: "1px solid rgba(0,0,0,0.1)",
+                    // From the text colour, so the rule follows any theme, dark included.
+                    borderBottom:
+                      "1px solid color-mix(in srgb, currentColor 15%, transparent)",
                   }}
                 >
                   {s.title}

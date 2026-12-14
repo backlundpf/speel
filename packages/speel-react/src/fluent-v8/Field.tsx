@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Label, Text, getTheme } from "@fluentui/react";
+import { Label, Text, getTheme, type ILabelStyles } from "@fluentui/react";
 import type { ReactNode } from "react";
 import type { FieldChrome } from "../adapter/SpeelUIAdapter.js";
 import { useStableId } from "./useStableId.js";
@@ -89,11 +89,14 @@ export function V8Field({
   chrome,
   aria,
   renderLabel = true,
+  labelStyles,
   children,
 }: {
   chrome: FieldChrome;
   aria: FieldAria;
   renderLabel?: boolean;
+  /** Restyles the label — a display's reads as a label, not an input caption. */
+  labelStyles?: ILabelStyles;
   children: ReactNode;
 }): JSX.Element {
   const theme = getTheme();
@@ -105,6 +108,7 @@ export function V8Field({
           htmlFor={aria.controlId}
           required={!!chrome.required}
           disabled={!!chrome.disabled}
+          {...(labelStyles ? { styles: labelStyles } : {})}
         >
           {chrome.label}
         </Label>

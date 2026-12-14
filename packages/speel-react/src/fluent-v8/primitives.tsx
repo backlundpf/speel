@@ -24,6 +24,7 @@ import {
   DetailsListLayoutMode,
   ConstrainMode,
   DEFAULT_CELL_STYLE_PROPS,
+  DEFAULT_ROW_HEIGHTS,
   SelectionMode,
   type IColumn,
   type IDetailsList,
@@ -49,7 +50,7 @@ import type {
   IChoiceGroupOption,
   ITextField,
   IPersonaProps,
-  IDetailsRowProps,
+  IDetailsRowStyles,
   IDetailsHeaderProps,
   IGroup,
   IContextualMenuItem,
@@ -465,7 +466,10 @@ export function V8IconButton(p: IconButtonProps): JSX.Element {
       title={p.title}
       ariaLabel={p.ariaLabel ?? p.title}
       disabled={!!p.disabled}
-      checked={!!p.toggled}
+      // A toggle (`toggled` given) says pressed; Fluent emits `aria-pressed` only with
+      // `toggle`. An open disclosure looks active too, but says expanded, never pressed.
+      {...(p.toggled !== undefined ? { toggle: true } : {})}
+      checked={!!p.toggled || !!p.ariaExpanded}
       {...(p.ariaExpanded !== undefined
         ? { "aria-expanded": p.ariaExpanded }
         : {})}
@@ -572,6 +576,39 @@ const popupName = (p: DialogProps): { ariaLabel?: string } =>
     : {};
 
 /**
+ * Whether `el` overflows (its content is taller than its box), kept current as the box or
+ * its content resizes — a resize, fullscreen, or content growing or shrinking.
+ */
+function useOverflows(el: HTMLElement | null): boolean {
+  const [overflows, setOverflows] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (!el) return;
+    const check = (): void =>
+      setOverflows(el.scrollHeight > el.clientHeight + 1);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    const observeAll = (): void => {
+      ro.disconnect();
+      ro.observe(el);
+      for (const child of Array.from(el.children)) ro.observe(child);
+    };
+    observeAll();
+    // Children swapped in or out (a form replacing a spinner) are observed in turn.
+    const mo = new MutationObserver(() => {
+      observeAll();
+      check();
+    });
+    mo.observe(el, { childList: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [el]);
+  return overflows;
+}
+
+/**
  * Centered modal on Fluent `Modal` (not `Dialog`, which imposes its own header +
  * a second scroll container). The content is a flex column that fills the modal:
  * a sticky header (title + fullscreen + close — also the drag handle), a single
@@ -606,7 +643,16 @@ export function V8Dialog(p: DialogProps): JSX.Element {
   // body's first focusable element — a form's first field; a modal with nothing to fill
   // in focuses its own frame instead, never a footer button, so Enter cannot confirm a
   // dialog nobody has read yet.
-  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement | null>(null);
+  const [bodyEl, setBodyEl] = React.useState<HTMLDivElement | null>(null);
+  // Stable, so React does not detach and reattach it (two state updates) every commit.
+  const bodyCallbackRef = React.useCallback((el: HTMLDivElement | null) => {
+    bodyRef.current = el;
+    setBodyEl(el);
+  }, []);
+  const bodyScrolls = useOverflows(bodyEl);
+  const theme = useTheme();
+  const rule = `1px solid ${theme.semanticColors.bodyDivider}`;
   const initialFocus = React.useRef(p.initialFocus);
   initialFocus.current = p.initialFocus;
   React.useEffect(() => {
@@ -701,7 +747,7 @@ export function V8Dialog(p: DialogProps): JSX.Element {
             alignItems: "center",
             gap: 8,
             padding: "12px 20px",
-            borderBottom: "1px solid rgba(0,0,0,0.1)",
+            borderBottom: rule,
             cursor: draggable && !fullscreen ? "move" : "default",
           }}
         >
@@ -725,6 +771,8 @@ export function V8Dialog(p: DialogProps): JSX.Element {
               }}
               title="Toggle fullscreen"
               ariaLabel="Toggle fullscreen"
+              toggle
+              checked={fullscreen}
               onClick={() => setFullscreen((f) => !f)}
             />
           ) : null}
@@ -739,7 +787,7 @@ export function V8Dialog(p: DialogProps): JSX.Element {
         </div>
         {/* Scrolling body — the only scroll container. */}
         <div
-          ref={bodyRef}
+          ref={bodyCallbackRef}
           // Fluent's List finds its scroll parent by this attribute: without it, a virtualized
           // table in the modal measures against the window and stops drawing rows.
           data-is-scrollable="true"
@@ -755,6 +803,7 @@ export function V8Dialog(p: DialogProps): JSX.Element {
         {/* Sticky footer. */}
         {p.footer ? (
           <div
+            className="speel-modal-footer"
             style={{
               flex: "0 0 auto",
               display: "flex",
@@ -762,7 +811,8 @@ export function V8Dialog(p: DialogProps): JSX.Element {
               justifyContent: "flex-end",
               alignItems: "center",
               padding: "12px 20px",
-              borderTop: "1px solid rgba(0,0,0,0.1)",
+              // Fluent's Panel way: the separator shows only while the body scrolls.
+              borderTop: bodyScrolls ? rule : "1px solid transparent",
             }}
           >
             {p.footer}
@@ -961,16 +1011,23 @@ function V8HeaderCell({
           <V8Popover
             open={open}
             onOpenChange={setOpen}
-            trigger={
+            // A disclosure, not a toggle: it says expanded (from the popover's trigger
+            // wiring) and looks active while a filter is set, with no `aria-pressed`.
+            trigger={(t) => (
               <IconButton
                 iconProps={{ iconName: "Filter" }}
                 styles={HEADER_FILTER_BUTTON_STYLES}
                 title={`Filter ${column.header}`}
                 ariaLabel={`Filter ${column.header}`}
-                checked={column.headerFilter.active}
+                checked={column.headerFilter!.active || t.ariaExpanded}
+                aria-expanded={t.ariaExpanded}
+                aria-haspopup={t.ariaHasPopup}
+                {...(t.ariaControls !== undefined
+                  ? { "aria-controls": t.ariaControls }
+                  : {})}
                 onClick={() => setOpen((o) => !o)}
               />
-            }
+            )}
           >
             {column.headerFilter.content}
           </V8Popover>
@@ -979,6 +1036,43 @@ function V8HeaderCell({
     </span>
   );
 }
+
+/** Fluent's vertical cell padding (its `rowVerticalPadding`, not exported). */
+const ROW_VERTICAL_PADDING = 11;
+/** The one line a 42px row holds between its paddings. */
+const ROW_LINE_HEIGHT =
+  DEFAULT_ROW_HEIGHTS.rowHeight - 2 * ROW_VERTICAL_PADDING;
+
+/**
+ * Every row: cells centred vertically, so a single-line cell beside a wrapping one sits in
+ * the middle of the row rather than at its top (each cell keeps Fluent's 42px minimum, so a
+ * plain row is unchanged). A row action's button (SpeelTable's `data-row-action-slot`)
+ * takes one line of the cell, like the text beside it, so a row with actions is no taller
+ * than a plain row: 24px, as the header filter button is, overhanging into the cell's
+ * padding rather than pushing the row past 42px.
+ */
+const ROW_STYLES: Partial<IDetailsRowStyles> = {
+  fields: { alignItems: "center" },
+  cell: {
+    // One line fills the cell's 42px between Fluent's 11px paddings, so a single line sits
+    // in the middle of it rather than 3px high (the 12px font's normal line is 14px). A
+    // wrapping cell's own box sets its lines back to normal (CELL_WRAP_STYLE).
+    lineHeight: `${ROW_LINE_HEIGHT}px`,
+    selectors: {
+      "[data-row-action-slot]": {
+        height: ROW_LINE_HEIGHT,
+        alignItems: "center",
+        justifyContent: "center",
+      },
+      "[data-row-action-slot] .ms-Button": {
+        width: 24,
+        height: 24,
+        minWidth: 24,
+      },
+      "[data-row-action-slot] .ms-Button-icon": { fontSize: 14 },
+    },
+  },
+};
 
 /** Padding DetailsList adds around every cell, on top of the laid-out column width. */
 const CELL_PADDING =
@@ -1041,6 +1135,8 @@ const CELL_LINE_STYLE: React.CSSProperties = {
  */
 const CELL_WRAP_STYLE: React.CSSProperties = {
   ...CELL_FOCUS_SLACK,
+  // Its lines at the font's own spacing, not the single-line cell's (ROW_STYLES).
+  lineHeight: "normal",
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "normal",
@@ -1222,6 +1318,25 @@ export function V8Table(
         return undefined;
     }
   };
+  // One styles object per intent (and ROW_STYLES for a normal row), not one per row per
+  // render: DetailsRow's style-set cache keys on the object it is handed.
+  const intentRowStyles = React.useMemo(() => {
+    const byIntent = new Map<RowIntent, Partial<IDetailsRowStyles>>();
+    for (const intent of ["success", "warning", "error", "muted"] as const) {
+      const background = rowBackground(intent)!;
+      byIntent.set(intent, {
+        ...ROW_STYLES,
+        root: {
+          background,
+          ...(intent === "muted"
+            ? { color: theme.palette.neutralSecondary }
+            : {}),
+          selectors: { ":hover": { background } },
+        },
+      });
+    }
+    return byIntent;
+  }, [theme]);
   if (p.items.length === 0)
     return <div ref={wrapper}>{p.emptyMessage ?? "No items."}</div>;
   // The font DetailsColumn renders a header name in: semibold, at the medium size.
@@ -1485,37 +1600,20 @@ export function V8Table(
                 },
               }
             : {})}
-          {...(p.getRowIntent || p.getRowClassName
-            ? {
-                onRenderRow: (
-                  rowProps?: IDetailsRowProps,
-                  defaultRender?: (rp?: IDetailsRowProps) => JSX.Element | null,
-                ) => {
-                  if (!rowProps || !defaultRender) return null;
-                  const item = rowProps.item as unknown;
-                  const intent = p.getRowIntent?.(item, rowProps.itemIndex);
-                  const cls = p.getRowClassName?.(item, rowProps.itemIndex);
-                  const background = rowBackground(intent);
-                  return defaultRender({
-                    ...rowProps,
-                    ...(cls ? { className: cls } : {}),
-                    ...(background
-                      ? {
-                          styles: {
-                            root: {
-                              background,
-                              ...(intent === "muted"
-                                ? { color: theme.palette.neutralSecondary }
-                                : {}),
-                              selectors: { ":hover": { background } },
-                            },
-                          },
-                        }
-                      : {}),
-                  });
-                },
-              }
-            : {})}
+          onRenderRow={(rowProps, defaultRender) => {
+            if (!rowProps || !defaultRender) return null;
+            const item = rowProps.item as unknown;
+            const intent = p.getRowIntent?.(item, rowProps.itemIndex);
+            const cls = p.getRowClassName?.(item, rowProps.itemIndex);
+            return defaultRender({
+              ...rowProps,
+              ...(cls ? { className: cls } : {}),
+              styles:
+                (intent !== undefined
+                  ? intentRowStyles.get(intent)
+                  : undefined) ?? ROW_STYLES,
+            });
+          }}
         />
       </div>
     </div>
@@ -1701,8 +1799,20 @@ export function V8Panel(p: DrawerProps): JSX.Element {
 export function V8FieldDisplay(p: FieldDisplayProps): JSX.Element {
   const chrome = chromeFrom(p);
   const aria = useFieldAria(chrome);
+  const theme = useTheme();
   return (
-    <V8Field chrome={chrome} aria={aria}>
+    <V8Field
+      chrome={chrome}
+      aria={aria}
+      // A display's label reads as a label, not an input's caption: smaller and muted.
+      labelStyles={{
+        root: {
+          fontSize: 12,
+          fontWeight: 400,
+          color: theme.palette.neutralSecondary,
+        },
+      }}
+    >
       {/* Read-only, so not a labelable element: `group` gives it a name an AT can
           reach, which a bare div cannot carry. */}
       <div

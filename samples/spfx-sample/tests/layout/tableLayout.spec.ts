@@ -633,3 +633,55 @@ test.describe("tooltip anchoring", () => {
     });
   }
 });
+
+test.describe("row height and centring", () => {
+  const rows = (s: Locator): Locator =>
+    s.locator('[data-automationid="DetailsRow"]');
+  const heightOf = async (l: Locator): Promise<number> =>
+    (await l.boundingBox())!.height;
+
+  test("a plain row is 42px, and a row with row actions is no taller", async ({
+    page,
+  }) => {
+    await show(page);
+    const plain = await heightOf(rows(scenario(page, "speel-plain")).first());
+    // 42px, plus the row's 1px bottom border.
+    expect(Math.abs(plain - 42)).toBeLessThanOrEqual(1);
+    const actions = rows(scenario(page, "speel-actions"));
+    await expect(
+      actions.first().getByRole("button", { name: "Edit" }),
+    ).toBeVisible();
+    expect(
+      Math.abs((await heightOf(actions.first())) - plain),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test("a single-line cell is centred beside a wrapping cell, in a row that still grows", async ({
+    page,
+  }) => {
+    await show(page);
+    const s = scenario(page, "cells");
+    const row = rows(s).first();
+    const r = (await row.boundingBox())!;
+    // The wrap row still grows past a plain row.
+    expect(r.height).toBeGreaterThan(await heightOf(rows(s).nth(1)));
+    // The "Name" cell's text box sits in the middle of the row.
+    const text = (await rowCells(s, 0)
+      .nth(1)
+      .locator(":scope > div")
+      .boundingBox())!;
+    const above = text.y - r.y;
+    const below = r.y + r.height - (text.y + text.height);
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(2);
+  });
+
+  test("the row action buttons are centred in their row", async ({ page }) => {
+    await show(page);
+    const row = rows(scenario(page, "speel-actions")).first();
+    const r = (await row.boundingBox())!;
+    const b = (await row.getByRole("button", { name: "Edit" }).boundingBox())!;
+    const above = b.y - r.y;
+    const below = r.y + r.height - (b.y + b.height);
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(2);
+  });
+});

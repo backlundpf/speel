@@ -12,7 +12,12 @@ import type { FieldChrome } from "@speel/react";
  * from the same one. Pair it with `fieldAria` on the control.
  */
 export function Chrome(
-  p: FieldChrome & { htmlFor?: string; children: ReactNode },
+  p: FieldChrome & {
+    htmlFor?: string;
+    /** Extra label classes — a display's label is muted, reading as a label. */
+    labelClassName?: string;
+    children: ReactNode;
+  },
 ): ReactElement {
   return (
     <div className="grid w-full gap-1.5">
@@ -20,7 +25,9 @@ export function Chrome(
         <Label
           id={p.htmlFor ? `${p.htmlFor}-label` : undefined}
           htmlFor={p.htmlFor}
-          className={p.error ? "text-destructive" : undefined}
+          className={
+            p.error ? "text-destructive" : (p.labelClassName ?? undefined)
+          }
         >
           {p.label}
           {p.required ? <span className="text-destructive"> *</span> : null}

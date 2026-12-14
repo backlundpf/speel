@@ -166,3 +166,49 @@ for (const skin of ["v8", "shadcn"]) {
     });
   });
 }
+
+test.describe("v8 modal footer separator", () => {
+  const rule = (page: Page) =>
+    page.locator(".speel-modal-footer").evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { width: s.borderTopWidth, color: s.borderTopColor };
+    });
+  const shown = (r: { width: string; color: string }): boolean =>
+    r.width !== "0px" && r.color !== "rgba(0, 0, 0, 0)";
+
+  test("shows only while the body scrolls, in a theme colour", async ({
+    page,
+  }) => {
+    await show(page, "v8");
+    // A short body fits: no separator.
+    expect(shown(await rule(page))).toBe(false);
+    // The body overflows: the separator shows, in the theme's divider colour.
+    await lines(page, 100);
+    await expect.poll(async () => shown(await rule(page))).toBe(true);
+    expect((await rule(page)).color).not.toBe("rgba(0, 0, 0, 0.1)");
+    // It stops overflowing again: the separator goes.
+    await lines(page, 1);
+    await expect.poll(async () => shown(await rule(page))).toBe(false);
+  });
+
+  test("follows fullscreen: gone once the body fits the bigger frame", async ({
+    page,
+  }) => {
+    await show(page, "v8");
+    // 30 lines (600px) overflow the medium preset's body but fit at 1200x800 fullscreen.
+    await lines(page, 30);
+    await expect.poll(async () => shown(await rule(page))).toBe(true);
+    await page.getByRole("button", { name: "Toggle fullscreen" }).click();
+    await expect.poll(async () => shown(await rule(page))).toBe(false);
+    await page.getByRole("button", { name: "Toggle fullscreen" }).click();
+    await expect.poll(async () => shown(await rule(page))).toBe(true);
+  });
+
+  test("the header rule takes a theme colour too", async ({ page }) => {
+    await show(page, "v8");
+    const color = await page
+      .locator(".speel-modal-bar")
+      .evaluate((el) => getComputedStyle(el).borderBottomColor);
+    expect(color).not.toBe("rgba(0, 0, 0, 0.1)");
+  });
+});

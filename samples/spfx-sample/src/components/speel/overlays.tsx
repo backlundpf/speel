@@ -279,6 +279,7 @@ export function ShadDialog(p: DialogProps): ReactElement {
               size="icon"
               className="size-8"
               aria-label="Toggle fullscreen"
+              aria-pressed={fullscreen}
               onClick={() => setFullscreen((f) => !f)}
             >
               {fullscreen ? (
@@ -307,7 +308,10 @@ export function ShadDialog(p: DialogProps): ReactElement {
           {p.children as ReactNode}
         </div>
         {p.footer ? (
-          <div className="flex flex-none items-center justify-end gap-2 border-t px-5 py-3">
+          <div
+            data-slot="dialog-footer"
+            className="flex flex-none items-center justify-end gap-2 border-t px-5 py-3"
+          >
             {p.footer as ReactNode}
           </div>
         ) : null}

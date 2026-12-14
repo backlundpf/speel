@@ -83,3 +83,29 @@ describe("shadcn Button ariaCurrent", () => {
     ).toBe(false);
   });
 });
+
+describe("shadcn IconButton toggled", () => {
+  const IB = shadcnAdapter.IconButton;
+  it("a toggle says pressed, and says not pressed when off", () => {
+    const { rerender } = render(<IB iconName="Pin" title="Pin" toggled />);
+    const b = screen.getByRole("button", { name: "Pin" });
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+    rerender(<IB iconName="Pin" title="Pin" toggled={false} />);
+    expect(b.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("a plain button claims no pressed state", () => {
+    render(<IB iconName="Pin" title="Pin" />);
+    expect(
+      screen.getByRole("button", { name: "Pin" }).hasAttribute("aria-pressed"),
+    ).toBe(false);
+  });
+
+  it("an open disclosure looks active and says expanded, not pressed", () => {
+    render(<IB iconName="Filter" title="Filter" ariaExpanded />);
+    const b = screen.getByRole("button", { name: "Filter" });
+    expect(b.getAttribute("aria-expanded")).toBe("true");
+    expect(b.hasAttribute("aria-pressed")).toBe(false);
+    expect(b.className.split(/\s+/)).toContain("bg-accent");
+  });
+});

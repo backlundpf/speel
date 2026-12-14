@@ -49,3 +49,22 @@ describe("EntityFormBody sections", () => {
     expect(screen.getByLabelText(/Note/)).toBeInTheDocument();
   });
 });
+
+describe("EntityFormBody section rule", () => {
+  it("derives its colour from the text colour, so it follows any theme", () => {
+    const entity = Object.assign(new Item(), { Id: 1, Title: "T", Note: "N" });
+    render(
+      <SpeelProvider db={ctx() as never} ui={fakeAdapter}>
+        <SpeelForm
+          entity={entity}
+          mode="view"
+          sections={[{ title: "First", fields: ["Title"] }]}
+        />
+      </SpeelProvider>,
+    );
+    const heading = screen.getByText("First");
+    const style = heading.getAttribute("style") ?? "";
+    expect(style).not.toMatch(/rgba\(0,\s*0,\s*0,\s*0\.1\)/);
+    expect(style.toLowerCase()).toContain("currentcolor");
+  });
+});

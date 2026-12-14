@@ -192,14 +192,17 @@ function HeaderCell({
           <ShadPopover
             open={filterOpen}
             onOpenChange={setFilterOpen}
-            trigger={
+            // A disclosure, not a toggle: it says expanded (from the popover's trigger
+            // wiring) and looks active while a filter is set, with no `aria-pressed`.
+            trigger={(t) => (
               <ShadIconButton
+                {...t}
                 iconName="Filter"
                 title={`Filter ${column.header}`}
-                toggled={column.headerFilter.active}
+                active={column.headerFilter!.active}
                 onClick={() => setFilterOpen((o) => !o)}
               />
-            }
+            )}
           >
             {column.headerFilter.content as ReactNode}
           </ShadPopover>
@@ -318,6 +321,13 @@ const GROUP_HEADER_LEVEL = [
   "text-muted-foreground font-semibold",
 ];
 
+/**
+ * A row action's button (SpeelTable's `data-row-action-slot`) is trimmed to the cell's line
+ * height, square, so a row with actions is no taller than a plain row at any density.
+ */
+const ROW_ACTION_FIT =
+  "[&_[data-row-action-slot]]:h-[1lh] [&_[data-row-action-slot]]:items-center [&_[data-row-action-slot]]:justify-center [&_[data-row-action-slot]_button]:h-full [&_[data-row-action-slot]_button]:w-auto [&_[data-row-action-slot]_button]:aspect-square";
+
 /** A click that a control inside a group header handles itself — not a header toggle. */
 const INTERACTIVE =
   'a, button, input, select, textarea, [role="button"], [role="link"], [role="checkbox"]';
@@ -415,6 +425,7 @@ export function ShadTable(p: TableProps): ReactElement {
                 ? "overflow-hidden text-ellipsis whitespace-normal [overflow-wrap:normal] [word-break:normal]"
                 : "truncate",
               c.align ? ALIGN[c.align] : undefined,
+              ROW_ACTION_FIT,
             )}
             {...(c.cellTitle
               ? {

@@ -228,6 +228,10 @@ export interface IconButtonProps {
   title: string; // tooltip + accessible name (icon-only button)
   onClick?: () => void;
   disabled?: boolean;
+  /**
+   * A toggle: rendered pressed, with `aria-pressed`. Not for buttons that open a popover;
+   * those use `ariaExpanded`.
+   */
   toggled?: boolean;
   /** Accessible name when it should say more than the tooltip ("Edit item 7"); defaults to `title`. */
   ariaLabel?: string;

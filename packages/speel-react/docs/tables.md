@@ -133,6 +133,14 @@ client-side: it makes a long list navigable, but the fetch still pulls everythin
 reads `‹ Page [2] of 7 ›` — the page is a picker, so a distant page is one pick away rather
 than five clicks — with the item count at the other end of the same line.
 
+### An empty table
+
+A table given no items at all shows its `emptyMessage` alone: no search box, and no footer
+with "0 items". Your own `toolbar` content (a New button) stays, and so do the chips of any
+active filter, so a view's filter stays visible and clearable. Search text keeps the box, its
+text and focus, and the count. When there are items but the search or a filter matches none,
+everything stays and the footer says `0 of 12 items`.
+
 ### Grouping
 
 `groupBy` folds the matched rows into nested, collapsible, counted groups by a column or a
@@ -163,6 +171,8 @@ When what a user may do varies by row — item permissions, the row's status —
 row)` hides an action on rows where it returns `false`; built-ins are keyed `"view"`, `"edit"`,
 `"delete"` and custom actions by their `key`. A hidden action leaves its slot empty, so the rest
 line up down the column. `ariaLabel(action, row)` names each row's button ("Edit item 7").
+The buttons fit the row's line — 24px in the v8 skin, the line height in shadcn — so a row
+with actions is no taller than one without.
 
 ### Editable tables
 
@@ -177,6 +187,10 @@ or panel virtualizes against the surface's scrolling body.
 
 - **`items` is required on `SpeelTable`** — it is a pure renderer with no internal
   fetch. If you accidentally omit it, TypeScript will flag the call site.
+
+- **`SpeelTable` has no loading state.** Before your own fetch resolves, `items={[]}` is an
+  empty table, and shows the empty message. Show your own spinner until the items arrive, as
+  `SpeelEntityTable` does.
 
 - **Sort/filter state survives reload.** Because `SpeelEntityTable` keeps the inner
   `SpeelTable` mounted (hidden) during a reload, any sort or filter the user has applied

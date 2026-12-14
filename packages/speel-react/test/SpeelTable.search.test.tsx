@@ -193,3 +193,120 @@ describe("SpeelTable search", () => {
     expect(titles()).toEqual(["Audit plan"]);
   });
 });
+
+describe("an empty table shows its message alone", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const ctx = () =>
+    new TCtx({ provider: makeFakeProvider({ Tasks: [] }) } as never);
+  const table = (
+    items: readonly Task[],
+    extra: Partial<SpeelTableProps<Task>> = {},
+  ) => (
+    <SpeelProvider db={ctx() as never} ui={fakeAdapter}>
+      <SpeelTable
+        of={Task}
+        items={items}
+        search
+        emptyMessage="Nothing here yet"
+        {...extra}
+      />
+    </SpeelProvider>
+  );
+
+  it("no items, no search text, no filters: no search box and no count", () => {
+    render(table([]));
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByText(/\d+ items?/)).toBeNull();
+    expect(screen.getByText("Nothing here yet")).toBeInTheDocument();
+  });
+
+  it("keeps the consumer's own toolbar", () => {
+    render(table([], { toolbar: <button>New task</button> }));
+    expect(
+      screen.getByRole("button", { name: "New task" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a search matching nothing keeps the box, its text and its focus, and says 0 of N", () => {
+    render(table(rows));
+    box().focus();
+    search("zzz");
+    expect(box()).toBeInTheDocument();
+    expect(box().value).toBe("zzz");
+    expect(document.activeElement).toBe(box());
+    expect(screen.getByTestId("item-count").textContent).toBe("0 of 3 items");
+  });
+
+  it("the items going to none with no search text drops the box", () => {
+    const { rerender } = render(table(rows));
+    expect(box()).toBeInTheDocument();
+    rerender(table([]));
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("items going to none under a search keep the box and its text", () => {
+    const { rerender } = render(table(rows));
+    search("audit");
+    rerender(table([]));
+    expect(box().value).toBe("audit");
+    expect(screen.getByTestId("item-count").textContent).toBe("0 of 0 items");
+  });
+
+  it("clearing the search of an emptied table keeps the box while it has focus", () => {
+    const { rerender } = render(table(rows));
+    search("audit");
+    rerender(table([]));
+    box().focus();
+    search("");
+    expect(document.activeElement).toBe(box());
+    // Focus moving on lets the empty table drop its chrome.
+    act(() => {
+      box().blur();
+    });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("a search box removed while focused does not hold the chrome open", () => {
+    const { rerender } = render(table(rows));
+    box().focus();
+    rerender(table([], { search: false }));
+    expect(screen.queryByText(/\d+ items?/)).toBeNull();
+  });
+
+  it("an active filter over no items keeps its chip, but no box and no count", () => {
+    // Clearing the filter can reveal nothing, so "0 of 0" and a box add nothing; the chip
+    // stays so the view's filter is still visible and clearable.
+    render(
+      table([], {
+        defaultTableState: {
+          columns: [],
+          filters: { Status: { kind: "select", selected: ["Open"] } },
+        },
+      }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Clear Status" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByTestId("item-count")).toBeNull();
+    expect(screen.getByText("Nothing here yet")).toBeInTheDocument();
+  });
+
+  it("an active filter that matches none of some items keeps the chrome", () => {
+    render(
+      table(rows, {
+        defaultTableState: {
+          columns: [],
+          filters: { Status: { kind: "select", selected: ["NoSuchStatus"] } },
+        },
+      }),
+    );
+    expect(box()).toBeInTheDocument();
+    expect(screen.getByTestId("item-count").textContent).toBe("0 of 3 items");
+  });
+});

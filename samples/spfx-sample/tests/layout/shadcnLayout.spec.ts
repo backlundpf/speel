@@ -351,3 +351,17 @@ test.describe("tooltip anchoring", () => {
     });
   }
 });
+
+test("a row with row actions is no taller than a plain row", async ({
+  page,
+}) => {
+  await show(page);
+  const first = (name: string): Locator =>
+    scenario(page, name).locator("tbody tr").first();
+  await expect(
+    first("speel-actions").getByRole("button", { name: "Edit" }),
+  ).toBeVisible();
+  const plain = (await first("speel-plain").boundingBox())!.height;
+  const actions = (await first("speel-actions").boundingBox())!.height;
+  expect(Math.abs(actions - plain)).toBeLessThanOrEqual(1);
+});

@@ -284,7 +284,7 @@ Several branches, one after another, each its own spec→plan cycle against this
      See [the styling design](2026-12-09-tracker-styling-design.md). — **done** (#141)
    - 2b. `@speel/react` polish found by the styling review: table row height and alignment,
      view-mode labels, the modal footer separator, empty-table chrome, `aria-pressed`.
-     Separate PR with a changeset.
+     Separate PR with a changeset. [Design](2026-12-14-react-polish-design.md). — **done**
 3. Risks + mitigations, Status entries, Reports (finalise, snapshot, print layout), split into
    three branches built in order. The three designs ride on `feat/tracker-risks`:
    - 3a. Risks and mitigations — [design](2026-12-09-tracker-3a-risks-design.md), approved.

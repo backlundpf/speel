@@ -5,6 +5,7 @@ import * as ReactDOM from "react-dom";
 import { ThemeProvider, createTheme, loadTheme } from "@fluentui/react";
 import { fluentV8Adapter } from "@speel/react/fluent-v8";
 import type { TableColumn, TableLength } from "@speel/react";
+import { RowActionTables } from "./rowActionTables";
 
 // The package exports the skin as an adapter, not its primitives: its Table is V8Table.
 const V8Table = fluentV8Adapter.Table;
@@ -391,6 +392,7 @@ function App(): JSX.Element {
           )}
         </section>
       ))}
+      <RowActionTables ui={fluentV8Adapter} />
       {/* Links in running text with a line height of its own: an `<a>` and a `<button>`. */}
       <section data-scenario="link-inline" style={{ marginBottom: 24 }}>
         <p

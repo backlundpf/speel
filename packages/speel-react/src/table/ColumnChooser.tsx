@@ -38,7 +38,6 @@ export function ColumnChooser<T>({
           {...t}
           iconName="ColumnOptions"
           title="Choose columns"
-          toggled={open}
           onClick={() => setOpen((o) => !o)}
         />
       )}

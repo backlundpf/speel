@@ -574,6 +574,15 @@ function SpeelTableInner<T extends object>(
   const hasActiveFilters = Object.keys(filters).some(
     (k) => filters[k] !== undefined && isActiveCriteria(filters[k]!),
   );
+  // A table with nothing in it at all shows its empty message alone: no search box to
+  // search nothing with, no "0 items". Search text keeps the box (and the count), so the
+  // user can see and undo it. An active filter keeps only its chip: clearing it can reveal
+  // nothing, but the view's filter stays visible and clearable.
+  // The box stays while it has focus: clearing the search of a table that has since emptied
+  // must not pull the focused box out from under the user. Moving on drops it.
+  const [searchFocused, setSearchFocused] = useState(false);
+  const bare =
+    items.length === 0 && search === "" && !(searchProp && searchFocused);
 
   const body = (
     <div>
@@ -594,18 +603,25 @@ function SpeelTableInner<T extends object>(
               ),
             }
           : {})}
-        {...(searchProp
+        {...(searchProp && !bare
           ? {
               search: (
-                <TableSearch
-                  ui={ui}
-                  value={search}
-                  onChange={setSearch}
-                  {...(typeof searchProp === "object" &&
-                  searchProp.placeholder !== undefined
-                    ? { placeholder: searchProp.placeholder }
-                    : {})}
-                />
+                // `contents`: a focus listener only, no box of its own in the toolbar.
+                <div
+                  style={{ display: "contents" }}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                >
+                  <TableSearch
+                    ui={ui}
+                    value={search}
+                    onChange={setSearch}
+                    {...(typeof searchProp === "object" &&
+                    searchProp.placeholder !== undefined
+                      ? { placeholder: searchProp.placeholder }
+                      : {})}
+                  />
+                </div>
               ),
             }
           : {})}
@@ -654,24 +670,26 @@ function SpeelTableInner<T extends object>(
             }
           : {})}
       />
-      <TableFooter
-        ui={ui}
-        shown={total}
-        total={items.length}
-        filtered={hasActiveFilters || searchActive}
-        {...(activePageSize !== undefined && !grouped
-          ? {
-              paging: {
-                page,
-                pageCount,
-                pageSize: activePageSize,
-                pageSizeOptions: sizeOptions,
-                onPage: setPage,
-                onPageSize: setPageSize,
-              },
-            }
-          : {})}
-      />
+      {bare ? null : (
+        <TableFooter
+          ui={ui}
+          shown={total}
+          total={items.length}
+          filtered={hasActiveFilters || searchActive}
+          {...(activePageSize !== undefined && !grouped
+            ? {
+                paging: {
+                  page,
+                  pageCount,
+                  pageSize: activePageSize,
+                  pageSizeOptions: sizeOptions,
+                  onPage: setPage,
+                  onPageSize: setPageSize,
+                },
+              }
+            : {})}
+        />
+      )}
     </div>
   );
 

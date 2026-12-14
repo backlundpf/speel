@@ -7,6 +7,7 @@ import { SpeelTable } from "../src/table/SpeelTable.js";
 import { ColumnChooserContext } from "../src/table/chooserContext.js";
 import { ColumnChooserPanel } from "../src/table/ColumnChooser.js";
 import { fakeAdapter } from "./fakeAdapter.js";
+import { fluentV8Adapter } from "../src/fluent-v8/index.js";
 import { makeFakeProvider } from "./fakeProvider.js";
 
 class Task {
@@ -206,5 +207,25 @@ describe("the column chooser's trigger", () => {
       screen.getByRole("dialog", { name: "Choose columns" }),
     ).toBeInTheDocument();
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+describe("the column chooser is a disclosure, not a toggle", () => {
+  it("says expanded, never pressed, in the Fluent v8 skin", () => {
+    const ctx = new TCtx({
+      provider: makeFakeProvider({ Tasks: [] }),
+    } as never);
+    render(
+      <SpeelProvider db={ctx as never} ui={fluentV8Adapter}>
+        <SpeelTable of={Task} items={rows} columns={twoCols} columnChooser />
+      </SpeelProvider>,
+    );
+    const b = screen.getByRole("button", { name: "Choose columns" });
+    expect(b.getAttribute("aria-expanded")).toBe("false");
+    expect(b.hasAttribute("aria-pressed")).toBe(false);
+    fireEvent.click(b);
+    const open = screen.getByRole("button", { name: "Choose columns" });
+    expect(open.getAttribute("aria-expanded")).toBe("true");
+    expect(open.hasAttribute("aria-pressed")).toBe(false);
   });
 });
