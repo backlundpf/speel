@@ -64,12 +64,14 @@ its own for any `@speel/core` consumer, and nothing is added only to suit the tr
 
 ### 4. Empty tables (both skins)
 
-When a `SpeelTable` has **no items at all** (`items` is empty, with no search text and no active
-filters), the toolbar hides the search box and the footer hides its "0 items" count. The empty
+When a `SpeelTable` has **no items at all** (`items` is empty, with no search text), the toolbar hides the search box and the footer hides its "0 items" count. The empty
 message shows alone.
 
-- With search text or active filters that match nothing, everything stays as it is. The box keeps
-  its text and focus, and the footer says "0 of N items".
+- An active filter over no items keeps only its chip, so the view's filter stays visible and
+  clearable (owner, 2026-12-14). Clearing it can reveal nothing, so the box and "0 of 0" go.
+- Search text keeps the box, its text and focus, and the count.
+- With items present but a search or filter matching none, everything stays, and the footer says
+  "0 of N items".
 - Other toolbar content stays: a consumer's own toolbar, and New buttons.
 - `SpeelTable` has no loading state. A consumer that loads its own items shows its own loading UI
   first, as `SpeelEntityTable` does. That's documented.

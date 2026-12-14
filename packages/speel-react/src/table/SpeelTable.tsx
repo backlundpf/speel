@@ -575,16 +575,14 @@ function SpeelTableInner<T extends object>(
     (k) => filters[k] !== undefined && isActiveCriteria(filters[k]!),
   );
   // A table with nothing in it at all shows its empty message alone: no search box to
-  // search nothing with, no "0 items". Search text or a filter keeps the chrome, so the
-  // user can see and undo what narrowed the table.
+  // search nothing with, no "0 items". Search text keeps the box (and the count), so the
+  // user can see and undo it. An active filter keeps only its chip: clearing it can reveal
+  // nothing, but the view's filter stays visible and clearable.
   // The box stays while it has focus: clearing the search of a table that has since emptied
   // must not pull the focused box out from under the user. Moving on drops it.
   const [searchFocused, setSearchFocused] = useState(false);
   const bare =
-    items.length === 0 &&
-    search === "" &&
-    !hasActiveFilters &&
-    !(searchProp && searchFocused);
+    items.length === 0 && search === "" && !(searchProp && searchFocused);
 
   const body = (
     <div>

@@ -278,7 +278,9 @@ describe("an empty table shows its message alone", () => {
     expect(screen.queryByText(/\d+ items?/)).toBeNull();
   });
 
-  it("an active filter keeps the chrome", () => {
+  it("an active filter over no items keeps its chip, but no box and no count", () => {
+    // Clearing the filter can reveal nothing, so "0 of 0" and a box add nothing; the chip
+    // stays so the view's filter is still visible and clearable.
     render(
       table([], {
         defaultTableState: {
@@ -287,7 +289,24 @@ describe("an empty table shows its message alone", () => {
         },
       }),
     );
+    expect(
+      screen.getByRole("button", { name: "Clear Status" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByTestId("item-count")).toBeNull();
+    expect(screen.getByText("Nothing here yet")).toBeInTheDocument();
+  });
+
+  it("an active filter that matches none of some items keeps the chrome", () => {
+    render(
+      table(rows, {
+        defaultTableState: {
+          columns: [],
+          filters: { Status: { kind: "select", selected: ["NoSuchStatus"] } },
+        },
+      }),
+    );
     expect(box()).toBeInTheDocument();
-    expect(screen.getByTestId("item-count")).toBeInTheDocument();
+    expect(screen.getByTestId("item-count").textContent).toBe("0 of 3 items");
   });
 });

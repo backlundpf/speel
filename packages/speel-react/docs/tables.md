@@ -136,9 +136,10 @@ than five clicks — with the item count at the other end of the same line.
 ### An empty table
 
 A table given no items at all shows its `emptyMessage` alone: no search box, and no footer
-with "0 items". Your own `toolbar` content (a New button) stays. Search text or an active
-filter keeps everything — the box keeps its text and focus and the footer says
-`0 of 12 items` — so the user can see, and undo, what narrowed the table to nothing.
+with "0 items". Your own `toolbar` content (a New button) stays, and so do the chips of any
+active filter, so a view's filter stays visible and clearable. Search text keeps the box, its
+text and focus, and the count. When there are items but the search or a filter matches none,
+everything stays and the footer says `0 of 12 items`.
 
 ### Grouping
 
