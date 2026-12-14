@@ -5,6 +5,8 @@ import * as ReactDOM from "react-dom";
 import { ShadButton, ShadLink } from "@/components/speel/fields";
 import { ShadTable } from "@/components/speel/table";
 import type { TableColumn, TableLength } from "@speel/react";
+import { shadcnAdapter } from "@/components/speel/adapter";
+import { RowActionTables } from "./rowActionTables";
 
 type Row = Record<string, string>;
 function col(
@@ -213,6 +215,7 @@ function App(): JSX.Element {
           )}
         </section>
       ))}
+      <RowActionTables ui={shadcnAdapter} />
       {tipContainers.map((t) => (
         <section
           key={t.name}

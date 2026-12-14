@@ -24,6 +24,7 @@ import {
   DetailsListLayoutMode,
   ConstrainMode,
   DEFAULT_CELL_STYLE_PROPS,
+  DEFAULT_ROW_HEIGHTS,
   SelectionMode,
   type IColumn,
   type IDetailsList,
@@ -49,7 +50,7 @@ import type {
   IChoiceGroupOption,
   ITextField,
   IPersonaProps,
-  IDetailsRowProps,
+  IDetailsRowStyles,
   IDetailsHeaderProps,
   IGroup,
   IContextualMenuItem,
@@ -1034,6 +1035,43 @@ function V8HeaderCell({
   );
 }
 
+/** Fluent's vertical cell padding (its `rowVerticalPadding`, not exported). */
+const ROW_VERTICAL_PADDING = 11;
+/** The one line a 42px row holds between its paddings. */
+const ROW_LINE_HEIGHT =
+  DEFAULT_ROW_HEIGHTS.rowHeight - 2 * ROW_VERTICAL_PADDING;
+
+/**
+ * Every row: cells centred vertically, so a single-line cell beside a wrapping one sits in
+ * the middle of the row rather than at its top (each cell keeps Fluent's 42px minimum, so a
+ * plain row is unchanged). A row action's button (SpeelTable's `data-row-action-slot`)
+ * takes one line of the cell, like the text beside it, so a row with actions is no taller
+ * than a plain row: 24px, as the header filter button is, overhanging into the cell's
+ * padding rather than pushing the row past 42px.
+ */
+const ROW_STYLES: Partial<IDetailsRowStyles> = {
+  fields: { alignItems: "center" },
+  cell: {
+    // One line fills the cell's 42px between Fluent's 11px paddings, so a single line sits
+    // in the middle of it rather than 3px high (the 12px font's normal line is 14px). A
+    // wrapping cell's own box sets its lines back to normal (CELL_WRAP_STYLE).
+    lineHeight: `${ROW_LINE_HEIGHT}px`,
+    selectors: {
+      "[data-row-action-slot]": {
+        height: ROW_LINE_HEIGHT,
+        alignItems: "center",
+        justifyContent: "center",
+      },
+      "[data-row-action-slot] .ms-Button": {
+        width: 24,
+        height: 24,
+        minWidth: 24,
+      },
+      "[data-row-action-slot] .ms-Button-icon": { fontSize: 14 },
+    },
+  },
+};
+
 /** Padding DetailsList adds around every cell, on top of the laid-out column width. */
 const CELL_PADDING =
   DEFAULT_CELL_STYLE_PROPS.cellLeftPadding +
@@ -1095,6 +1133,8 @@ const CELL_LINE_STYLE: React.CSSProperties = {
  */
 const CELL_WRAP_STYLE: React.CSSProperties = {
   ...CELL_FOCUS_SLACK,
+  // Its lines at the font's own spacing, not the single-line cell's (ROW_STYLES).
+  lineHeight: "normal",
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "normal",
@@ -1539,37 +1579,31 @@ export function V8Table(
                 },
               }
             : {})}
-          {...(p.getRowIntent || p.getRowClassName
-            ? {
-                onRenderRow: (
-                  rowProps?: IDetailsRowProps,
-                  defaultRender?: (rp?: IDetailsRowProps) => JSX.Element | null,
-                ) => {
-                  if (!rowProps || !defaultRender) return null;
-                  const item = rowProps.item as unknown;
-                  const intent = p.getRowIntent?.(item, rowProps.itemIndex);
-                  const cls = p.getRowClassName?.(item, rowProps.itemIndex);
-                  const background = rowBackground(intent);
-                  return defaultRender({
-                    ...rowProps,
-                    ...(cls ? { className: cls } : {}),
-                    ...(background
-                      ? {
-                          styles: {
-                            root: {
-                              background,
-                              ...(intent === "muted"
-                                ? { color: theme.palette.neutralSecondary }
-                                : {}),
-                              selectors: { ":hover": { background } },
-                            },
-                          },
-                        }
-                      : {}),
-                  });
-                },
-              }
-            : {})}
+          onRenderRow={(rowProps, defaultRender) => {
+            if (!rowProps || !defaultRender) return null;
+            const item = rowProps.item as unknown;
+            const intent = p.getRowIntent?.(item, rowProps.itemIndex);
+            const cls = p.getRowClassName?.(item, rowProps.itemIndex);
+            const background = rowBackground(intent);
+            return defaultRender({
+              ...rowProps,
+              ...(cls ? { className: cls } : {}),
+              styles: {
+                ...ROW_STYLES,
+                ...(background
+                  ? {
+                      root: {
+                        background,
+                        ...(intent === "muted"
+                          ? { color: theme.palette.neutralSecondary }
+                          : {}),
+                        selectors: { ":hover": { background } },
+                      },
+                    }
+                  : {}),
+              },
+            });
+          }}
         />
       </div>
     </div>
