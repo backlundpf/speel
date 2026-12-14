@@ -120,6 +120,31 @@ describe("ChangeTracker", () => {
     expect(ct.hasChanges()).toBe(true);
   });
 
+  it("hasChanges sees a property edit on a tracked entity without a detectChanges call (#145)", () => {
+    const ct = new ChangeTracker(model());
+    const b = new Blog();
+    b.Id = 1;
+    b.Title = "Before";
+    const snap = Snapshot.take(b, model().findEntityType(Blog)!);
+    ct.track(b, EntityState.Unchanged, snap);
+    expect(ct.hasChanges()).toBe(false);
+    b.Title = "After";
+    expect(ct.hasChanges()).toBe(true);
+  });
+
+  it("hasChanges is false again once an edit is reverted (#145)", () => {
+    const ct = new ChangeTracker(model());
+    const b = new Blog();
+    b.Id = 1;
+    b.Title = "Before";
+    const snap = Snapshot.take(b, model().findEntityType(Blog)!);
+    ct.track(b, EntityState.Unchanged, snap);
+    b.Title = "After";
+    expect(ct.hasChanges()).toBe(true);
+    b.Title = "Before";
+    expect(ct.hasChanges()).toBe(false);
+  });
+
   it("untrack removes the entry", () => {
     const ct = new ChangeTracker(model());
     const b = new Blog();

@@ -76,19 +76,12 @@ export const historyAdded = (page: Page): Promise<number> =>
       history.length - (window as unknown as { __history0: number }).__history0,
   );
 
-/**
- * Whether the app's context holds unsaved changes, property edits included: `hasChanges()`
- * alone sees adds and removes, but an edited property only once changes are detected.
- */
+/** Whether the app's context holds unsaved changes, property edits included. */
 export const pending = (page: Page): Promise<boolean> =>
-  page.evaluate(() => {
-    const t = (
+  page.evaluate(() =>
+    (
       window as unknown as {
-        __ctx: {
-          changeTracker: { detectChanges(): void; hasChanges(): boolean };
-        };
+        __ctx: { changeTracker: { hasChanges(): boolean } };
       }
-    ).__ctx.changeTracker;
-    t.detectChanges();
-    return t.hasChanges();
-  });
+    ).__ctx.changeTracker.hasChanges(),
+  );
