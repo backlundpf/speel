@@ -161,10 +161,10 @@ around it; a drag is session-only (see [tables](tables.md#choosing-columns)).
 
 ### Wrapping and alignment
 
-`wrap: true` lets a column's values break onto more lines, at spaces, and the row grows to
-hold them — the choice for notes, descriptions, and long titles. A single word wider than the
-column ends in "…" rather than splitting mid-word, as header labels do. Without `wrap` a value
-stays on one line and is cut off with "…".
+`wrap: true` breaks a column's values onto more lines, at spaces, and the row grows to hold
+them — for notes, descriptions, and long titles; a word wider than the column ends in "…", as
+header labels do. Without `wrap` a value stays on one line, cut off with "…". Both skins centre
+a row's cells vertically, so a one-line value beside a wrapped one sits mid-row.
 
 `.with({ align: "end" })` sets a column's header label and cells against its end edge — the
 right, on a left-to-right page — and `"center"` centres them. It moves text and inline controls

@@ -135,20 +135,20 @@ function ProjectDetail({ project }) {
 }
 ```
 
-**`useDisclosure(initial?)`** returns `{ open, show(), hide(), toggle() }` — simple
-controlled state for a single surface. Use it when a button in the same component
-toggles the surface and you do not need an awaited result.
+**`useDisclosure(initial?)`** returns `{ open, show(), hide(), toggle() }` — controlled state
+for one surface, when a button beside it toggles it and no awaited result is needed.
 
 Both `SpeelModal` and `SpeelPanel` accept either a **form variant** (`entity` / `mode`
 props — see below) or a **content variant** (`children` / optional `actions`). Common
 props across both variants: `open`, `onOpenChange`, `title`, `blocking`, `size`
 (`'small' | 'medium' | 'large'`), `resizable`, `style`.
 
-The content variant's `actions` is the library's one actions shape: an array of
-`SpeelAction`s rendered as the skin's buttons, or any node rendered as-is in the footer
-slot — status text, a spinner, a "don't ask again" checkbox. A destructive action takes
-`appearance: "danger"`; `align: "start"` moves an action to the far end of a split footer;
-`autoFocus` gives an action's button focus when the modal opens.
+The content variant's `actions` is the library's one actions shape: an array of `SpeelAction`s
+rendered as the skin's buttons, or any node rendered as-is in the footer slot — status text, a
+spinner, a "don't ask again" checkbox; without `actions` there is no footer bar at all. A
+destructive action takes `appearance: "danger"`; `align: "start"` moves an action to the far end
+of a split footer; `autoFocus` gives an action's button focus when the modal opens. The v8
+modal rules off its footer only while the body scrolls, as Fluent's own Panel does.
 
 `SpeelModal` also accepts `draggable`, `fullscreenToggle`, `defaultFullscreen`, `ariaDescribedBy`.
 `SpeelPanel` additionally accepts `position` (`'start' | 'end'`).

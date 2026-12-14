@@ -129,8 +129,10 @@ beside the text) with the exported `SpeelActionBar`.
 
 **Popover** — a `dialog` named by `label`. A function `trigger` gets `ariaExpanded`,
 `ariaHasPopup` and `ariaControls` to spread onto `ui.Button`/`ui.IconButton` (a menu trigger
-passes `"menu"`) and toggles `open` itself. Tab past either end, Esc and an outside click close
-it; focus returns to the trigger unless the click put it on something else focusable.
+passes `"menu"`) and toggles `open` itself: a disclosure says expanded, never pressed —
+`IconButtonProps.toggled` is for a real toggle, and renders `aria-pressed`. Tab past either
+end, Esc and an outside click close it; focus returns to the trigger unless the click put it on
+something else focusable.
 
 **Standalone controls** — every field primitive takes `ariaLabel` for when no label is shown (a
 table cell); a visible `label` wins. `TextInput` and `NumberInput` take a `placeholder`, as
@@ -217,13 +219,11 @@ now the trigger itself must. A skin of your own calls a function `trigger` (or u
 skin as usual. A new member costs an implementation in every skin, and `<fieldset>` is the
 element a group of related fields already is. Style it from your own CSS if it needs to match.
 
-**Two Fluent controls refuse `aria-describedby`.** `DatePicker` overwrites it with its
-own internal description node and `ChoiceGroup` drops it, through the DOM attribute and
-the camelCase `ariaDescribedBy` prop alike. Both are still correctly _named_; only the
-link to the description and error text is missing, and the error keeps `role="alert"`, so
-it is announced when it appears rather than on focus. Nothing in the skin papers over
-this — patching the attribute onto the rendered node after the fact would break silently
-on a Fluent upgrade.
+**Two Fluent controls refuse `aria-describedby`.** `DatePicker` overwrites it with its own
+description node and `ChoiceGroup` drops it, as the DOM attribute and `ariaDescribedBy` prop
+alike. Both are still _named_; only the link to the description and error is missing, and the
+error keeps `role="alert"`, so it is announced when it appears. The skin does not paper over
+this: patching the attribute on after the fact would break silently on a Fluent upgrade.
 
 **The combobox opens on focus in both skins — and that is not a cold read.** A user clicking
 a four-option Status field expects four options. The field body loads its options on that

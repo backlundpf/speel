@@ -42,9 +42,9 @@ narrows the same set further.
 ### Type-driven sort and filter
 
 Every model-backed column gets a per-header filter control and a clickable sort affordance
-without configuration. While any filter is active, the bar of clearable chips above the table
-also reports `12 of 340 items`, so it is never ambiguous that rows are being omitted. The
-filter kind is inferred from the field type:
+without configuration. While any filter is active, a bar of clearable chips shows above the
+table and the footer reports `12 of 340 items`, so it is never ambiguous that rows are being
+omitted. The filter kind is inferred from the field type:
 
 | Field type                    | Filter kind                                                 |
 | ----------------------------- | ----------------------------------------------------------- |
