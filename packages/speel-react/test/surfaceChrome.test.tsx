@@ -315,11 +315,13 @@ describe("a content surface without actions has no footer", () => {
       ...fakeAdapter,
       Dialog: (p: DialogProps) => {
         footers.push(p.footer);
-        return fakeAdapter.Dialog!(p);
+        const D = fakeAdapter.Dialog!;
+        return <D {...p} />;
       },
       Drawer: (p: DrawerProps) => {
         footers.push(p.footer);
-        return fakeAdapter.Drawer!(p);
+        const D = fakeAdapter.Drawer!;
+        return <D {...p} />;
       },
     };
     return { ui, footers };
