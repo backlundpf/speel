@@ -2,7 +2,12 @@
 // permission state of every securable a customer needs, applied through identity's reconcile
 // engine. Desired states come from accessModel; this module reads what SharePoint holds,
 // compares, and converges. Running it twice changes nothing the second time.
-import { SHARED_VIEWS_LIST, type DbSet, type Principal } from "@speel/core";
+import {
+  EntityState,
+  SHARED_VIEWS_LIST,
+  type DbSet,
+  type Principal,
+} from "@speel/core";
 import {
   GroupOwnerNotSetException,
   USER_SETTINGS_LIST,
@@ -24,7 +29,7 @@ import {
   type SpeelIdentity,
 } from "@speel/identity";
 import type { ProjectDashboardContext } from "../../speel/ProjectDashboardContext";
-import type { Customer } from "../../entities/Customer";
+import { Customer } from "../../entities/Customer";
 import type { Project } from "../../entities/Project";
 import type { ProjectStatus } from "../../entities/ProjectStatus";
 import {
@@ -416,14 +421,38 @@ async function ensureGroupAsync(
     }
   }
   const groupId = group.Id ?? null;
-  if (customer.GroupId !== groupId) {
-    // The tracked row is what saves; the caller's instance (maybe a copy) follows it.
-    const row = (await ctx.customers.findAsync(customer.Id ?? 0)) ?? customer;
-    row.GroupId = groupId;
-    await ctx.saveChangesAsync();
-    Object.assign(customer, { GroupId: groupId });
-  }
+  if (customer.GroupId !== groupId)
+    await storeGroupAsync(ctx, customer, groupId);
   return group;
+}
+
+/**
+ * Store the customer's group through a scope of its own, so nothing else pending on the
+ * shared context is saved with it. The context's own instance is re-read (it is stale
+ * otherwise, and would read as an edit), and the caller's instance — maybe a copy — follows.
+ */
+async function storeGroupAsync(
+  ctx: ProjectDashboardContext,
+  customer: Customer,
+  groupId: number | null,
+): Promise<void> {
+  const scope = ctx.createScope();
+  const row = await scope.customers.findAsync(customer.Id ?? 0);
+  if (!row) throw new Error("This customer no longer exists.");
+  row.GroupId = groupId;
+  await scope.saveChangesAsync();
+  ctx.changeTracker.detectChanges();
+  const held = ctx.changeTracker
+    .entries(Customer)
+    .find((e) => e.entity.Id === customer.Id);
+  if (held?.state === EntityState.Unchanged) {
+    try {
+      await held.reload();
+    } catch {
+      // Stored either way; the assignment below brings the instance up to date.
+    }
+  }
+  Object.assign(customer, { GroupId: groupId });
 }
 
 /** Create the customer's folder in every customer-visible list (idempotent). */

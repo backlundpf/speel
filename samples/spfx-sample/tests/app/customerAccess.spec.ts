@@ -242,6 +242,58 @@ test.describe("Customer access", () => {
     ).toEqual([]);
   });
 
+  test("setting up stores the customer's group on its own, and saves nothing else pending on the context", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    const r = await page.evaluate(async (id) => {
+      interface Entry {
+        entity: unknown;
+        state: string;
+      }
+      interface Set {
+        toArrayAsync(): Promise<{ Id: number; Title: string }[]>;
+        findAsync(id: number): Promise<Record<string, unknown> | null>;
+      }
+      interface Ctx {
+        programs: Set;
+        customers: Set;
+        createScope(): Ctx;
+        changeTracker: { detectChanges(): void; entries(): Entry[] };
+      }
+      const w = window as unknown as {
+        __ctx: Ctx;
+        __access: {
+          setUp(id: number): Promise<{ customer: { GroupId: number } }>;
+        };
+      };
+      const ctx = w.__ctx;
+      // Something else is pending on the shared context.
+      const program = (await ctx.programs.toArrayAsync())[0]!;
+      const was = program.Title;
+      program.Title = "Renamed, not saved";
+      const report = await w.__access.setUp(id);
+      const fresh = ctx.createScope();
+      ctx.changeTracker.detectChanges();
+      return {
+        group: report.customer.GroupId,
+        storedGroup: (await fresh.customers.findAsync(id))!.GroupId,
+        storedTitle: (await fresh.programs.findAsync(program.Id))!.Title,
+        was,
+        pending: ctx.changeTracker
+          .entries()
+          .filter((e) => ["Added", "Modified", "Deleted"].includes(e.state))
+          .map((e) =>
+            e.entity === program ? "the program" : "something else",
+          ),
+      };
+    }, FABRIKAM);
+    expect(r.group).toBeGreaterThan(0);
+    expect(r.storedGroup).toBe(r.group);
+    expect(r.storedTitle).toBe(r.was);
+    expect(r.pending).toEqual(["the program"]);
+  });
+
   test("setting up again stages nothing", async ({ page }) => {
     await openApp(page, "");
     await run(page, "setUp", FABRIKAM);
