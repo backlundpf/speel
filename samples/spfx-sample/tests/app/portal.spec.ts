@@ -147,6 +147,42 @@ test.describe("the customer portal", () => {
     await expect(editControls(page)).toHaveCount(0);
   });
 
+  test("the team's own figures never show: budget, repository, cost, billing, estimates", async ({
+    page,
+  }) => {
+    const internal =
+      /Budget|250,000|Repository|example\.com|Public|Estimate|Cost|4,000|Billable|Effort/;
+    await openApp(page, "?portal=1");
+    const list = projectsList(page);
+    await expect(
+      list.getByRole("link", { name: "Contoso portal site" }),
+    ).toBeVisible();
+    await expect(
+      list.getByRole("columnheader", { name: /Budget/ }),
+    ).toHaveCount(0);
+    await expect(list).not.toContainText("250,000");
+    await list.getByRole("link", { name: "Contoso portal site" }).click();
+    // Overview's Details card.
+    await expect(panel(page)).toContainText("Avery Park");
+    await expect(panel(page)).not.toContainText(internal);
+    // A task's view and the task list.
+    await tab(page, "Tasks").click();
+    await page
+      .getByRole("button", { name: "Build the portal", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Build the portal" });
+    await expect(dialog).toContainText("Pages, navigation and search");
+    await expect(dialog).not.toContainText(internal);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole("button", { name: "List" }).click();
+    const tasks = page.locator('[data-feature="tasks.list"]');
+    await expect(tasks).toContainText("Build the portal");
+    await expect(
+      tasks.getByRole("columnheader", { name: /Estimate/ }),
+    ).toHaveCount(0);
+  });
+
   test("Files lists the file, opening it in SharePoint, under its folder", async ({
     page,
   }) => {
@@ -236,12 +272,20 @@ test.describe("the customer portal", () => {
       `?portal=1&project=${id}&tab=risks`,
       `?portal=1&view=risks&project=${id}`,
     ]) {
+      await openApp(page, "?portal=1");
+      const before = await page.evaluate(() => history.length);
       await openApp(page, search);
       await expect(
         projectsList(page).getByRole("link", { name: "Contoso portal site" }),
         search,
       ).toBeVisible();
       await expect(sections(page)).toHaveCount(0);
+      // The address bar is corrected in place: no team-only place left in it, no extra
+      // Back step to land on it again.
+      await expect(page).not.toHaveURL(/tab=|view=|project=/);
+      expect(await page.evaluate(() => history.length), search).toBe(
+        before + 1,
+      );
       expect(await portalProject(page)).toBe(id);
       expect(await refused(page), search).toEqual([]);
     }

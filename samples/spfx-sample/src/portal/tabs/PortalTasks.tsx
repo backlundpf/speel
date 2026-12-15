@@ -14,6 +14,7 @@ import { StatusPill } from "../../app/shared/StatusPill";
 import { TaskBoardView } from "../../app/shared/tasks/TaskBoardView";
 import { TaskListView } from "../../app/shared/tasks/TaskListView";
 import { TaskView } from "../../app/shared/tasks/TaskView";
+import { TEAM_ONLY_FIELDS } from "../teamOnlyFields";
 
 type Layout = "board" | "list";
 
@@ -101,6 +102,7 @@ export const PortalTasks: React.FC<{ project: Project }> = ({ project }) => {
           onOpen={setOpen}
           rowActions={{ onView: setOpen }}
           emptyMessage="No tasks yet."
+          omitFields={TEAM_ONLY_FIELDS}
         />
       ) : (
         <>
@@ -131,7 +133,7 @@ export const PortalTasks: React.FC<{ project: Project }> = ({ project }) => {
             <div className="pt-panel-head">
               <StatusPill status={open.Status} />
             </div>
-            <TaskView task={open} />
+            <TaskView task={open} omitFields={TEAM_ONLY_FIELDS} />
           </div>
         )}
       </SpeelPanel>

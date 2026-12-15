@@ -116,7 +116,9 @@ export interface EntityFormOptions {
    * `exclude`). A view form loads only the navigations it shows, so it never reads a
    * relationship nothing on screen needs (one in a list the user may not be allowed to
    * read). Create and edit forms load every navigation regardless, so a save never clears
-   * one the form did not show.
+   * one the form did not show. Navigations load once, on mount: a form that switches from
+   * view to edit must remount (key it by mode, as SpeelForm and showForm do), and a field's
+   * `render` or predicate reading a navigation the view does not show sees it unloaded.
    */
   shown?: { fields?: readonly string[]; exclude?: readonly string[] };
   /**
@@ -200,11 +202,11 @@ export function shownBy(props: {
   exclude?: readonly string[] | undefined;
   sections?: readonly { fields: readonly string[] }[] | undefined;
 }): NonNullable<EntityFormOptions["shown"]> {
-  const fields = props.sections
-    ? props.sections.flatMap((s) => s.fields)
-    : props.fields;
+  // A body with sections shows exactly their fields; it ignores `fields` and `exclude`.
+  if (props.sections)
+    return { fields: props.sections.flatMap((s) => s.fields) };
   return {
-    ...(fields !== undefined ? { fields } : {}),
+    ...(props.fields !== undefined ? { fields: props.fields } : {}),
     ...(props.exclude !== undefined ? { exclude: props.exclude } : {}),
   };
 }

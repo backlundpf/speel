@@ -8,3 +8,8 @@ comments' list — which fails for a user who cannot read that list. Edit and cr
 and document forms, still load every navigation, so a save never clears one they did not
 show. `EntityFormOptions.shown` carries what a form shows, for custom forms built on
 `useEntityForm`.
+
+If a view form's field `render`, `isVisible` or `isEnabled` reads another navigation through
+`ctx.values`, show that navigation in the form (or load it yourself): a view form no longer
+loads navigations it does not show. A custom form on `useEntityForm` that switches from view
+to edit must remount, as `SpeelForm` and `showForm` do.

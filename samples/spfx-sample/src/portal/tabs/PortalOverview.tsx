@@ -7,6 +7,7 @@ import { errMsg } from "../../app/shared/errors";
 import { OverviewCards } from "../../app/shared/overview/OverviewCards";
 import { latestSubmitted } from "../../app/status/reportedHealth";
 import type { PortalStatuses } from "../PortalWorkspace";
+import { TEAM_ONLY_FIELDS } from "../teamOnlyFields";
 
 /** A project at a glance, for its customer: no risks. */
 export const PortalOverview: React.FC<{
@@ -63,6 +64,7 @@ export const PortalOverview: React.FC<{
             : latestSubmitted(statuses)
       }
       onOpenStatus={() => onOpen("status")}
+      omitFields={TEAM_ONLY_FIELDS}
       onOpenTasks={() => onOpen("tasks")}
     />
   );

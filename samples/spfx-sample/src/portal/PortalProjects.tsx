@@ -6,6 +6,7 @@ import { ProjectsTable } from "../app/shared/ProjectsTable";
 import { errMsg } from "../app/shared/errors";
 import { usePortalRoute } from "./usePortalRoute";
 import { reportedOnly } from "./queries";
+import { TEAM_ONLY_FIELDS } from "./teamOnlyFields";
 
 /** Each project's reported statuses by project id, for Health; null until loaded. */
 function useReportedStatuses(): ReadonlyMap<number, ProjectStatus[]> | null {
@@ -52,6 +53,7 @@ export const PortalProjects: React.FC = () => {
       query={(s) => s.where((p) => p.CustomerId.isNotNull())}
       onOpen={(p: Project) => navigate({ project: p.Id ?? 0, tab: undefined })}
       emptyMessage="No projects to show — try another view."
+      omitFields={TEAM_ONLY_FIELDS}
     />
   );
 };

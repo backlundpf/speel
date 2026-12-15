@@ -815,6 +815,10 @@ async function withPortalData(): Promise<void> {
     CustomerId: contoso,
     OwnerId: 7,
     DueDate: inDays(60),
+    // The team's own figures: the portal never shows them.
+    Budget: 250000,
+    RepoUrl: { Url: "https://example.com/contoso-portal", Description: "Repo" },
+    IsPublic: false,
     __folder: at("Projects"),
   });
   const task = (row: Record<string, unknown>) =>
@@ -830,6 +834,9 @@ async function withPortalData(): Promise<void> {
     AssignedToId: 7,
     DueDate: inDays(20),
     Details: "<p>Pages, navigation and search</p>",
+    EstimateHours: 40,
+    IsBillable: true,
+    Cost: 4000,
   });
   task({ Title: "Approve the design", Status: "To Do", DueDate: inDays(9) });
   provider.seedRow(milestones, {

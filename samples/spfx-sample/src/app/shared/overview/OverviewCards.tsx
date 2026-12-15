@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withoutFields } from "../omitFields";
 import { SpeelForm, useSpeelUI } from "@speel/react";
 import type { Project } from "../../../entities/Project";
 import type { ProjectStatus } from "../../../entities/ProjectStatus";
@@ -44,8 +45,13 @@ export const DetailsCard: React.FC<{
   project: Project;
   /** Bumped when the project is saved elsewhere, so Details re-reads it. */
   version: number;
-}> = ({ project, version }) => {
-  const details = filledFields(project, DETAIL_FIELDS);
+  /** Fields this host never shows. */
+  omitFields?: readonly string[];
+}> = ({ project, version, omitFields }) => {
+  const details = filledFields(
+    project,
+    withoutFields(DETAIL_FIELDS, omitFields),
+  );
   return (
     <Card title="Details">
       {details.length > 0 ? (
@@ -213,6 +219,8 @@ export const OverviewCards: React.FC<{
   onOpenStatus: () => void;
   onOpenTasks: () => void;
   extra?: React.ReactNode;
+  /** Fields this host never shows, left out of Details. */
+  omitFields?: readonly string[];
 }> = ({
   project,
   version,
@@ -222,11 +230,16 @@ export const OverviewCards: React.FC<{
   onOpenStatus,
   onOpenTasks,
   extra,
+  omitFields,
 }) => (
   <div data-feature="workspace.overview" className="pt-grid2">
     <div className="pt-stack">
       <AboutCard project={project} />
-      <DetailsCard project={project} version={version} />
+      <DetailsCard
+        project={project}
+        version={version}
+        {...(omitFields ? { omitFields } : {})}
+      />
     </div>
     <div className="pt-stack">
       <LatestStatusCard latest={latest} onOpenStatus={onOpenStatus} />

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withoutFields } from "../omitFields";
 import {
   SpeelEntityTable,
   useSpeelUI,
@@ -24,6 +25,8 @@ export interface TaskListViewProps {
   viewsId?: string;
   emptyMessage: string;
   tableRef?: React.Ref<SpeelEntityTableHandle>;
+  /** Fields this host never shows: their columns are left out (and so out of exports). */
+  omitFields?: readonly string[];
 }
 
 /** Saved views a task table starts with. */
@@ -53,6 +56,7 @@ const TaskTable: React.FC<TaskListViewProps & { views?: TableViews }> = ({
   rowActions,
   emptyMessage,
   tableRef,
+  omitFields,
   views,
 }) => {
   const ui = useSpeelUI();
@@ -81,33 +85,40 @@ const TaskTable: React.FC<TaskListViewProps & { views?: TableViews }> = ({
         }
         search={{ placeholder: "Search tasks" }}
         exportXlsx={{ fileNamePrefix: "tasks" }}
-        columns={(t) => [
-          t.Title.with({
-            render: (r) => (
-              <ui.Link
-                text={r.Title?.trim() || "(Untitled task)"}
-                onClick={() => onOpen(r)}
-              />
-            ),
-          }),
-          t.Status.with({ render: (r) => <StatusPill status={r.Status} /> }),
-          t.AssignedTo.with({
-            render: (r) => <PersonaName person={r.AssignedTo} />,
-          }),
-          t.DueDate,
-          {
-            key: "due",
-            header: "Due",
-            render: (r) => (
-              <HealthBadge
-                health={dueState(r.DueDate, r.Status === "Done", today)}
-              />
-            ),
-            exportValue: (r) =>
-              HEALTH_LABEL[dueState(r.DueDate, r.Status === "Done", today)],
-          },
-          t.EstimateHours.with({ align: "end" }),
-        ]}
+        columns={(t) =>
+          withoutFields(
+            [
+              t.Title.with({
+                render: (r) => (
+                  <ui.Link
+                    text={r.Title?.trim() || "(Untitled task)"}
+                    onClick={() => onOpen(r)}
+                  />
+                ),
+              }),
+              t.Status.with({
+                render: (r) => <StatusPill status={r.Status} />,
+              }),
+              t.AssignedTo.with({
+                render: (r) => <PersonaName person={r.AssignedTo} />,
+              }),
+              t.DueDate,
+              {
+                key: "due",
+                header: "Due",
+                render: (r) => (
+                  <HealthBadge
+                    health={dueState(r.DueDate, r.Status === "Done", today)}
+                  />
+                ),
+                exportValue: (r) =>
+                  HEALTH_LABEL[dueState(r.DueDate, r.Status === "Done", today)],
+              },
+              t.EstimateHours.with({ align: "end" }),
+            ],
+            omitFields,
+          )
+        }
         {...(rowActions ? { rowActions } : {})}
         emptyMessage={emptyMessage}
         loadingMessage="Loading tasks…"

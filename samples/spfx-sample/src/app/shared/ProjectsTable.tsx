@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withoutFields } from "./omitFields";
 import {
   SpeelEntityTable,
   useSpeelUI,
@@ -84,6 +85,8 @@ export interface ProjectsTableProps {
   onOpen: (p: Project) => void;
   emptyMessage: string;
   tableRef?: React.Ref<SpeelEntityTableHandle>;
+  /** Fields this host never shows: their columns are left out (and so out of exports). */
+  omitFields?: readonly string[];
 }
 
 /** Projects in saved views, each title opening its workspace: health, owner, dates. */
@@ -97,6 +100,7 @@ export const ProjectsTable: React.FC<ProjectsTableProps> = ({
   onOpen,
   emptyMessage,
   tableRef,
+  omitFields,
 }) => {
   const ui = useSpeelUI();
   const [{ g }, setGroup] = useUrlState({ g: urlString() });
@@ -162,49 +166,54 @@ export const ProjectsTable: React.FC<ProjectsTableProps> = ({
         {...(grouping !== "none"
           ? { groupBy: [...GROUPINGS[grouping].fields] }
           : {})}
-        columns={(p) => [
-          // The title opens the project's workspace. It is a real link to this page with
-          // ?project=<id>, so the link's own menu (or a middle click) opens it in a new tab.
-          p.Title.with({
-            render: (r) => (
-              <ui.Link
-                href={projectHref(idOf(r))}
-                // An empty title would leave the link with no text and no name.
-                text={r.Title?.trim() || "(Untitled project)"}
-                onClick={() => onOpen(r)}
-              />
-            ),
-          }),
-          p.Status.with({
-            render: (r) => <StatusPill status={r.Status} />,
-          }),
-          {
-            // The latest submitted status's RAG, else the schedule's health; nothing until
-            // the statuses load, so the schedule never flashes first.
-            key: "health",
-            header: "Health",
-            // Custom columns hold their width by default; these give way like text
-            // columns, so the default view fits a laptop's column.
-            shrink: 1,
-            render: (r) =>
-              statuses ? (
-                <ProjectHealthBadge view={healthOf(r)} today={today} />
-              ) : null,
-            // Nothing until the statuses load, as the cell shows.
-            exportValue: (r) =>
-              statuses ? healthText(healthOf(r), today) : "",
-            sortValue: (r) => healthRank(healthOf(r)),
-          },
-          ...extraColumns,
-          p.Owner.with({
-            render: (r) => <PersonaName person={r.Owner} />,
-          }),
-          p.Program,
-          p.DueDate,
-          p.Budget.with({ align: "end" }),
-          p.Priority,
-          p.Description.with({ wrap: true }),
-        ]}
+        columns={(p) =>
+          withoutFields(
+            [
+              // The title opens the project's workspace. It is a real link to this page with
+              // ?project=<id>, so the link's own menu (or a middle click) opens it in a new tab.
+              p.Title.with({
+                render: (r) => (
+                  <ui.Link
+                    href={projectHref(idOf(r))}
+                    // An empty title would leave the link with no text and no name.
+                    text={r.Title?.trim() || "(Untitled project)"}
+                    onClick={() => onOpen(r)}
+                  />
+                ),
+              }),
+              p.Status.with({
+                render: (r) => <StatusPill status={r.Status} />,
+              }),
+              {
+                // The latest submitted status's RAG, else the schedule's health; nothing until
+                // the statuses load, so the schedule never flashes first.
+                key: "health",
+                header: "Health",
+                // Custom columns hold their width by default; these give way like text
+                // columns, so the default view fits a laptop's column.
+                shrink: 1,
+                render: (r) =>
+                  statuses ? (
+                    <ProjectHealthBadge view={healthOf(r)} today={today} />
+                  ) : null,
+                // Nothing until the statuses load, as the cell shows.
+                exportValue: (r) =>
+                  statuses ? healthText(healthOf(r), today) : "",
+                sortValue: (r) => healthRank(healthOf(r)),
+              },
+              ...extraColumns,
+              p.Owner.with({
+                render: (r) => <PersonaName person={r.Owner} />,
+              }),
+              p.Program,
+              p.DueDate,
+              p.Budget.with({ align: "end" }),
+              p.Priority,
+              p.Description.with({ wrap: true }),
+            ],
+            omitFields,
+          )
+        }
         {...(rowActions ? { rowActions } : {})}
         emptyMessage={emptyMessage}
         loadingMessage="Loading projects…"
