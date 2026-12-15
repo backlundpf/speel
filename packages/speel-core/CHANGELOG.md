@@ -1,5 +1,15 @@
 # @speel/core
 
+## 0.1.0-beta.9
+
+### Minor Changes
+
+- 2f8a52a: `DbSet.getFolderIdAsync(path)` returns a folder's list-item id (or `null` when no folder is at that path), so a folder can be addressed wherever an item is taken — `itemIn(list, id)` permissions, for one. `IFileSystem` gains `getFolderIdAsync`; the PnPjs provider and the core fake implement it, and the provider conformance suite checks it. A third-party storage provider that implements `IFileSystem` must add `getFolderIdAsync`: until it does, `hasFileSystem` is false for it and every folder and file operation refuses it.
+
+### Patch Changes
+
+- c15249a: `ChangeTracker.hasChanges()` runs `detectChanges()` first, as EF Core's `HasChanges()` does: a plain property edit on a tracked entity now counts, and a reverted edit doesn't, without the caller detecting changes first. A save guarded by `if (ctx.changeTracker.hasChanges())` no longer skips a pending edit (#145).
+
 ## 0.1.0-beta.8
 
 ### Minor Changes
