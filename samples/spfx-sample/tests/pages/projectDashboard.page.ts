@@ -239,8 +239,13 @@ export class ProjectDashboardPage {
     await this.combobox(scope, label).click();
     await this.page.getByRole("option").first().click();
   }
-  /** Open the calendar and click a day-of-month (default 15, always in view). */
-  async pickDueDate(scope: Locator, day = "15"): Promise<void> {
+  /** Open the calendar and click a day-of-month (default mid-month, always in view). The
+   *  default is never today: Fluent's today cell sits under the focused grid cell, which
+   *  intercepts the click, so on the 15th it picks the 16th. */
+  async pickDueDate(
+    scope: Locator,
+    day = new Date().getDate() === 15 ? "16" : "15",
+  ): Promise<void> {
     await this.dateField(scope, "Due Date").click();
     await this.page
       .locator('button[class*="dayButton"]')
