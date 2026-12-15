@@ -132,7 +132,3 @@ when a throw suits the caller better.
 - [Providers](docs/providers.md) — read when implementing or swapping the storage contract
   (`IStorageProvider` plus the `IFileSystem`/`IChangeFeed` capabilities), or understanding how
   the core delegates I/O.
-
-## Reference app
-
-[`../../samples/spfx-sample`](../../samples/spfx-sample)

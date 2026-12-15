@@ -126,7 +126,3 @@ const openTasks = await ctx.tasks
   provider, writing person columns, or puzzling over `PrincipalType`.
 - [Schema provider](docs/schema.md) — read when wiring `useSharePointSchema` into
   a `Migrator` or understanding how FieldSpec kinds map to SharePoint columns.
-
-## Reference app
-
-[`../../samples/spfx-sample`](../../samples/spfx-sample)

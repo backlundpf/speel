@@ -212,7 +212,7 @@ now the trigger itself must. A skin of your own calls a function `trigger` (or u
 `usePopoverFocus().renderTrigger`). The item adds `@speel/react` and `lucide-react` but not
 `@speel/core` — install that and configure a `DbContext` for `SpeelProvider` yourself.
 
-**SPFx hosts: fluent-v8 is the zero-setup default; the shadcn skin is supported via the sidecar recipe.** The Fabric-singleton constraint forbids bundling a second _Fluent_ runtime — it does not forbid non-Fluent skins. Running the shadcn skin in a web part requires the React 17-compatible skin build, a Tailwind sidecar whose preflight is isolated in the lowest cascade layer (so SharePoint's unlayered styles override it and the shared page is left untouched), and the `speel-shadcn` wrapper class; follow the recipe in `samples/spfx-sample/README.md`.
+**SPFx hosts: fluent-v8 is the zero-setup default; the shadcn skin is supported via the sidecar recipe.** The Fabric-singleton constraint forbids bundling a second _Fluent_ runtime — it does not forbid non-Fluent skins. Running the shadcn skin in a web part requires the React 17-compatible skin build, a Tailwind sidecar whose preflight is isolated in the lowest cascade layer (so SharePoint's unlayered styles override it and the shared page is left untouched), and the `speel-shadcn` wrapper class; follow the recipe in [`registry/SPFX.md`](https://github.com/backlundpf/speel/blob/main/registry/SPFX.md).
 
 **A Json field's row frame is unskinned DOM, deliberately.** Each repeater row is a plain
 `<fieldset>` with a `<legend>`, not an adapter member; the fields inside it go through your

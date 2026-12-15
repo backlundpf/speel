@@ -6,7 +6,7 @@ import { FakeStorageProvider } from "../fakes/FakeStorageProvider.js";
 import type { IListHandle } from "../../../src/types.js";
 import { TestPrincipal as Principal } from "../fakes/testPrincipals.js";
 
-// Mirrors the spfx-sample shape: a multi-value Person field
+// A common SPFx shape: a multi-value Person field
 // (`Reviewers: Principal[]`) declared via hasMany(Principal).withMany(),
 // which produces a `self-fk-array` nav with a number[] FK (`ReviewersId`).
 class Project {

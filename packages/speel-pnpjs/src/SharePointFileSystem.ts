@@ -40,8 +40,8 @@ const NAME_TAKEN_CODE = "-2130245363";
 // "Folder already exists" is success, so ensureFoldersAsync stays idempotent.
 // Matched per $batch sub-response on SharePoint's language-neutral error code;
 // only a rejection that carries no parsable code falls back to the English text.
-// Any other error is that folder's requestFailed. Verified live 2026-11-12
-// (samples/spfx-sample/tests/ensureFolders.spec.ts).
+// Any other error is that folder's requestFailed. Verified live against SharePoint
+// 2026-11-12.
 // SharePoint answers a name taken by a FILE with the same code and text, so this
 // only says "name taken"; ensureFoldersAsync confirms each collision with a
 // Folder.Exists read before calling it success.

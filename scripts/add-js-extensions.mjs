@@ -28,7 +28,6 @@ const defaultRoots = [
   ...readdirSync(join(repo, "packages")).flatMap((p) =>
     ["src", "test"].map((d) => join(repo, "packages", p, d)),
   ),
-  join(repo, "samples/spfx-sample/src/migrations/index.ts"),
 ].filter((p) => existsSync(p));
 
 const roots = process.argv.length > 2 ? process.argv.slice(2) : defaultRoots;
