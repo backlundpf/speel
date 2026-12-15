@@ -1,3 +1,4 @@
+import type { SiteGroup } from "@speel/core";
 import type { IdentityOperation } from "./IdentityChangeQueue.js";
 
 export interface IdentityOperationFailure {
@@ -27,5 +28,25 @@ export class IdentitySaveException extends Error {
         failures.map((f) => f.error.message).join("; "),
     );
     this.name = "IdentitySaveException";
+  }
+}
+
+/**
+ * A group was created but its owner could not be set. The group EXISTS — `group` is it — so
+ * the create must not be retried (SharePoint refuses the title as taken); finish with
+ * `groups.setOwner(error.group, owner)`. `cause` is the owner step's own failure.
+ */
+export class GroupOwnerNotSetException extends Error {
+  readonly cause: unknown;
+  constructor(
+    readonly group: SiteGroup,
+    cause: unknown,
+  ) {
+    super(
+      `Group '${group.Title ?? group.Id}' was created, but its owner could not be set: ` +
+        (cause instanceof Error ? cause.message : String(cause)),
+    );
+    this.name = "GroupOwnerNotSetException";
+    this.cause = cause;
   }
 }

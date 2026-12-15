@@ -48,6 +48,9 @@ function makeFakeSp() {
       }),
       siteGroups: {
         getById: (id: number) => ({
+          setUserAsOwner: vi.fn(async (ownerId: number) => {
+            calls.push(`setUserAsOwner:${id}:${ownerId}`);
+          }),
           users: Object.assign(async () => {
             calls.push(`groupUsers:${id}`);
             return [{ Id: 7, Title: "Ada" }];
@@ -114,6 +117,12 @@ describe("SharePointIdentityProvider", () => {
       PrincipalType: 1,
     });
     expect(calls).toEqual(["ensureUser:i:0#.f|membership|new@x.com"]);
+  });
+
+  it("sets a group's owner by principal id", async () => {
+    const { provider, calls } = build();
+    await provider.setGroupOwnerAsync(40, 3);
+    expect(calls).toEqual(["setUserAsOwner:40:3"]);
   });
 
   it("reads a user's groups", async () => {

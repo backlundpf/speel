@@ -133,6 +133,12 @@ export interface IIdentityProvider {
   ): Promise<Record<string, unknown>>;
 
   /**
+   * Make `ownerPrincipalId` — a user or a group — the owner of site group `groupId`.
+   * Immediate, like `createGroupAsync`, which it follows when a group is created with an owner.
+   */
+  setGroupOwnerAsync(groupId: number, ownerPrincipalId: number): Promise<void>;
+
+  /**
    * The web's Owners, Members, and Visitors groups. Each may be absent: some templates never
    * create a visitor group, and an administrator can clear one. One call, because the caller
    * that wants any of them almost always wants the set.

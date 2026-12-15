@@ -212,6 +212,19 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   }
 
   /**
+   * SP.Group.SetUserAsOwner takes any principal id, a group's included — which is how a
+   * group comes to be owned by the site's Owners group rather than by whoever created it.
+   */
+  async setGroupOwnerAsync(
+    groupId: number,
+    ownerPrincipalId: number,
+  ): Promise<void> {
+    await this.sp.web.siteGroups
+      .getById(groupId)
+      .setUserAsOwner(ownerPrincipalId);
+  }
+
+  /**
    * The people picker, plus — when a Graph source is configured — a directory search that
    * finds a person by every word typed, in any order ("Smith, John", "Smi Jo"), or by the
    * start of their login or address. The picker's ranking comes first; directory hits it

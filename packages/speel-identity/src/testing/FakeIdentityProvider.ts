@@ -114,6 +114,8 @@ export class FakeIdentityProvider implements IIdentityProvider {
 
   createGroupAsync(title: string, description?: string): Promise<Rec> {
     this.calls.push(`createGroup:${title}`);
+    const failure = this.#takeFailure("createGroup");
+    if (failure) return Promise.reject(failure);
     const clash = [...this.#groups.values()].some((g) => g.Title === title);
     if (clash) {
       return Promise.reject(
@@ -125,6 +127,34 @@ export class FakeIdentityProvider implements IIdentityProvider {
     if (description !== undefined) rec.Description = description;
     this.#groups.set(id, rec);
     return Promise.resolve(rec);
+  }
+
+  readonly #failNext = new Map<string, Error>();
+
+  /**
+   * Make the next call of an immediate operation fail once with `error`. `op` is the `calls`
+   * prefix: `"setGroupOwner"`, `"createGroup"`.
+   */
+  failNext(op: string, error: Error = new Error(`${op} failed`)): void {
+    this.#failNext.set(op, error);
+  }
+
+  #takeFailure(op: string): Error | undefined {
+    const e = this.#failNext.get(op);
+    this.#failNext.delete(op);
+    return e;
+  }
+
+  setGroupOwnerAsync(groupId: number, ownerPrincipalId: number): Promise<void> {
+    this.calls.push(`setGroupOwner:${groupId}:${ownerPrincipalId}`);
+    const failure = this.#takeFailure("setGroupOwner");
+    if (failure) return Promise.reject(failure);
+    const group = this.#groups.get(groupId);
+    if (group === undefined) {
+      return Promise.reject(new Error(`No group with id ${groupId}.`));
+    }
+    group.OwnerId = ownerPrincipalId;
+    return Promise.resolve();
   }
 
   executeBatchAsync(

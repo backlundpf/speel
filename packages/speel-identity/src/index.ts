@@ -54,7 +54,7 @@ export { RoleManager } from "./RoleManager.js";
 export type { RoleUpdate } from "./RoleManager.js";
 export { IdentityChangeQueue } from "./IdentityChangeQueue.js";
 export type { IdentityOperation } from "./IdentityChangeQueue.js";
-export { IdentitySaveException } from "./errors.js";
+export { GroupOwnerNotSetException, IdentitySaveException } from "./errors.js";
 export type { IdentityOperationFailure, IdentitySaveResult } from "./errors.js";
 export type { PermissionKind } from "./PermissionKind.js";
 export { item, itemIn, list, resourceKey, web } from "./resources.js";

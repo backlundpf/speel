@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { InvalidOperationException } from "@speel/core";
+import { GroupOwnerNotSetException } from "../src/index.js";
 import { SiteGroup } from "@speel/core";
 import {
   build,
@@ -323,5 +324,56 @@ describe("GroupManager — owner and membership flag come from siteGroups", () =
 
     expect(created.Title).toBe("New Auditors");
     expect(h.ids.calls).toContain("createGroup:New Auditors");
+  });
+});
+
+describe("GroupManager owners", () => {
+  it("create with an owner sets it before returning", async () => {
+    const h = build();
+    seedGroup(h, { Id: 4, Title: "Owners" });
+
+    const created = await h.identity.groups.create("X", { owner: "Owners" });
+
+    expect(created.Title).toBe("X");
+    expect(h.ids.calls.slice(-2)).toEqual([
+      "createGroup:X",
+      `setGroupOwner:${created.Id}:4`,
+    ]);
+    expect(created.OwnerId).toBe(4);
+  });
+
+  it("create without an owner leaves the creator owning it", async () => {
+    const h = build();
+    await h.identity.groups.create("X");
+    expect(h.ids.calls.some((c) => c.startsWith("setGroupOwner"))).toBe(false);
+  });
+
+  it("an owner failure after the group exists rejects with the group, not as uncreated", async () => {
+    const h = build();
+    seedGroup(h, { Id: 4, Title: "Owners" });
+    h.ids.failNext("setGroupOwner", new Error("owner refused"));
+
+    const err = await h.identity.groups
+      .create("X", { owner: 4 })
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(GroupOwnerNotSetException);
+    const e = err as GroupOwnerNotSetException;
+    expect(e.group.Title).toBe("X");
+    expect((e.cause as Error).message).toBe("owner refused");
+    // The group exists: setOwner can finish the job, and create would clash.
+    await h.identity.groups.setOwner(e.group, 4);
+    expect(h.ids.calls).toContain(`setGroupOwner:${e.group.Id}:4`);
+    await expect(h.identity.groups.create("X")).rejects.toThrow(/X/);
+  });
+
+  it("setOwner calls the provider once, immediately", async () => {
+    const h = build();
+    seedGroup(h, { Id: 3, Title: "Auditors" });
+    await h.identity.groups.setOwner("Auditors", 7);
+    expect(h.ids.calls.filter((c) => c.startsWith("setGroupOwner"))).toEqual([
+      "setGroupOwner:3:7",
+    ]);
+    expect(h.identity.hasChanges).toBe(false);
   });
 });
