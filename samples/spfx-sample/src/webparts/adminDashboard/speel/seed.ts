@@ -14,6 +14,8 @@ import { ProjectStatus } from "../../../entities/ProjectStatus";
 import { RAG_VALUES } from "../../../entities/statusValues";
 import { addMonths, monthKey } from "../../../app/status/months";
 import { statusTitle } from "../../../app/status/statusRules";
+import { customerFolder } from "../../../app/access/accessModel";
+import { syncStatusPermissionsAsync } from "../../../app/access/customerAccess";
 
 // People-field slots (Owner / Reviewers), filled from the people in the site's
 // Members group in order (repeating when it has fewer than five), or the
@@ -28,11 +30,6 @@ const CUSTOMERS: { Title: string; ContactName: string }[] = [
   { Title: "Fabrikam", ContactName: "Ben Osei" },
   { Title: "Northwind", ContactName: "Cara Lindqvist" },
 ];
-const PROGRAM_CUSTOMER: Record<string, string> = {
-  Platform: "Contoso",
-  Mobile: "Fabrikam",
-  Data: "Northwind",
-};
 
 interface ProjectSeed {
   Title: string;
@@ -253,6 +250,114 @@ const RISK_SEEDS: {
 
 const inDays = (n: number): Date => new Date(Date.now() + n * 86_400_000);
 
+/**
+ * For each customer that is set up — it has a group, and its folders exist — its own program
+ * and one project, with a task, a milestone, last month's submitted status and this month's
+ * draft (made the team's alone), all in the customer's folders. A customer not set up is
+ * skipped: Admin's Customer access creates its folders. Idempotent by title.
+ */
+export async function seedCustomerProjectsAsync(
+  ctx: ProjectDashboardContext,
+  identity: SpeelIdentity,
+): Promise<{ seeded: string[]; skipped: string[] }> {
+  const seeded: string[] = [];
+  const skipped: string[] = [];
+  const thisMonth = monthKey(new Date());
+  for (const c of await ctx.customers.toArrayAsync()) {
+    const name = c.Title ?? `Customer ${c.Id}`;
+    const folder = customerFolder(c.Id ?? 0);
+    const ready =
+      (c.GroupId ?? 0) > 0 &&
+      (await ctx.projects.getFolderIdAsync(folder)) !== null;
+    if (!ready) {
+      skipped.push(name);
+      continue;
+    }
+    const at = { folder };
+    const programTitle = `${name} services`;
+    let program = await ctx.programs
+      .where((p) => p.Title.eq(programTitle))
+      .firstOrDefaultAsync();
+    if (!program) {
+      program = Object.assign(new Programs(), {
+        Title: programTitle,
+        CustomerId: c.Id ?? null,
+      });
+      ctx.programs.add(program, at);
+      await ctx.saveChangesAsync();
+    }
+    const projectTitle = `${name} rollout`;
+    if (await ctx.projects.where((p) => p.Title.eq(projectTitle)).anyAsync()) {
+      seeded.push(name);
+      continue;
+    }
+    const project = Object.assign(new Project(), {
+      Title: projectTitle,
+      Status: "Active",
+      Priority: "Medium",
+      Budget: 30000,
+      IsPublic: false,
+      StartDate: inDays(-30),
+      DueDate: inDays(60),
+      Objective: `Roll out the ${name} service, with ${name} reading along.`,
+      ProgramId: program.Id ?? null,
+      CustomerId: c.Id ?? null,
+    } satisfies Partial<Project>);
+    ctx.projects.add(project, at);
+    await ctx.saveChangesAsync();
+    const projectId = project.Id ?? null;
+    ctx.tasks.add(
+      Object.assign(new Tasks(), {
+        Title: "Agree scope",
+        Status: "In Progress" as TaskStatus,
+        DueDate: inDays(7),
+        ProjectId: projectId,
+      }),
+      at,
+    );
+    ctx.milestones.add(
+      Object.assign(new Milestone(), {
+        Title: "Go live",
+        Status: "Planned" as MilestoneStatus,
+        PlannedDate: inDays(45),
+        Significant: true,
+        ProjectId: projectId,
+      }),
+      at,
+    );
+    const lastMonth = addMonths(thisMonth, -1);
+    ctx.statuses.add(
+      Object.assign(new ProjectStatus(), {
+        Title: statusTitle(projectTitle, lastMonth),
+        Month: lastMonth,
+        State: "Submitted",
+        Rag: "Green",
+        PercentComplete: 20,
+        KeyUpdate: "Scope agreed with the customer",
+        ProjectId: projectId,
+      }),
+      at,
+    );
+    const draft = Object.assign(new ProjectStatus(), {
+      Title: statusTitle(projectTitle, thisMonth),
+      Month: thisMonth,
+      State: "Draft",
+      PercentComplete: 30,
+      ProjectId: projectId,
+    });
+    ctx.statuses.add(draft, at);
+    await ctx.saveChangesAsync();
+    if (
+      (await syncStatusPermissionsAsync(identity, draft, project)) === "failed"
+    )
+      console.warn(
+        `  ${projectTitle}: this month's draft could not be made the team's alone; run Customer access on Admin.`,
+      );
+    seeded.push(name);
+  }
+  return { seeded, skipped };
+}
+
 /** Idempotently create the named lookup rows (Programs/Tags) and return Title → Id. */
 async function ensureLookups<T extends { Id?: number; Title?: string | null }>(
   ctx: ProjectDashboardContext,
@@ -337,19 +442,17 @@ export function buildSeed(
       }
       if (customersAdded) await ctx.saveChangesAsync();
 
-      // 2c. Link each Program to its customer (idempotent: skip if already linked).
-      // Setting the nav is enough — relationship fixup derives CustomerId at save.
-      let linked = 0;
-      for (const prog of await ctx.programs
-        .expand((p) => p.Customer)
-        .toArrayAsync()) {
-        const want = prog.Title ? PROGRAM_CUSTOMER[prog.Title] : undefined;
-        if (!want || prog.Customer != null) continue;
-        prog.Customer = customerByTitle.get(want);
-        linked++;
-      }
-      if (linked) await ctx.saveChangesAsync();
-      console.log(`  linked ${linked} program(s) to customers.`);
+      // 2c. Each set-up customer's own program and project, in its folders.
+      const { seeded, skipped } = await seedCustomerProjectsAsync(
+        ctx,
+        identity,
+      );
+      if (seeded.length)
+        console.log(`  customer projects for: ${seeded.join(", ")}.`);
+      if (skipped.length)
+        console.log(
+          `  skipped ${skipped.join(", ")}: set up their access on Admin (Customer access) first.`,
+        );
 
       // 3. Projects (idempotent by Title).
       const existing = new Set(

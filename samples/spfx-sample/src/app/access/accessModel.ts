@@ -127,6 +127,14 @@ export const webDesired = (
 ): DesiredPermissions =>
   unique(withRoles(webGrants(web), team, [FULL_CONTROL]));
 
+/** A create form's placement for a project's record: its customer's folder, if it has one. */
+export function placement(project: { CustomerId?: number | null }): {
+  folder?: string;
+} {
+  const folder = folderFor(project);
+  return folder === undefined ? {} : { folder };
+}
+
 /** A file's folder as people read it, with the customer's own folder segment hidden. */
 export function relativeToCustomer(
   fileDirRef: string | null | undefined,

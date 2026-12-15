@@ -45,6 +45,14 @@ export function programFitsCustomer(values: Record<string, unknown>): boolean {
   return customerIdOf(program.Customer, program.CustomerId) === customer;
 }
 
+/** A customer project needs its customer set up (a group, so its folders exist); an
+ *  internal project, or a customer whose group is not loaded, passes. */
+export function customerIsSetUp(values: Record<string, unknown>): boolean {
+  const customer = values.Customer as { GroupId?: number | null } | null;
+  if (customer == null || customer.GroupId === undefined) return true;
+  return typeof customer.GroupId === "number" && customer.GroupId > 0;
+}
+
 // Object-valued choice options for Project.Category. The model value is the
 // whole option object; .hasCodec persists/loads the option `id`.
 const CATEGORY_OPTIONS: CategoryOption[] = [
@@ -140,9 +148,13 @@ export class ProjectDashboardContext extends IdentityDbContext {
         .hasColumnName("Notes0");
       // Surfaced FileDirRef → the document form shows a create-mode Folder input
       // whose value is consumed as the folder placement (never written as a column).
+      // SpeelDocument declares FileDirRef hidden and system-generated; both are lifted so
+      // the input shows and takes a value.
       b.property((e) => e.FileDirRef)
         .isText()
-        .hasDisplayName("Folder");
+        .hasDisplayName("Folder")
+        .isVisible()
+        .isReadOnly(false);
       b.hasOne(Project, (e) => e.Project).withMany();
     });
 
@@ -287,7 +299,14 @@ export class ProjectDashboardContext extends IdentityDbContext {
         .withMany()
         .hasForeignKey((e) => e.CustomerId)
         .hasDisplayName("Customer")
-        .isEnabled((c: FieldContext<Project>) => c.mode === "create");
+        .isEnabled((c: FieldContext<Project>) => c.mode === "create")
+        // A customer project lives in the customer's folders, which Admin creates.
+        .hasValidation(
+          (c: FieldContext<Project>) =>
+            c.mode !== "create" ||
+            customerIsSetUp(c.values as unknown as Record<string, unknown>),
+          "Set up this customer's access on Admin first.",
+        );
       // Demonstrates createsByDisplayField(): the stock exact-match-or-insert
       // creator, on a multi-value lookup — a typed Tag with no match is
       // inserted with just its display field and picked up immediately.

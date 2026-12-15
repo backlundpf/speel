@@ -11,7 +11,7 @@ import type { Project } from "../../entities/Project";
 import { ProjectArtifact } from "../../entities/ProjectArtifact";
 import { errMsg } from "../shared/errors";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
-import { relativeFolder } from "./folders";
+import { placement, relativeToCustomer } from "../access/accessModel";
 import { fileIconName } from "./fileType";
 
 /**
@@ -30,6 +30,9 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
   // Once rows have shown, a failed refresh keeps them and says so in a toast.
   const loaded = React.useRef(false);
   const projectId = project.Id ?? 0;
+  // A customer project's files sit under its customer's folder; people see the rest.
+  const shownFolder = (dir: string | null | undefined): string =>
+    relativeToCustomer(dir, "ProjectArtifacts", project.CustomerId);
 
   const alive = React.useRef(true);
   React.useEffect(
@@ -78,6 +81,7 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
       title: "Upload file",
       entity: draft,
       mode: "create",
+      ...placement(project),
     });
     if (action === "submit") {
       toast.success("File uploaded");
@@ -175,20 +179,18 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
                   ) : (
                     <span>—</span>
                   )}
-                  {relativeFolder(r.FileDirRef) && (
-                    <span className="pt-meta">
-                      {relativeFolder(r.FileDirRef)}
-                    </span>
+                  {shownFolder(r.FileDirRef) && (
+                    <span className="pt-meta">{shownFolder(r.FileDirRef)}</span>
                   )}
                 </span>
               ),
               // The folder reads as a muted path beside the name; files sort by it.
               exportValue: (r) =>
-                [relativeFolder(r.FileDirRef), r.FileLeafRef]
+                [shownFolder(r.FileDirRef), r.FileLeafRef]
                   .filter(Boolean)
                   .join("/"),
               sortValue: (r) =>
-                `${relativeFolder(r.FileDirRef)}/${r.FileLeafRef ?? ""}`,
+                `${shownFolder(r.FileDirRef)}/${r.FileLeafRef ?? ""}`,
               defaultWidth: 320,
               grow: 2,
               cellTitle: false,

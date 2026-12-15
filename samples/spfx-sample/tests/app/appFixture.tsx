@@ -29,6 +29,7 @@ import { fillColumn } from "@/app/shared/frame";
 import { addMonths, monthKey } from "@/app/status/months";
 import { statusTitle } from "@/app/status/statusRules";
 import { SitePagesContext } from "@/app/access/SitePagesContext";
+import { seedCustomerProjectsAsync } from "@/webparts/adminDashboard/speel/seed";
 import {
   checkCustomerAccessAsync,
   setUpAllAsync,
@@ -163,7 +164,10 @@ const programId = provider.seedRow(programs, { Title: "Northwind rollout" });
 const customers = title("Customers");
 const contoso = provider.seedRow(customers, { Title: "Contoso", GroupId: 60 });
 const fabrikam = provider.seedRow(customers, { Title: "Fabrikam" });
-provider.seedRow(programs, { Title: "Contoso portal", CustomerId: contoso });
+const contosoProgram = provider.seedRow(programs, {
+  Title: "Contoso portal",
+  CustomerId: contoso,
+});
 provider.seedRow(programs, { Title: "Fabrikam rollout", CustomerId: fabrikam });
 const base = { Priority: "Medium", ProgramId: programId };
 const intranet = provider.seedRow(projects, {
@@ -684,29 +688,78 @@ const section: React.CSSProperties = {
 const admin =
   new URLSearchParams(window.location.search).get("fixture") === "admin";
 
-ReactDOM.render(
-  admin ? (
-    <SpeelUIProvider ui={fluentV8Adapter}>
-      <ReportManagersSetup identity={identity} />
-      <CustomerAccessSetup
-        ctx={ctx}
-        identity={identity}
-        sitePages={sitePages}
-      />
-    </SpeelUIProvider>
-  ) : (
-    withShowcase(
-      <section style={section}>
-        {withIdentity ? (
-          <TrackerApp ctx={ctx} identity={identity} />
-        ) : (
-          <TrackerApp ctx={ctx} />
-        )}
-      </section>,
-    )
-  ),
-  mount,
-  () => {
-    document.body.dataset["ready"] = "1";
-  },
-);
+// `?customer=1`: Contoso's access is set up before the app renders, and it has a project in
+// its folder — "Contoso portal site", id 5 (the folder row took 4) — whose last month's status is a draft (the
+// team's alone). This month has none. window.__customer names the ids.
+async function withCustomerProject(): Promise<void> {
+  if (search.get("customer") !== "1") return;
+  await setUpCustomerAccessAsync(
+    ctx,
+    identity,
+    sitePages,
+    await customerById(contoso),
+  );
+  const project = provider.seedRow(projects, {
+    Title: "Contoso portal site",
+    Status: "Active",
+    Priority: "Medium",
+    ProgramId: contosoProgram,
+    CustomerId: contoso,
+    DueDate: inDays(60),
+    __folder: "/sites/dev/Projects/customer-1",
+  });
+  const M1 = addMonths(M, -1);
+  const draft = provider.seedRow(statuses, {
+    Title: statusTitle("Contoso portal site", M1),
+    Month: M1,
+    State: "Draft",
+    PercentComplete: 10,
+    ProjectId: project,
+    __folder: "/sites/dev/ProjectStatuses/customer-1",
+  });
+  provider.seedRow(title("ProjectArtifacts"), {
+    Title: "Contract",
+    FileLeafRef: "contract.docx",
+    FileDirRef: "/sites/dev/ProjectArtifacts/customer-1/Specs",
+    FileRef: "/sites/dev/ProjectArtifacts/customer-1/Specs/contract.docx",
+    ProjectId: project,
+    __folder: "/sites/dev/ProjectArtifacts/customer-1/Specs",
+  });
+  const row = await ctx.statuses.findAsync(draft);
+  const owner = await ctx.projects.findAsync(project);
+  await syncStatusPermissionsAsync(identity, row!, owner!);
+  Object.assign(window, { __customer: { project, draft } });
+}
+// The demo seed's customer part (Admin's window.pd.seed), over the fixture.
+Object.assign(window, {
+  __seedCustomers: () => seedCustomerProjectsAsync(ctx, identity),
+});
+
+const render = (): void =>
+  ReactDOM.render(
+    admin ? (
+      <SpeelUIProvider ui={fluentV8Adapter}>
+        <ReportManagersSetup identity={identity} />
+        <CustomerAccessSetup
+          ctx={ctx}
+          identity={identity}
+          sitePages={sitePages}
+        />
+      </SpeelUIProvider>
+    ) : (
+      withShowcase(
+        <section style={section}>
+          {withIdentity ? (
+            <TrackerApp ctx={ctx} identity={identity} />
+          ) : (
+            <TrackerApp ctx={ctx} />
+          )}
+        </section>,
+      )
+    ),
+    mount,
+    () => {
+      document.body.dataset["ready"] = "1";
+    },
+  );
+void withCustomerProject().then(render);
