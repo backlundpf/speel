@@ -16,8 +16,11 @@ test("the customer portal page opens on its projects", async ({ authPage }) => {
   await expect(
     authPage.getByRole("searchbox", { name: "Search", exact: true }),
   ).toBeVisible({ timeout: 60_000 });
-  // Nothing the portal shows can be changed from it.
+  // Nothing the portal shows can be changed from it. Inside the web part only: SharePoint's
+  // own page chrome has New and Edit buttons of its own.
   await expect(
-    authPage.getByRole("button", { name: /\b(New|Edit|Delete|Upload)\b/ }),
+    authPage
+      .locator(".pt-app")
+      .getByRole("button", { name: /\b(New|Edit|Delete|Upload)\b/ }),
   ).toHaveCount(0);
 });
