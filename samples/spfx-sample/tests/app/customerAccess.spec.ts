@@ -347,6 +347,50 @@ test.describe("Customer access", () => {
     ).toContain(`${groupId}:Read`);
   });
 
+  test("a folder whose re-read fails after its break is reported, and the others are set up", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    await page.evaluate(async () => {
+      const w = window as unknown as {
+        __ctx: { tasks: { ensureFolderAsync(p: string): Promise<string> } };
+      };
+      await w.__ctx.tasks.ensureFolderAsync("customer-2");
+    });
+    const tasks = await folderId(page, "tasks", "customer-2");
+    // The Tasks folder's second read — the one after its break — fails.
+    await page.evaluate((id) => {
+      const ids = (
+        window as unknown as {
+          __identityProvider: {
+            getSecurableAsync(r: Record<string, unknown>): Promise<unknown>;
+          };
+        }
+      ).__identityProvider;
+      const read = ids.getSecurableAsync.bind(ids);
+      let reads = 0;
+      ids.getSecurableAsync = (r) => {
+        if (r["kind"] === "item" && r["list"] === "Tasks" && r["id"] === id) {
+          reads += 1;
+          if (reads === 2) return Promise.reject(new Error("Throttled"));
+        }
+        return read(r);
+      };
+    }, tasks);
+
+    const r = await run(page, "setUp", FABRIKAM);
+    const groupId = r.customer.GroupId!;
+    expect(r.problems).toEqual([
+      "Tasks folder: its permissions could not be read again after its inheritance was broken (Throttled), so nothing more was granted on it.",
+    ]);
+    expect(drifted(r)).toEqual(["Tasks folder"]);
+    const milestones = await folderId(page, "milestones", "customer-2");
+    expect(
+      (await held(page, { kind: "item", list: "Milestones", id: milestones }))
+        .grants,
+    ).toContain(`${groupId}:Read`);
+  });
+
   test("a folder whose break is refused gets no customer grant, here or above it", async ({
     page,
   }) => {

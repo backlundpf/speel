@@ -81,6 +81,8 @@ interface Readout {
   snapshot: ISecurable | null;
   report: SecurableReport;
   plan: PlannedOperation[];
+  /** Why the securable's permissions could not be read (the report then says so). */
+  error?: string;
 }
 
 /** Who the layout names: the web's team and owners, the web's grants, every customer group. */
@@ -251,9 +253,22 @@ async function readAsync(
           plan: [],
         };
       }
-      const snapshot = await identity.permissions
-        .for(target.resource)
-        .securable();
+      let snapshot: ISecurable;
+      try {
+        snapshot = await identity.permissions.for(target.resource).securable();
+      } catch (e) {
+        // One unreadable securable is reported on its own; the others go on.
+        const error = errText(e);
+        return {
+          target,
+          snapshot: null,
+          report: missingReport(
+            `Its permissions could not be read (${error}).`,
+          ),
+          plan: [],
+          error,
+        };
+      }
       return {
         target,
         snapshot,
@@ -281,6 +296,13 @@ async function convergeAsync(
   problems: Problem[],
 ): Promise<void> {
   const safe = new Set([env.team.Id, env.owners.Id]);
+  for (const r of readouts) {
+    if (r.error !== undefined)
+      problems.push({
+        target: r.target,
+        message: `${r.target.name}: its permissions could not be read (${r.error}), so it was not set up.`,
+      });
+  }
   const drifted = readouts.filter(
     (r) => r.target.resource !== null && r.plan.length > 0,
   );
@@ -306,7 +328,12 @@ async function convergeAsync(
   );
   const second: { target: Target; plan: PlannedOperation[] }[] = [];
   for (const r of reread) {
-    if (r.snapshot?.HasUniqueRoleAssignments !== true) {
+    if (r.error !== undefined) {
+      problems.push({
+        target: r.target,
+        message: `${r.target.name}: its permissions could not be read again after its inheritance was broken (${r.error}), so nothing more was granted on it.`,
+      });
+    } else if (r.snapshot?.HasUniqueRoleAssignments !== true) {
       problems.push({
         target: r.target,
         message: `${r.target.name}: it still inherits its permissions, so nothing more was granted on it.`,
