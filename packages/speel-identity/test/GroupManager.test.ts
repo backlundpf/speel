@@ -367,6 +367,18 @@ describe("GroupManager owners", () => {
     await expect(h.identity.groups.create("X")).rejects.toThrow(/X/);
   });
 
+  it("a bad owner ref fails before anything is created", async () => {
+    const h = build();
+
+    const err = await h.identity.groups
+      .create("X", { owner: "No Such Group" })
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(GroupOwnerNotSetException);
+    expect(h.ids.calls.some((c) => c.startsWith("createGroup"))).toBe(false);
+  });
+
   it("setOwner calls the provider once, immediately", async () => {
     const h = build();
     seedGroup(h, { Id: 3, Title: "Auditors" });

@@ -106,8 +106,9 @@ export class GroupManager {
    * Not "ensure": a duplicate title is an error, not an idempotent no-op. SharePoint refuses
    * it, and a caller that wants friendlier handling should `get()` first.
    *
-   * `owner` (a user or a group) is set before this returns; omitted, the creator owns it. If
-   * the owner step fails, the group still exists, so this rejects with a
+   * `owner` (a user or a group) is resolved before the group is created, so a bad ref fails
+   * with nothing created; omitted, the creator owns it. If setting the owner then fails, the
+   * group still exists, so this rejects with a
    * {@link GroupOwnerNotSetException} carrying the group — finish with `setOwner`, never by
    * creating again.
    */
@@ -115,13 +116,17 @@ export class GroupManager {
     title: string,
     opts?: { description?: string; owner?: PrincipalRef },
   ): Promise<SiteGroup> {
+    // Resolve the owner first: a bad ref then fails with nothing created.
+    const ownerId =
+      opts?.owner === undefined
+        ? undefined
+        : await this.resolver.principalId(opts.owner);
     const rec = await this.provider.createGroupAsync(title, opts?.description);
     // The group exists from here on: a failed follow-up must not report the create as
     // failed (a retry would hit "name taken").
     let ownerError: { error: unknown } | undefined;
-    if (opts?.owner !== undefined) {
+    if (ownerId !== undefined) {
       try {
-        const ownerId = await this.resolver.principalId(opts.owner);
         await this.provider.setGroupOwnerAsync(rec.Id as number, ownerId);
       } catch (error: unknown) {
         ownerError = { error };

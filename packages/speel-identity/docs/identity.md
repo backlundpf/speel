@@ -127,7 +127,8 @@ stage — `saveChangesAsync` reports a tally rather than entities, and the reaso
 group is to reference the thing you just made. A duplicate title is an error, not an idempotent
 no-op; `get()` first if you want to handle that yourself. `create(title, { owner })` sets the
 owner — a user or a group, such as the site's Owners — before returning; `groups.setOwner(group,
-owner)` does it later. If the owner step fails after the group exists, `create` rejects with
+owner)` does it later. An owner that does not resolve fails before anything is created. If
+setting the owner fails after the group exists, `create` rejects with
 `GroupOwnerNotSetException`, whose `group` is the created group: finish with `setOwner`, since
 creating again would hit "name taken".
 
