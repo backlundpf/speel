@@ -68,6 +68,11 @@ interface Target {
   desired: DesiredPermissions;
   /** Why `resource` is null. */
   missing?: string;
+  /**
+   * Only ever granted on, never revoked from, broken or reset — the web. One that inherits
+   * from its parent is not touched at all.
+   */
+  grantOnly?: boolean;
 }
 
 /** Something converging a target could not do. */
@@ -92,6 +97,9 @@ interface Env {
   web: RoleAssignment[];
   groups: Principal[];
 }
+
+const WEB_INHERITS =
+  "This site inherits its permissions from its parent site; give the team Full Control there.";
 
 const errText = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
@@ -224,8 +232,9 @@ async function sharedTargets(
     {
       name: "Site (team access)",
       resource: web(),
-      // Grant-only: env.web is what the web holds plus the team's Full Control.
+      // env.web is what the web holds plus the team's Full Control; the apply grants only.
       desired: { inherits: false, assignments: env.web },
+      grantOnly: true,
     },
   ];
 }
@@ -303,9 +312,17 @@ async function convergeAsync(
         message: `${r.target.name}: its permissions could not be read (${r.error}), so it was not set up.`,
       });
   }
-  const drifted = readouts.filter(
-    (r) => r.target.resource !== null && r.plan.length > 0,
-  );
+  const drifted = readouts.flatMap((r): Readout[] => {
+    if (r.snapshot === null || r.plan.length === 0) return [];
+    if (!r.target.grantOnly) return [r];
+    // Breaking an inheriting web's inheritance would cut it off from its parent site.
+    if (r.snapshot.HasUniqueRoleAssignments !== true) {
+      problems.push({ target: r.target, message: WEB_INHERITS });
+      return [];
+    }
+    const plan = r.plan.filter((op) => op.kind === "grant");
+    return plan.length > 0 ? [{ ...r, plan }] : [];
+  });
   const breaks = (r: Readout): boolean =>
     r.plan.some((op) => op.kind === "break");
   const breaking = drifted.filter(breaks);

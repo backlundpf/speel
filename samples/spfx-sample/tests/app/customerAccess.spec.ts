@@ -391,6 +391,78 @@ test.describe("Customer access", () => {
     ).toContain(`${groupId}:Read`);
   });
 
+  test("a site that inherits from its parent is left alone, and set up says where to grant the team", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    await page.evaluate(() => {
+      const g = (Id: number, Title: string) => ({
+        Id,
+        Title,
+        PrincipalType: 8,
+      });
+      (
+        window as unknown as {
+          __identityProvider: {
+            seedResourceSecurable(r: unknown, s: unknown): void;
+          };
+        }
+      ).__identityProvider.seedResourceSecurable(
+        { kind: "web" },
+        {
+          unique: false,
+          assignments: [
+            { member: g(3, "Tracker Owners"), roles: ["Full Control"] },
+            { member: g(5, "Tracker Members"), roles: ["Edit"] },
+            { member: g(4, "Tracker Visitors"), roles: ["Read"] },
+          ],
+        },
+      );
+    });
+    const r = await run(page, "setUp", FABRIKAM);
+    expect(r.problems).toEqual([
+      "This site inherits its permissions from its parent site; give the team Full Control there.",
+    ]);
+    expect(
+      (await calls(page)).filter((c) =>
+        /^(addRole|removeRole|breakInheritance|resetInheritance):web:/.test(c),
+      ),
+    ).toEqual([]);
+  });
+
+  test("the site's team grant never revokes: a grant made on the site while set up runs stays", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    // The site's first read (the one desired states are built from) has no Visitors; by the
+    // time the site is compared, Visitors hold Read on it.
+    await page.evaluate(() => {
+      type Snap = { RoleAssignments: { Member: { Id: number } }[] };
+      const ids = (
+        window as unknown as {
+          __identityProvider: {
+            getSecurableAsync(r: Record<string, unknown>): Promise<Snap>;
+          };
+        }
+      ).__identityProvider;
+      const read = ids.getSecurableAsync.bind(ids);
+      let first = true;
+      ids.getSecurableAsync = async (r) => {
+        const s = await read(r);
+        if (r["kind"] !== "web" || !first) return s;
+        first = false;
+        return {
+          ...s,
+          RoleAssignments: s.RoleAssignments.filter((a) => a.Member.Id !== 4),
+        };
+      };
+    });
+    await run(page, "setUp", FABRIKAM);
+    const made = await calls(page);
+    expect(made.filter((c) => c.startsWith("removeRole:web:"))).toEqual([]);
+    expect(made).toContain("addRole:web:5:1073741829");
+  });
+
   test("a folder whose break is refused gets no customer grant, here or above it", async ({
     page,
   }) => {
