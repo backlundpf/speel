@@ -7,7 +7,11 @@ import { SharePointIdentityProvider } from "../src/identity/SharePointIdentityPr
 function makeFakeSp() {
   const calls: string[] = [];
 
-  const securable = (scope: string) => ({
+  const securable = (scope: string): Record<string, unknown> => ({
+    // PnP's `using` adds behaviors and returns the same queryable (reads add no-store).
+    using(): unknown {
+      return this;
+    },
     getCurrentUserEffectivePermissions: async () => {
       calls.push(`effectiveCurrent:${scope}`);
       return { High: 0, Low: 2 };

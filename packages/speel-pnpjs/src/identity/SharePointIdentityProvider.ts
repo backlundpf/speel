@@ -11,6 +11,7 @@ import "@pnp/sp/site-users/web.js";
 import "@pnp/sp/site-groups/web.js";
 import "@pnp/sp/profiles/index.js";
 import type { SPFI } from "@pnp/sp";
+import type { Queryable } from "@pnp/queryable";
 import type {
   IBasePermissions,
   IRoleDefinitionInfo,
@@ -272,6 +273,16 @@ export class SharePointIdentityProvider implements IIdentityProvider {
    * on top of this. The security selector import above is what puts those methods there.
    * Takes the SPFI to build against, because a batched scope is a different instance.
    */
+  /**
+   * A securable for READING permission state: never from the HTTP cache. PnP sends GETs with
+   * `cache: "no-cache"`, so the browser revalidates by ETag — and an item's or list's ETag
+   * tracks its content version, which a permission change does not bump. SharePoint answers
+   * 304 and the browser serves the state from before the change.
+   */
+  #fresh(resource: ResolvedResource) {
+    return this.#securable(this.sp, resource).using(NoStore());
+  }
+
   #securable(sp: SPFI, resource: ResolvedResource) {
     switch (resource.kind) {
       case "web":
@@ -360,7 +371,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     resource: ResolvedResource,
     loginName?: string,
   ): Promise<BasePermissions> {
-    const securable = this.#securable(this.sp, resource);
+    const securable = this.#fresh(resource);
     const mask =
       loginName === undefined
         ? await securable.getCurrentUserEffectivePermissions()
@@ -375,7 +386,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   }
 
   async getRoleAssignmentsAsync(resource: ResolvedResource): Promise<Rec[]> {
-    return await this.#securable(this.sp, resource).roleAssignments.expand(
+    return await this.#fresh(resource).roleAssignments.expand(
       "Member",
       "RoleDefinitionBindings",
     )();
@@ -387,7 +398,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
    * shape identity's materializer already reads.
    */
   async getSecurableAsync(resource: ResolvedResource): Promise<Rec> {
-    const rec: unknown = await this.#securable(this.sp, resource)
+    const rec: unknown = await this.#fresh(resource)
       .select(
         "HasUniqueRoleAssignments",
         "RoleAssignments/Member",
@@ -399,4 +410,15 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       )();
     return { ...(rec as Rec) };
   }
+}
+
+/** A request that neither reads nor writes the browser's HTTP cache. */
+function NoStore() {
+  return (instance: Queryable): Queryable => {
+    instance.on.pre(async function (url, init, result) {
+      init.cache = "no-store";
+      return [url, init, result];
+    });
+    return instance;
+  };
 }
