@@ -49,6 +49,13 @@ async function openPortalProject(page: Page, search = "?portal=1") {
 test.describe("the customer portal", () => {
   test("lists only the customer's projects", async ({ page }) => {
     await openApp(page, "?portal=1");
+    // What the live smoke (tests/portalSmoke.spec.ts) looks for.
+    await expect(
+      page.getByRole("heading", { name: "Customer Portal", level: 2 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("searchbox", { name: "Search", exact: true }),
+    ).toBeVisible();
     const list = projectsList(page);
     await expect(
       list.getByRole("link", { name: "Contoso portal site" }),

@@ -37,10 +37,10 @@ Four layers:
   `page.waitForEvent("popup")`. No tenant, no serve. Run: `npm run test:app` (builds the Tailwind CSS first); also the last step of
   the root `npm run verify`.
 - **E2E** (`tests/*.spec.ts`) — opens one of the web part pages under `SP_BASE_URL`
-  (`SitePages/AdminDashboard.aspx`, `ProjectDashboard.aspx` — the tracker app — and
-  `Lab.aspx`; each page hosts its web part), scripts the Microsoft login (password + TOTP),
+  (`SitePages/AdminDashboard.aspx`, `ProjectDashboard.aspx` — the tracker app —,
+  `CustomerPortal.aspx` — the customer portal — and `Lab.aspx`; each page hosts its web part), scripts the Microsoft login (password + TOTP),
   and drives the web part against the live tenant. A spec picks its page with
-  `dashboard.open("admin" | "project" | "lab")`. The Lab page hosts the Lab web part (the demo
+  `dashboard.open("admin" | "project" | "lab" | "portal")`. The Lab page hosts the Lab web part (the demo
   and regression panels that are not tracker features) and renders in either skin:
   `dashboard.open("lab", { skin: "shadcn" })` deep-links the shadcn one (`?skin=shadcn`).
   **The Lab page must exist** — add `Lab.aspx` under `SitePages` with the "Speel Lab" web part

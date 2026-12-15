@@ -75,7 +75,7 @@ export default defineConfig({
       testMatch:
         // Top-level files only: tests/app/risks.spec.ts, status.spec.ts, reports.spec.ts and
         // customerAccess.spec.ts are the offline app's.
-        /tests\/[^/]*(smoke|fieldDemo|surfaces|ensureFolders|fixWave|modalSizing|risks|status|reports|customerAccess)\.spec\.ts$/,
+        /tests\/[^/]*(smoke|portalSmoke|fieldDemo|surfaces|ensureFolders|fixWave|modalSizing|risks|status|reports|customerAccess)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
