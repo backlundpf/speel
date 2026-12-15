@@ -8,11 +8,8 @@ import { useAppRoute } from "../useAppRoute";
 import { PROJECT_SECTIONS } from "../projects/projectForm";
 import { deleteProjectAsync } from "../projects/deleteProject";
 import { errMsg } from "../shared/errors";
-import { hrefWith, projectLink } from "../shared/href";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
-import { StatusPill } from "../shared/StatusPill";
-import { PersonaName } from "../shared/PersonaName";
-import { shortDate } from "../shared/dates";
+import { WorkspaceHeader, useCopyProjectLink } from "../shared/WorkspaceHeader";
 import { OverviewTab } from "./OverviewTab";
 import { TasksTab } from "./tasks/TasksTab";
 import { MilestonesTab } from "./MilestonesTab";
@@ -21,19 +18,8 @@ import { RisksTab } from "./RisksTab";
 import { StatusTab } from "./StatusTab";
 import { useProjectStatuses } from "../status/useProjectStatuses";
 import { healthView, latestSubmitted } from "../status/reportedHealth";
-import { ProjectHealthBadge } from "../status/ProjectHealthBadge";
 
 const PANEL_ID = "pt-section-panel";
-
-/** One of the header's facts: a muted label, then its value. */
-const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({
-  label,
-  children,
-}) => (
-  <li>
-    <span className="pt-fact-label">{label}</span> {children}
-  </li>
-);
 
 /** One project: its header, its sections, and the open section. */
 export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
@@ -50,6 +36,7 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   const [version, setVersion] = React.useState(0);
   // Loaded once for the workspace: the header's health, the Overview and the Status tab.
   const statuses = useProjectStatuses(projectId);
+  const copyLink = useCopyProjectLink(projectId);
 
   // A link to a project that is gone (or cannot load) lands on the portfolio, and the bad
   // link is replaced rather than left one Back step away.
@@ -82,8 +69,6 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
   if (!project) return <ui.Spinner label="Loading project…" />;
 
   const tab: WorkspaceTab = route.tab ?? "overview";
-  const today = new Date();
-  const title = project.Title?.trim() || "(Untitled project)";
   const toPortfolio = (opts?: { replace?: boolean }): void =>
     navigate({ project: undefined, tab: undefined }, opts);
 
@@ -112,44 +97,16 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
     // The project is gone: its link is replaced, not left one Back step away.
     if (deleted) toPortfolio({ replace: true });
   };
-  const copyLink = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(projectLink(projectId));
-      toast.success("Link copied");
-    } catch (e) {
-      toast.error(errMsg(e), { title: "Could not copy the link" });
-    }
-  };
-
   return (
     <>
-      <div data-feature="workspace.header" className="pt-ws-header">
-        <nav aria-label="Breadcrumb" className="pt-breadcrumb">
-          <ui.Link
-            href={hrefWith({
-              project: null,
-              tab: null,
-              tasks: null,
-              risks: null,
-            })}
-            text="Projects"
-            onClick={() => toPortfolio()}
-          />
-          <span aria-hidden className="pt-meta">
-            ›
-          </span>
-        </nav>
-        <div className="pt-title-row">
-          <h2 className="pt-title">{title}</h2>
-          <StatusPill status={project.Status} />
-          {/* Nothing until the statuses load, so the schedule's health never flashes first. */}
-          {statuses.rows && (
-            <ProjectHealthBadge
-              view={healthView(project, statuses.rows, today)}
-              today={today}
-            />
-          )}
-          <div className="pt-toolbar-end">
+      <WorkspaceHeader
+        project={project}
+        health={
+          statuses.rows ? healthView(project, statuses.rows, new Date()) : null
+        }
+        onBack={() => toPortfolio()}
+        actions={
+          <>
             <span data-feature="project.form">
               <ui.Button
                 text="Edit project"
@@ -191,19 +148,9 @@ export const ProjectWorkspace: React.FC<{ projectId: number }> = ({
                 />
               }
             />
-          </div>
-        </div>
-        <ul aria-label="Project facts" className="pt-facts">
-          <li>
-            <PersonaName person={project.Owner} empty="No owner yet" />
-          </li>
-          <Fact label="Due">
-            {project.DueDate ? shortDate(project.DueDate, today) : "—"}
-          </Fact>
-          <Fact label="Priority">{project.Priority ?? "—"}</Fact>
-          <Fact label="Program">{project.Program?.Title ?? "—"}</Fact>
-        </ul>
-      </div>
+          </>
+        }
+      />
       <div data-feature="workspace.sections" className="pt-tabs">
         <Pivot
           aria-label="Project sections"
