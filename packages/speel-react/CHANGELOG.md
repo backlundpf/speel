@@ -1,5 +1,54 @@
 # @speel/react
 
+## 0.1.0-beta.9
+
+### Minor Changes
+
+- aa66b1a: `ButtonProps.ariaCurrent` marks a button as the current item of a set (`aria-current`) — the
+  open screen in an app's navigation bar. Both skins render it; a custom adapter's `Button`
+  should pass it through.
+- 2f8a52a: Create forms can place the new item in a folder: `folder` on `useEntityForm` options, `SpeelForm`, `SpeelDocumentForm`, `showForm` and `showDocumentForm` takes a list-relative path or a function of the entity, resolved at submit after the draft is applied (so the folder can follow what was entered). A surfaced Folder (`FileDirRef`) input nests below it, and a `..` segment there is a field error rather than a way out. Edit mode ignores it. `EntityForm.hasBaseFolder` tells field renderers the Folder input has a base.
+- 7ebc72c: Polish for every consumer of the built-in skins:
+
+  - `IconButtonProps.toggled` is a toggle: both skins render `aria-pressed` for it. The column chooser and the header filters are disclosures: they say `aria-expanded` and look active without claiming a pressed state. The modal fullscreen button says `aria-pressed`. A skin of your own: the column chooser no longer passes `toggled` while open, so show an open disclosure from `ariaExpanded`, as both built-in skins now do.
+  - The form section rule takes its colour from the text colour, so it follows any theme, dark included. A `FieldDisplay` label is muted (12px in Fluent v8), reading as a label rather than an input caption.
+  - A content-mode `SpeelModal` or `SpeelPanel` with no `actions` (absent, `null`, `false` or `[]`) draws no footer bar. The Fluent v8 modal shows its footer separator only while the body scrolls, and its header and footer rules use the theme's divider colour.
+  - A `SpeelTable` with no items and no search text shows its empty message alone, without a search box or an item count; an active filter keeps only its chip, so it stays clearable.
+  - Fluent v8 table cells are centred vertically, and row action buttons fit the row, so a row with actions is no taller than a plain row. The shadcn skin's row action buttons are trimmed to the line height for the same reason.
+
+- 99f89f1: `SpeelTable` accepts a JSON shape as `of`: rows that live inside a Json column (no `Id`) render,
+  sort and export like entity rows, keyed by `getRowKey` or else by position.
+- 5fb95b7: `SpeelTable` and `SpeelEntityTable` handles take the same options as their props:
+  `exportCsv({ fileNamePrefix })`, `exportXlsx({ fileNamePrefix, sheetName })` and
+  `print({ title })`, winning over the prop's. An export button of your own can now name its
+  file without the prop's toolbar row. The option shapes are exported as `ExportCsvOptions`,
+  `ExportXlsxOptions` and `PrintOptions`.
+- 958c246: A view-mode form (`SpeelForm`, `showForm`) loads only the navigations it shows. It used to
+  load every navigation of the entity, so a read-only form over, say, a task also read its
+  comments' list — which fails for a user who cannot read that list. Edit and create forms,
+  and document forms, still load every navigation, so a save never clears one they did not
+  show. `EntityFormOptions.shown` carries what a form shows, for custom forms built on
+  `useEntityForm`.
+
+  If a view form's field `render`, `isVisible` or `isEnabled` reads another navigation through
+  `ctx.values`, show that navigation in the form (or load it yourself): a view form no longer
+  loads navigations it does not show. A custom form on `useEntityForm` that switches from view
+  to edit must remount, as `SpeelForm` and `showForm` do.
+
+### Patch Changes
+
+- 5dc4837: A form whose save fails no longer leaves its changes staged on the shared context. A
+  draft the form added is dropped, and edits it wrote onto a tracked row (columns and
+  navigations) are put back, so the next unrelated save does not send them. A row the form
+  attached is untracked again. The form keeps the typed values, so saving again retries. A
+  draft the caller added itself stays Added.
+- Updated dependencies [2f8a52a]
+- Updated dependencies [2f8a52a]
+- Updated dependencies [c15249a]
+- Updated dependencies [2f8a52a]
+  - @speel/core@0.1.0-beta.9
+  - @speel/identity@0.1.0-beta.9
+
 ## 0.1.0-beta.8
 
 ### Patch Changes
