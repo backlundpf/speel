@@ -254,7 +254,7 @@ export function providerConformanceCases(
     };
   }
 
-  // The page-side `names()` (samples/spfx-sample, Task 9) enumerates the cases with
+  // A page-side `names()` (a live harness in an SPFx page) enumerates the cases with
   // an EMPTY harness: keep construction lazy — no `h.*` dereference outside `run()`.
   // (`h.properties` may be undefined here; `c.x` is only read inside a run.)
   const c = h.properties;

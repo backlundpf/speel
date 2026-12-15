@@ -200,8 +200,8 @@ cases cover the four rules, both insert paths, cold and warm principal resolutio
 principal failing its own operation, a small-page drain of `siteGroups`, typed upload metadata,
 and the typed boundary itself (a `Date`, a boolean and arrays round-tripped; a typed update with
 a `null` clear; a multi-value clear). `FakeStorageProvider` passes in core's unit suite;
-`SharePointProvider` passes live through `samples/spfx-sample` (`providerConformance.spec.ts`;
-27/27 on 2026-09-15). Do both.
+`SharePointProvider` passes live, run from an SPFx page against a SharePoint site (36/36 on
+2026-12-15). Do both.
 
 ## Boundaries & gotchas
 

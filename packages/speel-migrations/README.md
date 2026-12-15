@@ -48,7 +48,3 @@ file, generated file anatomy, and `Migrator` wiring.
   renames, or looking up the full builder verb set.
 - [Runtime](docs/runtime.md) — read when you need `status`/`migrate`/`migrateTo`
   semantics, history tracking, rollback behavior, or failure recovery.
-
-## Reference app
-
-[`../../samples/spfx-sample`](../../samples/spfx-sample)

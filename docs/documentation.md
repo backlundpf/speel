@@ -108,7 +108,7 @@ Each README is a landing page, not a manual. Five parts:
 4. **Conventions** — mental model: EF Core carry-overs and deliberate divergences; import paths;
    the two or three idioms agents most often get wrong.
 5. **Annotated TOC** — `- [Title](docs/file.md) — read when <doing X>.` per page (`llms.txt`-style
-   routing without a separate file). End with `## Reference app` → `../../samples/spfx-sample`.
+   routing without a separate file).
 
 ## The Document Pipeline Step
 

@@ -16,9 +16,8 @@ concurrency:
 
 jobs:
   verify:
-    # Pinned, not ubuntu-latest: test:layout installs Chromium through Playwright, which
-    # supports only the Ubuntu releases it lists — ubuntu-latest moved to 26.04 before
-    # Playwright did, and the install fails there. Move it with the Playwright upgrade.
+    # Pinned, not ubuntu-latest: a new image changes the toolchain under every job at once.
+    # Move it deliberately, in a PR of its own.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,13 +29,9 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             registry/package-lock.json
-            samples/spfx-sample/package-lock.json
 
       - run: npm ci
       - run: npm ci --prefix registry
-      - run: npm ci --prefix samples/spfx-sample
-      # Chromium (and the Liberation fonts the layout fixture pins) for test:layout.
-      - run: npm --prefix samples/spfx-sample run playwright:install
       - run: npm run format:check
       - run: npm run verify
 

@@ -149,7 +149,3 @@ navigation expands.
   than the browser, or when wiring `identity` into `SpeelProvider`.
 - [Table views](docs/table-views.md) — read when a table needs saved views, shareable links, or
   per-user column arrangements.
-
-## Reference app
-
-[`../../samples/spfx-sample`](../../samples/spfx-sample)

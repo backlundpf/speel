@@ -7,7 +7,7 @@ published to npm: shadcn skins are copy-in source, so consumers install via
 
 It does three things: hold the distributed adapter source, build the shadcn
 registry artifact, and prove the source with a fast React-17 test harness. There
-is no demo UI here — the human-facing demo is `samples/spfx-sample`.
+is no demo UI here.
 
 ## Consume the skin in your own app
 
@@ -32,7 +32,7 @@ import { shadcnAdapter } from "@/components/speel/adapter";
 
 Prerequisites: a shadcn-initialized app with `components.json`, the `@/lib/utils`
 `cn` helper, and Tailwind v4. See `packages/speel-react/docs/skins.md` for the full
-skin guide and `samples/spfx-sample/README.md` for the SPFx consumption recipe.
+skin guide and [`SPFX.md`](SPFX.md) for the SPFx consumption recipe.
 
 ## Develop
 
@@ -48,11 +48,9 @@ npm run build:check    # registry:build + fail on any git diff (artifact freshne
 that keeps it from drifting from source. The root `verify` runs this project's
 `typecheck`, `test` and `build:check`.
 
-**Author skin changes here, never in the sample.** `samples/spfx-sample` imports the
-skin from this registry: after changing `src/speel-shadcn/`, run `npm run sync:skin`
-from the repo root. It copies each file `registry.json` ships to the target
-`shadcn add` would write in the sample. `npm run check:skin` (part of `verify`) fails
-when the sample's copy differs.
+**Author skin changes here, never in a consuming app's copy.** Apps take the skin from
+this registry with `shadcn add`; after a change here, each app refreshes its copy the same
+way.
 
 ## Layout
 

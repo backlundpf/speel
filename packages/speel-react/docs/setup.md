@@ -148,4 +148,3 @@ every slot.
 - **Fluent v8 theme.** The adapter is provider-free by design — it assumes Fabric's
   `loadTheme` / `initializeIcons` have been called by the SPFx host before the web part
   renders. `@fluentui/react/lib/Icons` must be initialised for icon-button rendering.
-  The `FluentWrapper` in the reference sample shows the idiomatic initialisation pattern.

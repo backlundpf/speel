@@ -103,7 +103,7 @@ test("a PR touching only non-package paths needs nothing", () => {
     changedFiles: [
       ".github/workflows/ci.yml",
       "docs/x.md",
-      "samples/spfx-sample/a.ts",
+      "registry/src/a.ts",
     ],
   });
   assert.equal(r.ok, true);
