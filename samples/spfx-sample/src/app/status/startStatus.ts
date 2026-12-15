@@ -17,7 +17,8 @@ import {
  * save fails.
  *
  * A customer project's status starts in the customer's folder and — a draft — is then made
- * the team's alone; `access` is "failed" when that last step did not take (the status saved).
+ * the team's alone; `access` is "failed" when that last step did not take (the status saved),
+ * identity being unavailable among the reasons.
  */
 export async function startStatusAsync(
   db: DbContext,
@@ -51,7 +52,7 @@ export async function startStatusAsync(
   scope.set(ProjectStatus).add(status, folder === undefined ? {} : { folder });
   await scope.saveChangesAsync();
   const access =
-    folder !== undefined && i.identity
+    folder !== undefined
       ? await syncStatusPermissionsAsync(i.identity, status, i.project)
       : "ok";
   return { outcome: "started", access };

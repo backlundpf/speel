@@ -679,14 +679,16 @@ async function setUpAsync(
  * After a save that changed a customer project's status State: a draft becomes the team's
  * alone, a submitted (or locked) one inherits its folder's permissions again. Internal
  * projects are left alone. Never throws: "failed" means the status saved but who can see it
- * did not change — Admin's Customer access repairs it.
+ * did not change — Admin's Customer access repairs it. Without identity (it did not start), a
+ * customer project's status is "failed": nothing could change who sees it.
  */
 export async function syncStatusPermissionsAsync(
-  identity: SpeelIdentity,
+  identity: SpeelIdentity | undefined,
   status: ProjectStatus,
   project: Project,
 ): Promise<"ok" | "failed"> {
   if (folderFor(project) === undefined) return "ok";
+  if (!identity) return "failed";
   try {
     const { team, owners } = await associatedAsync(identity);
     const resource = itemIn("ProjectStatuses", status.Id ?? 0);

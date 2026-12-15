@@ -325,6 +325,40 @@ test.describe("Customer statuses: drafts stay the team's", () => {
     ).toBeVisible();
   });
 
+  test("without identity, starting a customer's status says its permissions were not set", async ({
+    page,
+  }) => {
+    await openApp(page, `${CUSTOMER}&tab=status&fixture=no-identity`);
+    await card(page, M)
+      .getByRole("button", { name: `Start ${name(M)} status` })
+      .click();
+    await expect(page.getByText("Status started")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Saved, but who can see it was not updated. Run Customer access on Admin to repair.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("without identity, submitting a customer's status says its permissions were not set", async ({
+    page,
+  }) => {
+    await openApp(page, `${CUSTOMER}&tab=status&fixture=no-identity`);
+    const c = card(page, M1);
+    await c
+      .getByRole("radiogroup", { name: "RAG" })
+      .getByText("Green", { exact: true })
+      .click();
+    await c.getByRole("textbox", { name: "Key update" }).fill("On track");
+    await c.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByText("Status submitted")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Saved, but who can see it was not updated. Run Customer access on Admin to repair.",
+      ),
+    ).toBeVisible();
+  });
+
   test("an internal project's status changes touch no permissions", async ({
     page,
   }) => {

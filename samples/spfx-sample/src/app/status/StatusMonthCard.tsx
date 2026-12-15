@@ -155,7 +155,7 @@ export const StatusMonthCard: React.FC<{
       move ? savedMessage(move.before, move.after) : "Status saved",
     );
     // Draft ⇄ Submitted changes who may see it (a customer's drafts are the team's alone).
-    if (move && move.before !== move.after && status && identity)
+    if (move && move.before !== move.after && status)
       void syncStatusPermissionsAsync(identity, status, project).then((r) => {
         if (r === "failed") toast.warning(ACCESS_NOT_UPDATED);
       });
