@@ -7,16 +7,19 @@ capability through a real feature. A hidden **showcase layer** maps each feature
 
 The app is growing in stages (design:
 [`docs/superpowers/specs/2026-12-08-project-tracker-app-design.md`](../../docs/superpowers/specs/2026-12-08-project-tracker-app-design.md)).
-Today it has the app shell, the **Projects** portfolio, the project workspace, risks and
-monthly status; monthly reporting, customer access and My Work follow.
+Today it has the app shell, the **Projects** portfolio, the project workspace, risks, monthly
+status and reporting, customer access and a read-only **Customer Portal**; what comes next is
+in [`docs/superpowers/specs/2026-12-15-tracker-followups.md`](../../docs/superpowers/specs/2026-12-15-tracker-followups.md).
+To put it on a new site, follow [`DEPLOY.md`](DEPLOY.md).
 
 ## Web parts
 
-One SPFx solution, three web parts, each on its own site page under `SitePages/`:
+One SPFx solution, four web parts, each on its own site page under `SitePages/`:
 
 | Web part        | Page                    | What it is                                                                                        |
 | --------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
 | Project Tracker | `ProjectDashboard.aspx` | the app                                                                                           |
+| Customer Portal | `CustomerPortal.aspx`   | what a customer sees: their projects, read-only (see [Customer access](#customer-access))         |
 | Speel Admin     | `AdminDashboard.aspx`   | migrations manager, seed data, the `window.pd` console helpers                                    |
 | Speel Lab       | `Lab.aspx`              | speel's edge-case and regression demos that are not tracker features (part of the showcase layer) |
 
@@ -106,6 +109,32 @@ The URL carries the place, so any of it can be linked:
 | `month`    | the report's month, `YYYY-MM` (absent = the newest open month)                               |
 | `showcase` | `1` turns the showcase layer on (see below)                                                  |
 
+## Customer access
+
+A customer's people read their own projects in the **Customer Portal**, a separate web part on
+its own page; they never open the team's app. SharePoint's permissions do the keeping-apart,
+the portal only shows what is there:
+
+- Each customer (the Customers list) gets a SharePoint group, `<Customer> (customer)`, owned by
+  the site's Owners group. Its people are managed in the site's group settings for now.
+- **Customer access** on the Admin page sets each customer up (**Set up access**, or **Set up
+  all**) and says when something has drifted; running it again repairs it. Setting up creates
+  the group, a `customer-<id>` folder in each list a customer reads (projects, programs, tasks,
+  milestones, statuses, files) that only the team, the owners and that customer's group can
+  read, Read on the Customer Portal page and the lists every page needs (tags, shared views),
+  and Contribute on the user settings list (their own table views). The team's page inherits the
+  site's permissions, which customers do not have.
+- A project with a customer lives in that customer's folders, and so does everything created
+  under it. A status stays team-only while it is a draft and becomes readable by the customer
+  when submitted.
+- The team (the site's Members group) has Full Control on the site, so it can see and change
+  everything, customer folders included.
+
+The **Customer Portal** lists the customer's projects (a team member opening it sees every
+customer's). A project opens on Overview, Milestones, Tasks (board or list, no comments), Files
+and Status (submitted and locked months only). Nothing in it can be edited, and the team's own
+figures (budget, repository, estimates, cost, billing) are left out.
+
 ## Running it
 
 ```bash
@@ -116,7 +145,8 @@ npm run dev          # Tailwind + heft serve; open a page with ?debugManifestsFi
 Schema changes go through migrations: change the model in
 `src/speel/ProjectDashboardContext.ts` or `src/entities/`, run `npm run migrations:add -- <Name>`,
 commit the generated files, and apply from the Admin page. On the Admin page,
-`window.pd.seed()` creates demo programs, customers and projects, each with tasks,
+`window.pd.seed()` creates demo programs, customers and projects (a customer's own project
+only once its access is set up — run the seed again after **Set up all**), each with tasks,
 milestones, three risks with their mitigations, and its last two months' statuses (plus this
 month's draft on the first project), and finalises the month before last through the real
 finalise; it is safe to re-run. Risks and mitigations need the `AddRisks` migration, statuses
@@ -128,13 +158,14 @@ site's group settings.
 ## Layout
 
 ```
-src/app/          the tracker (ships standalone); shared/styles.ts holds its CSS, shared/tokens.ts
-                  bridges the SharePoint theme into it
+src/app/          the tracker (ships standalone); shared/ holds what the portal shares with it,
+                  shared/styles.ts its CSS, shared/tokens.ts bridges the SharePoint theme into it
+src/portal/       the Customer Portal's screens
 src/showcase/     the showcase layer and the Lab web part (removable)
 src/entities/     the model's entity classes
 src/speel/        the DbContext and people search
 src/migrations/   generated migrations + model snapshot
-src/webparts/     web part entry points (tracker, admin)
+src/webparts/     web part entry points (tracker, portal, admin)
 ```
 
 ## The showcase layer
