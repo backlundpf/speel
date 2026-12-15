@@ -15,6 +15,13 @@
           "maxLength": 255
         },
         {
+          "internalName": "Group",
+          "displayName": "Group",
+          "kind": "User",
+          "showField": "Title",
+          "multi": false
+        },
+        {
           "internalName": "Title",
           "displayName": "Title",
           "required": true,
@@ -326,6 +333,14 @@
           ],
           "fillIn": false,
           "displayAs": "Dropdown"
+        },
+        {
+          "internalName": "Customer",
+          "displayName": "Customer",
+          "kind": "Lookup",
+          "list": "Customers",
+          "showField": "Title",
+          "multi": false
         },
         {
           "internalName": "Description",

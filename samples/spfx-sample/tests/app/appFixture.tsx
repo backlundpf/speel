@@ -149,6 +149,13 @@ provider.seedPrincipal({
   PrincipalType: 1,
 });
 const programId = provider.seedRow(programs, { Title: "Northwind rollout" });
+// Two customers, each with a program of its own. Contoso is set up for access (its group,
+// 60, is stored); Fabrikam is not. No fixture project has a customer yet.
+const customers = title("Customers");
+const contoso = provider.seedRow(customers, { Title: "Contoso", GroupId: 60 });
+const fabrikam = provider.seedRow(customers, { Title: "Fabrikam" });
+provider.seedRow(programs, { Title: "Contoso portal", CustomerId: contoso });
+provider.seedRow(programs, { Title: "Fabrikam rollout", CustomerId: fabrikam });
 const base = { Priority: "Medium", ProgramId: programId };
 const intranet = provider.seedRow(projects, {
   ...base,

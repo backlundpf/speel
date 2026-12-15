@@ -8,6 +8,8 @@ export class Programs extends SpeelEntity {
   public Title: string | null = null;
 
   public Customer?: Customer;
+  // FK of Customer (inferred from the hasOne); empty for an internal program.
+  public CustomerId: number | null = null;
 
   public OwnedProjects?: Project[] | null = null;
 }

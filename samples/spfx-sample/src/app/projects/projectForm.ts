@@ -19,5 +19,6 @@ export const PROJECT_SECTIONS: FormSection[] = [
     title: "Details",
     fields: ["Budget", "RepoUrl", "IsPublic", "Description"],
   },
-  { title: "Categorization", fields: ["Program", "Tags"] },
+  // Customer before Program: a customer project's program is one of that customer's.
+  { title: "Categorization", fields: ["Customer", "Program", "Tags"] },
 ];

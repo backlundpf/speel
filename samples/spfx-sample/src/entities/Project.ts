@@ -3,6 +3,7 @@ import { Principal } from "@speel/identity";
 import type { UrlValue } from "./types";
 import { Programs } from "./Programs";
 import { Tags } from "./Tags";
+import type { Customer } from "./Customer";
 
 /**
  * Object-valued choice option for the Category field. The entity holds this
@@ -64,6 +65,10 @@ export class Project extends SpeelEntity {
   // { displayName: "Tags", target: () => Tags, lookupField: (p) => p.Title, multi: true }
   public Tags: Tags[] | null = null;
 
+  // { displayName: "Customer", target: () => Customer — empty for an internal project;
+  //   fixed once the project exists }
+  public Customer: Customer | null = null;
+
   // FK id columns for the Lookup/User navigations above. speel-core synthesizes
   // these from the hasOne/hasMany relationships in the context; they materialize
   // as number | number[] when the nav isn't expanded.
@@ -71,4 +76,5 @@ export class Project extends SpeelEntity {
   public ReviewersId: number[] | null = null;
   public ProgramId: number | null = null;
   public TagsId: number[] | null = null;
+  public CustomerId: number | null = null;
 }

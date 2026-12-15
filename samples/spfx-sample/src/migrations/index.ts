@@ -11,6 +11,7 @@ import m9 from "./20261209T2145_TaskDueDateOnly.js";
 import m10 from "./20261209T2342_AddRisks.js";
 import m11 from "./20261210T1456_AddStatuses.js";
 import m12 from "./20261210T1648_AddReports.js";
+import m13 from "./20261215T1422_AddCustomerAccess.js";
 
 export const migrations = [
   m0,
@@ -26,4 +27,5 @@ export const migrations = [
   m10,
   m11,
   m12,
+  m13,
 ];

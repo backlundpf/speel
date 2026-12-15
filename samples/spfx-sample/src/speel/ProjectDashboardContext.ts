@@ -6,10 +6,6 @@ import {
 } from "@speel/core";
 import type { FieldContext, OptionContext } from "@speel/core";
 import { IdentityDbContext, Principal } from "@speel/identity";
-// The model file importing the framework is an accepted trade here: it lets
-// this one nav demonstrate createsByForm()'s form-based creator alongside
-// createsByDisplayField()'s exact-match-or-insert creator on Tags.
-import { createsByForm } from "@speel/react";
 
 import { Project, type CategoryOption } from "../entities/Project";
 import { Programs } from "../entities/Programs";
@@ -34,6 +30,20 @@ import { ReportProject } from "../entities/ReportProject";
 //   * Title.regex, Budget.validation, Reviewers.enabled — covered via hasValidation / isEnabled.
 //   * RepoUrl URL shape — URL field type is deferred to a later slice;
 //                         stored as Text on the SP side.
+
+/** The customer id a nav value or its FK names, or null for none. */
+const customerIdOf = (nav: unknown, fk: unknown): number | null => {
+  const id = (nav as { Id?: number } | null | undefined)?.Id ?? fk;
+  return typeof id === "number" && id > 0 ? id : null;
+};
+
+/** A customer project's program must be that customer's; anything goes without one. */
+export function programFitsCustomer(values: Record<string, unknown>): boolean {
+  const customer = customerIdOf(values.Customer, values.CustomerId);
+  const program = values.Program as Programs | null | undefined;
+  if (customer === null || program == null) return true;
+  return customerIdOf(program.Customer, program.CustomerId) === customer;
+}
 
 // Object-valued choice options for Project.Category. The model value is the
 // whole option object; .hasCodec persists/loads the option `id`.
@@ -79,9 +89,12 @@ export class ProjectDashboardContext extends IdentityDbContext {
 
       // Reference nav; the FK is inferred as CustomerId. Description is a
       // relationship refinement (now available on the full field surface).
+      // A program's customer is fixed once it exists: its records live in that
+      // customer's folder, and nothing ever moves between folders.
       b.hasOne(Customer, (e) => e.Customer)
         .withMany()
-        .hasDescription("Owning customer");
+        .hasDescription("Owning customer")
+        .isEnabled((c: FieldContext<Programs>) => c.mode === "create");
 
       // Inverse collection, display-only; FK is Project.ProgramId, inferred from
       // the withOne(p => p.Program) inverse nav. isReadOnly affects only this nav,
@@ -100,6 +113,11 @@ export class ProjectDashboardContext extends IdentityDbContext {
       b.property((e) => e.ContactName)
         .isText()
         .hasDisplayName("Contact Name");
+      // The customer's site group, provisioned by Admin's Customer access.
+      b.hasOne(Principal, (e) => e.Group)
+        .withMany()
+        .hasForeignKey((e) => e.GroupId)
+        .hasDisplayName("Group");
     });
 
     builder.entity(Tags, (b) => {
@@ -249,15 +267,27 @@ export class ProjectDashboardContext extends IdentityDbContext {
       // opt-in to search at the SOURCE instead of loading the target once. This
       // is the one sample lookup that does — the dashboard's create/edit form is
       // a Project form, so it is the one field in the sample that shows it.
+      // No create-in-selection: a program is reference data, and one made inline would
+      // save with no customer folder.
       b.hasOne(Programs, (e) => e.Program)
         .withMany((p) => p.OwnedProjects)
         .isRequired(true)
         .hasOptionsQueryAsync(searchesDisplayField())
-        // Demonstrates createsByForm(): a typed Program with no exact match
-        // opens a create form instead of inserting blind, so the rest of the
-        // row (beyond the display field) can be filled in before it saves.
-        .hasOptionsCreateAsync(createsByForm())
-        .hasDisplayName("Program");
+        .hasDisplayName("Program")
+        // A customer can always read its project's program: a customer project's
+        // program is one of that customer's. An internal project may use any.
+        .hasValidation(
+          (c: FieldContext<Project>) =>
+            programFitsCustomer(c.values as unknown as Record<string, unknown>),
+          "Choose one of this customer's programs.",
+        );
+      // Empty = an internal project. Fixed once the project exists (its records live in
+      // that customer's folder, and nothing moves between folders).
+      b.hasOne(Customer, (e) => e.Customer)
+        .withMany()
+        .hasForeignKey((e) => e.CustomerId)
+        .hasDisplayName("Customer")
+        .isEnabled((c: FieldContext<Project>) => c.mode === "create");
       // Demonstrates createsByDisplayField(): the stock exact-match-or-insert
       // creator, on a multi-value lookup — a typed Tag with no match is
       // inserted with just its display field and picked up immediately.
