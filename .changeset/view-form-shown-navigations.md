@@ -1,5 +1,5 @@
 ---
-"@speel/react": patch
+"@speel/react": minor
 ---
 
 A view-mode form (`SpeelForm`, `showForm`) loads only the navigations it shows. It used to
