@@ -19,6 +19,8 @@ import {
 import { FakeIdentityProvider } from "@speel/identity/testing";
 import { ProjectDashboardContext } from "@/speel/ProjectDashboardContext";
 import { TrackerApp } from "@/app/TrackerApp";
+import { CustomerPortalApp } from "@/portal/CustomerPortalApp";
+import { asCustomer } from "./asCustomer";
 import { ReportManagersSetup } from "@/webparts/adminDashboard/components/ReportManagersSetup";
 import { CustomerAccessSetup } from "@/webparts/adminDashboard/components/CustomerAccessSetup";
 import { ProgramsSetup } from "@/webparts/adminDashboard/components/ProgramsSetup";
@@ -740,6 +742,165 @@ async function withCustomerProject(): Promise<void> {
   await syncStatusPermissionsAsync(identity, row!, owner!);
   Object.assign(window, { __customer: { project, draft } });
 }
+// `?portal=1`: the customer portal, read as a Contoso customer would read it. Contoso's access
+// is set up, and its project "Contoso portal site" sits in its folders with three tasks, two
+// milestones, a file in customer-1/Specs, and statuses Locked (M-3, Green), Submitted (M-2,
+// Yellow) and Draft (M-1, Red) — plus, in lists a customer cannot read, a risk and a task
+// comment. `?portal=draft` gives it only the draft. Fabrikam has a project in customer-2;
+// the fixture's other projects are internal. The portal's context goes through `asCustomer`:
+// internal-only lists refuse (window.__refused logs each attempt) and the customer-visible
+// ones return only customer-1's rows. window.__ctx is that context; window.__portal the ids.
+const portal = search.get("portal");
+const refusedLog: string[] = [];
+const portalCtx =
+  portal === null
+    ? null
+    : initSpeelDbContext(ProjectDashboardContext, (b) =>
+        b.useProvider(
+          asCustomer(provider, {
+            folder: "customer-1",
+            refused: [
+              "Risks",
+              "Mitigations",
+              "TaskComments",
+              "MonthlyReports",
+              "ReportProjects",
+            ],
+            log: refusedLog,
+          }),
+        ),
+      );
+const portalIdentity =
+  portalCtx === null
+    ? null
+    : initSpeelIdentity(portalCtx, (b) =>
+        b
+          .useProvider(identityProvider)
+          .useSettings(createLocalUserSettingsStore()),
+      );
+if (portalCtx)
+  Object.assign(window, { __ctx: portalCtx, __refused: refusedLog });
+
+async function withPortalData(): Promise<void> {
+  if (portal === null) return;
+  await setUpCustomerAccessAsync(
+    ctx,
+    identity,
+    sitePages,
+    await customerById(contoso),
+  );
+  const at = (list: string, sub = "") => `/sites/dev/${list}/customer-1${sub}`;
+  provider.seedItemFields(programs, contosoProgram, {
+    __folder: at("Programs"),
+  });
+  const project = provider.seedRow(projects, {
+    Title: "Contoso portal site",
+    Objective: "A self-service portal for Contoso's staff",
+    Status: "Active",
+    Priority: "High",
+    ProgramId: contosoProgram,
+    CustomerId: contoso,
+    OwnerId: 7,
+    DueDate: inDays(60),
+    __folder: at("Projects"),
+  });
+  const task = (row: Record<string, unknown>) =>
+    provider.seedRow(tasks, {
+      ProjectId: project,
+      __folder: at("Tasks"),
+      ...row,
+    });
+  task({ Title: "Write the brief", Status: "Done" });
+  const build = task({
+    Title: "Build the portal",
+    Status: "In Progress",
+    AssignedToId: 7,
+    DueDate: inDays(20),
+    Description: "Pages, navigation and search",
+  });
+  task({ Title: "Approve the design", Status: "To Do", DueDate: inDays(9) });
+  provider.seedRow(milestones, {
+    Title: "Portal design approved",
+    Status: "Complete",
+    PlannedDate: inDays(-20),
+    ActualDate: inDays(-19),
+    Significant: true,
+    ProjectId: project,
+    __folder: at("Milestones"),
+  });
+  provider.seedRow(milestones, {
+    Title: "Portal live",
+    Status: "Planned",
+    PlannedDate: inDays(40),
+    Significant: true,
+    ProjectId: project,
+    __folder: at("Milestones"),
+  });
+  provider.seedRow(title("ProjectArtifacts"), {
+    Title: "Portal specification",
+    FileLeafRef: "portal-spec.docx",
+    FileDirRef: at("ProjectArtifacts", "/Specs"),
+    FileRef: at("ProjectArtifacts", "/Specs/portal-spec.docx"),
+    ProjectId: project,
+    __folder: at("ProjectArtifacts", "/Specs"),
+  });
+  // Internal records about the customer's project: a customer can read neither list.
+  provider.seedRow(risks, {
+    Title: "Contoso sign-off slips",
+    Likelihood: "Medium",
+    Impact: "High",
+    IsOpen: true,
+    ProjectId: project,
+  });
+  provider.seedRow(title("TaskComments"), {
+    Body: "Internal: chase Contoso for content",
+    TaskId: build,
+    AuthorId: 7,
+    Created: inDays(-1),
+  });
+  const portalStatus = (month: string, row: Record<string, unknown>) =>
+    provider.seedRow(statuses, {
+      Title: statusTitle("Contoso portal site", month),
+      Month: month,
+      ProjectId: project,
+      __folder: at("ProjectStatuses"),
+      ...row,
+    });
+  const draft = portalStatus(addMonths(M, -1), {
+    State: "Draft",
+    Rag: "Red",
+    PercentComplete: 40,
+    KeyUpdate: "Draft: not for the customer yet",
+  });
+  if (portal !== "draft") {
+    portalStatus(addMonths(M, -2), {
+      State: "Submitted",
+      Rag: "Yellow",
+      PercentComplete: 30,
+      KeyUpdate: "Build under way",
+    });
+    portalStatus(addMonths(M, -3), {
+      State: "Locked",
+      Rag: "Green",
+      PercentComplete: 10,
+      KeyUpdate: "Design approved",
+    });
+  }
+  const row = await ctx.statuses.findAsync(draft);
+  const owner = await ctx.projects.findAsync(project);
+  await syncStatusPermissionsAsync(identity, row!, owner!);
+  // Fabrikam's project, in Fabrikam's folder: never the Contoso customer's.
+  provider.seedRow(projects, {
+    Title: "Fabrikam rollout plan",
+    Status: "Active",
+    Priority: "Medium",
+    CustomerId: fabrikam,
+    DueDate: inDays(30),
+    __folder: "/sites/dev/Projects/customer-2",
+  });
+  Object.assign(window, { __portal: { project, draft } });
+}
+
 // The demo seed's customer part (Admin's window.pd.seed), over the fixture.
 Object.assign(window, {
   __seedCustomers: () => seedCustomerProjectsAsync(ctx, identity),
@@ -747,7 +908,11 @@ Object.assign(window, {
 
 const render = (): void =>
   ReactDOM.render(
-    admin ? (
+    portalCtx ? (
+      <section style={section}>
+        <CustomerPortalApp ctx={portalCtx} identity={portalIdentity!} />
+      </section>
+    ) : admin ? (
       <SpeelUIProvider ui={fluentV8Adapter}>
         <ReportManagersSetup identity={identity} />
         <CustomerAccessSetup
@@ -775,4 +940,4 @@ const render = (): void =>
       document.body.dataset["ready"] = "1";
     },
   );
-void withCustomerProject().then(render);
+void withCustomerProject().then(withPortalData).then(render);
