@@ -33,6 +33,8 @@ export interface SpeelFormProps<T extends IEntity = IEntity> {
   allowEdit?: boolean | ((entity: T) => boolean);
   /** Runs after validation, before persistence. Throw to abort and keep the form open. */
   beforeSubmit?: () => void | Promise<void>;
+  /** Create mode: the folder the new item goes in — see EntityFormOptions.folder. */
+  folder?: string | ((entity: T) => string | undefined);
   /** Caller-owned persistence — see EntityFormOptions.onSubmit. */
   onSubmit?: (
     entity: T,
@@ -86,6 +88,7 @@ function SpeelFormInner<T extends IEntity>(
     onError,
     beforeSubmit,
     onSubmit,
+    folder,
   } = props;
   const ef = useEntityForm(entity, mode, {
     onSaved: (e) => {
@@ -94,6 +97,9 @@ function SpeelFormInner<T extends IEntity>(
     },
     ...(onError ? { onError } : {}),
     ...(beforeSubmit ? { beforeSubmit } : {}),
+    ...(folder !== undefined
+      ? { folder: folder as NonNullable<EntityFormOptions["folder"]> }
+      : {}),
     ...(onSubmit
       ? { onSubmit: onSubmit as EntityFormOptions["onSubmit"] }
       : {}),

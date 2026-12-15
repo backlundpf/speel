@@ -9,6 +9,7 @@ import type {
 } from "../IIdentityProvider.js";
 import type { PermissionKind } from "../PermissionKind.js";
 import { resourceKey, type ResolvedResource } from "../resources.js";
+import type { RoleAssignment } from "../PermissionManager.js";
 
 type Rec = Record<string, unknown>;
 
@@ -114,6 +115,8 @@ export class FakeIdentityProvider implements IIdentityProvider {
 
   createGroupAsync(title: string, description?: string): Promise<Rec> {
     this.calls.push(`createGroup:${title}`);
+    const failure = this.#takeFailure("createGroup");
+    if (failure) return Promise.reject(failure);
     const clash = [...this.#groups.values()].some((g) => g.Title === title);
     if (clash) {
       return Promise.reject(
@@ -127,11 +130,45 @@ export class FakeIdentityProvider implements IIdentityProvider {
     return Promise.resolve(rec);
   }
 
+  readonly #failNext = new Map<string, Error>();
+
+  /**
+   * Make the next call of an immediate operation fail once with `error`. `op` is the `calls`
+   * prefix: `"setGroupOwner"`, `"createGroup"`, `"getSecurable"`.
+   */
+  failNext(op: string, error: Error = new Error(`${op} failed`)): void {
+    this.#failNext.set(op, error);
+  }
+
+  #takeFailure(op: string): Error | undefined {
+    const e = this.#failNext.get(op);
+    this.#failNext.delete(op);
+    return e;
+  }
+
+  setGroupOwnerAsync(groupId: number, ownerPrincipalId: number): Promise<void> {
+    this.calls.push(`setGroupOwner:${groupId}:${ownerPrincipalId}`);
+    const failure = this.#takeFailure("setGroupOwner");
+    if (failure) return Promise.reject(failure);
+    const group = this.#groups.get(groupId);
+    if (group === undefined) {
+      return Promise.reject(new Error(`No group with id ${groupId}.`));
+    }
+    group.OwnerId = ownerPrincipalId;
+    return Promise.resolve();
+  }
+
   executeBatchAsync(
     ops: readonly IdentityBatchOperation[],
   ): Promise<readonly IdentityBatchResult[]> {
     this.batches.push(ops.length);
-    return Promise.resolve(ops.map((op) => this.#applyBatchOp(op)));
+    return Promise.resolve(
+      ops.map((op) => {
+        const result = this.#applyBatchOp(op);
+        if (result.kind === "success") this.#applyPermissionOp(op);
+        return result;
+      }),
+    );
   }
 
   /** One op at a time, pushing the SAME `calls` strings the per-op methods always did. */
@@ -203,6 +240,116 @@ export class FakeIdentityProvider implements IIdentityProvider {
 
   seedRoleAssignments(resource: ResolvedResource, assignments: Rec[]): void {
     this.#assignments.set(resourceKey(resource), assignments);
+  }
+
+  readonly #unique = new Map<string, boolean>();
+
+  /**
+   * State a resource's permission snapshot, in the library's simple shape — what
+   * `permissions.for(resource).securable()` and `assignments()` then read. Applied
+   * break/grant/revoke/reset operations update it, so a second diff reads what the first
+   * apply left. Unseeded resources inherit and hold nothing.
+   */
+  seedResourceSecurable(
+    resource: ResolvedResource,
+    state: { unique?: boolean; assignments: readonly RoleAssignment[] },
+  ): void {
+    const key = resourceKey(resource);
+    this.#unique.set(key, state.unique === true);
+    this.#assignments.set(
+      key,
+      state.assignments.map((a) => ({
+        Member: { ...a.member },
+        RoleDefinitionBindings: a.roles.map((name) => ({
+          Id: this.#roleIdByName(name),
+          Name: name,
+        })),
+      })),
+    );
+  }
+
+  #roleIdByName(name: string): number {
+    for (const [id, r] of this.#roleDefsById) if (r.Name === name) return id;
+    return 0;
+  }
+
+  #principalRec(id: number): Rec {
+    const user = this.#users.get(id);
+    if (user) return { PrincipalType: 1, ...user };
+    const group = this.#groups.get(id);
+    if (group) return { PrincipalType: 8, ...group };
+    return { Id: id };
+  }
+
+  /** Applied permission ops change the modelled state (calls are recorded separately). */
+  #applyPermissionOp(op: IdentityBatchOperation): void {
+    if (
+      op.kind !== "breakInheritance" &&
+      op.kind !== "resetInheritance" &&
+      op.kind !== "grant" &&
+      op.kind !== "revoke"
+    ) {
+      return;
+    }
+    const key = resourceKey(op.resource);
+    const held = this.#assignments.get(key) ?? [];
+    switch (op.kind) {
+      case "breakInheritance":
+        this.#unique.set(key, true);
+        if (!op.copyExisting) this.#assignments.set(key, []);
+        return;
+      case "resetInheritance":
+        this.#unique.set(key, false);
+        this.#assignments.set(key, []);
+        return;
+      case "grant": {
+        const role = this.#roleDefsById.get(op.roleDefinitionId);
+        const binding = { Id: op.roleDefinitionId, Name: role?.Name };
+        const existing = held.find(
+          (a) => (a.Member as Rec | undefined)?.Id === op.principalId,
+        );
+        if (existing) {
+          const bindings = existing.RoleDefinitionBindings as Rec[];
+          if (!bindings.some((b) => b.Id === op.roleDefinitionId)) {
+            bindings.push(binding);
+          }
+        } else {
+          held.push({
+            Member: this.#principalRec(op.principalId),
+            RoleDefinitionBindings: [binding],
+          });
+        }
+        this.#assignments.set(key, held);
+        return;
+      }
+      case "revoke": {
+        const next = held.flatMap((a) => {
+          if ((a.Member as Rec | undefined)?.Id !== op.principalId) return [a];
+          const bindings = (a.RoleDefinitionBindings as Rec[]).filter(
+            (b) => b.Id !== op.roleDefinitionId,
+          );
+          return bindings.length > 0
+            ? [{ ...a, RoleDefinitionBindings: bindings }]
+            : [];
+        });
+        this.#assignments.set(key, next);
+        return;
+      }
+    }
+  }
+
+  getSecurableAsync(resource: ResolvedResource): Promise<Rec> {
+    const key = resourceKey(resource);
+    this.reads.push(`securable:${key}`);
+    const failure = this.#takeFailure("getSecurable");
+    if (failure) return Promise.reject(failure);
+    return Promise.resolve({
+      HasUniqueRoleAssignments: this.#unique.get(key) ?? false,
+      RoleAssignments: (this.#assignments.get(key) ?? []).map((a) => ({
+        ...a,
+        RoleDefinitionBindings: [...(a.RoleDefinitionBindings as Rec[])],
+      })),
+    });
   }
 
   readonly #roleDefsById = new Map<number, Rec>();

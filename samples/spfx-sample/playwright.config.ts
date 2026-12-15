@@ -73,9 +73,9 @@ export default defineConfig({
       name: "e2e",
       dependencies: ["e2e-probes"],
       testMatch:
-        // Top-level files only: tests/app/risks.spec.ts, status.spec.ts and reports.spec.ts are
-        // the offline app's.
-        /tests\/[^/]*(smoke|fieldDemo|surfaces|ensureFolders|fixWave|modalSizing|risks|status|reports)\.spec\.ts$/,
+        // Top-level files only: tests/app/risks.spec.ts, status.spec.ts, reports.spec.ts and
+        // customerAccess.spec.ts are the offline app's.
+        /tests\/[^/]*(smoke|fieldDemo|surfaces|ensureFolders|fixWave|modalSizing|risks|status|reports|customerAccess)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { folderFor } from "../access/accessModel";
 import {
   SpeelEntityTable,
   useOverlays,
@@ -117,6 +118,8 @@ const Portfolio: React.FC = () => {
       entity: new Project(),
       mode: "create",
       sections: PROJECT_SECTIONS,
+      // A customer project lives in its customer's folder (the nav, once chosen, carries it).
+      folder: (e) => folderFor({ CustomerId: e.Customer?.Id ?? e.CustomerId }),
     });
     if (action === "submit") {
       toast.success("Project created");

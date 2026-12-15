@@ -14,18 +14,29 @@ import { FakeStorageProvider } from "@speel/core/testing";
 import {
   initSpeelIdentity,
   createLocalUserSettingsStore,
+  resourceKey,
 } from "@speel/identity";
 import { FakeIdentityProvider } from "@speel/identity/testing";
 import { ProjectDashboardContext } from "@/speel/ProjectDashboardContext";
 import { TrackerApp } from "@/app/TrackerApp";
 import { ReportManagersSetup } from "@/webparts/adminDashboard/components/ReportManagersSetup";
-import { SpeelUIProvider } from "@speel/react";
+import { CustomerAccessSetup } from "@/webparts/adminDashboard/components/CustomerAccessSetup";
+import { ProgramsSetup } from "@/webparts/adminDashboard/components/ProgramsSetup";
+import { SpeelProvider, SpeelUIProvider } from "@speel/react";
 import { fluentV8Adapter } from "@speel/react/fluent-v8";
 import { withShowcase } from "@/showcase";
 import { applyThemeTokens } from "@/app/shared/tokens";
 import { fillColumn } from "@/app/shared/frame";
 import { addMonths, monthKey } from "@/app/status/months";
 import { statusTitle } from "@/app/status/statusRules";
+import { SitePagesContext } from "@/app/access/SitePagesContext";
+import { seedCustomerProjectsAsync } from "@/webparts/adminDashboard/speel/seed";
+import {
+  checkCustomerAccessAsync,
+  setUpAllAsync,
+  setUpCustomerAccessAsync,
+  syncStatusPermissionsAsync,
+} from "@/app/access/customerAccess";
 
 loadTheme(
   createTheme({
@@ -149,6 +160,16 @@ provider.seedPrincipal({
   PrincipalType: 1,
 });
 const programId = provider.seedRow(programs, { Title: "Northwind rollout" });
+// Two customers, each with a program of its own. Contoso is set up for access (its group,
+// 60, is stored); Fabrikam is not. No fixture project has a customer yet.
+const customers = title("Customers");
+const contoso = provider.seedRow(customers, { Title: "Contoso", GroupId: 60 });
+const fabrikam = provider.seedRow(customers, { Title: "Fabrikam" });
+const contosoProgram = provider.seedRow(programs, {
+  Title: "Contoso portal",
+  CustomerId: contoso,
+});
+provider.seedRow(programs, { Title: "Fabrikam rollout", CustomerId: fabrikam });
 const base = { Priority: "Medium", ProgramId: programId };
 const intranet = provider.seedRow(projects, {
   ...base,
@@ -442,24 +463,76 @@ const ctx = initSpeelDbContext(ProjectDashboardContext, (b) =>
 // Handles for tests: flip `provider.failDeletes`, inspect the context's pending changes.
 Object.assign(window, { __provider: provider, __ctx: ctx });
 
-/** Identity's fake, kept in step with core's: a group it creates is also a site group the
- *  context can read (as one SharePoint web is both). `failGroupCreate` makes a create fail. */
+/** Identity's fake, kept in step with core's: a group it creates (or re-owns) is also a site
+ *  group the context can read (as one SharePoint web is both). `failGroupCreate` makes a
+ *  create fail. */
 class LinkedIdentityProvider extends FakeIdentityProvider {
   failGroupCreate = false;
+  readonly #groupTitles = new Map<number, string>();
+  readonly #descriptions = new Map<number, string>();
+  /** A site group in both fakes. */
+  linkGroup(
+    id: number,
+    groupTitle: string,
+    ownerId?: number,
+    description?: string,
+  ): void {
+    this.#groupTitles.set(id, groupTitle);
+    if (description !== undefined) this.#descriptions.set(id, description);
+    const known = this.#descriptions.get(id);
+    provider.seedPrincipal({
+      Id: id,
+      Title: groupTitle,
+      LoginName: groupTitle,
+      PrincipalType: 8,
+      ...(ownerId !== undefined ? { OwnerId: ownerId } : {}),
+      ...(known !== undefined ? { Description: known } : {}),
+    });
+  }
   override async createGroupAsync(
     groupTitle: string,
     description?: string,
   ): Promise<Record<string, unknown>> {
     if (this.failGroupCreate) throw new Error("Simulated network failure");
     const rec = await super.createGroupAsync(groupTitle, description);
-    provider.seedPrincipal({
-      ...rec,
-      Id: rec.Id as number,
-      Title: String(rec.Title),
-      LoginName: String(rec.Title),
-      PrincipalType: 8,
-    });
+    this.linkGroup(rec.Id as number, String(rec.Title), undefined, description);
     return rec;
+  }
+  /** A resource key ("item:Tasks:6"): breaking its inheritance fails, as a refused
+   *  request would, while the batch's other operations go through. */
+  failBreakOn: string | null = null;
+  override executeBatchAsync(
+    ...args: Parameters<FakeIdentityProvider["executeBatchAsync"]>
+  ): ReturnType<FakeIdentityProvider["executeBatchAsync"]> {
+    const [ops] = args;
+    const refused = (op: (typeof ops)[number]): boolean =>
+      op.kind === "breakInheritance" &&
+      this.failBreakOn !== null &&
+      resourceKey(op.resource) === this.failBreakOn;
+    if (!ops.some(refused)) return super.executeBatchAsync(...args);
+    return Promise.all(
+      ops.map(async (op) =>
+        refused(op)
+          ? {
+              kind: "failure" as const,
+              clientToken: op.clientToken,
+              status: 403,
+              body: "Access denied.",
+            }
+          : (await super.executeBatchAsync([op]))[0]!,
+      ),
+    );
+  }
+  override async setGroupOwnerAsync(
+    groupId: number,
+    ownerId: number,
+  ): Promise<void> {
+    await super.setGroupOwnerAsync(groupId, ownerId);
+    this.linkGroup(
+      groupId,
+      this.#groupTitles.get(groupId) ?? `group ${groupId}`,
+      ownerId,
+    );
   }
 }
 
@@ -487,10 +560,90 @@ if (reportGroup !== "none") {
   identityProvider.seedGroup({ Id: 50, Title: "Report Managers" });
   if (reportGroup !== "other") identityProvider.seedMembership(50, 7);
 }
+// The web's own groups and roles, for Customer access: Owners (3) and Members (5) — the
+// team, at Edit until access is set up — and Visitors (4). Contoso's group (60) exists.
+const site = {
+  owners: { Id: 3, Title: "Tracker Owners" },
+  members: { Id: 5, Title: "Tracker Members" },
+  visitors: { Id: 4, Title: "Tracker Visitors" },
+};
+for (const g of [
+  ...Object.values(site),
+  { Id: 60, Title: "Contoso (customer)" },
+]) {
+  identityProvider.seedGroup(g);
+  identityProvider.linkGroup(g.Id, g.Title, g.Id === 60 ? 3 : undefined);
+}
+identityProvider.seedAssociatedGroups(site);
+identityProvider.seedMembership(3, 7);
+for (const [Id, Name, RoleTypeKind] of [
+  [1073741829, "Full Control", 5],
+  [1073741830, "Edit", 6],
+  [1073741827, "Contribute", 3],
+  [1073741826, "Read", 2],
+] as const)
+  identityProvider.seedRoleDefinition({ Id, Name, RoleTypeKind });
+const principal = (g: { Id: number; Title: string }) =>
+  ({ ...g, PrincipalType: 8 }) as never;
+identityProvider.seedResourceSecurable(
+  { kind: "web" },
+  {
+    unique: true,
+    assignments: [
+      { member: principal(site.owners), roles: ["Full Control"] },
+      { member: principal(site.members), roles: ["Edit"] },
+      { member: principal(site.visitors), roles: ["Read"] },
+    ],
+  },
+);
+// The signed-in user may manage the site's permissions (Admin's Customer access card),
+// unless `?perm=none`.
+if (new URLSearchParams(window.location.search).get("perm") !== "none")
+  identityProvider.seedPermissions({ kind: "web" }, ["managePermissions"]);
+// The tracker's page in Site Pages, which customer groups need Read on.
+provider.seedRow(title("Site Pages"), {
+  Title: "Project Dashboard",
+  FileLeafRef: "ProjectDashboard.aspx",
+});
+const sitePages = initSpeelDbContext(SitePagesContext, (b) =>
+  b.useProvider(provider),
+);
+
 const identity = initSpeelIdentity(ctx, (b) =>
   b.useProvider(identityProvider).useSettings(createLocalUserSettingsStore()),
 );
-Object.assign(window, { __identityProvider: identityProvider });
+const customerById = async (id: number) => {
+  const c = await ctx.customers.findAsync(id);
+  if (!c) throw new Error(`No customer ${id}`);
+  return c;
+};
+Object.assign(window, {
+  __identityProvider: identityProvider,
+  __identity: identity,
+  // Customer access over the fixture, for tests: reports come back as plain data.
+  __access: {
+    check: async (id: number) =>
+      checkCustomerAccessAsync(
+        ctx,
+        identity,
+        sitePages,
+        await customerById(id),
+      ),
+    setUp: async (id: number) =>
+      setUpCustomerAccessAsync(
+        ctx,
+        identity,
+        sitePages,
+        await customerById(id),
+      ),
+    setUpAll: () => setUpAllAsync(ctx, identity, sitePages),
+    sync: async (statusId: number) => {
+      const status = await ctx.statuses.findAsync(statusId);
+      const project = await ctx.projects.findAsync(status?.ProjectId ?? 0);
+      return syncStatusPermissionsAsync(identity, status!, project!);
+    },
+  },
+});
 
 // `?fixture=no-identity` renders the app as the web part does when identity fails to start.
 const withIdentity =
@@ -540,28 +693,86 @@ const section: React.CSSProperties = {
   boxSizing: "border-box",
 };
 
-// `?fixture=admin` renders the Admin page's Report Managers card instead of the app.
+// `?fixture=admin` renders the Admin page's cards (Report Managers, Customer access) instead
+// of the app.
 const admin =
   new URLSearchParams(window.location.search).get("fixture") === "admin";
 
-ReactDOM.render(
-  admin ? (
-    <SpeelUIProvider ui={fluentV8Adapter}>
-      <ReportManagersSetup identity={identity} />
-    </SpeelUIProvider>
-  ) : (
-    withShowcase(
-      <section style={section}>
-        {withIdentity ? (
-          <TrackerApp ctx={ctx} identity={identity} />
-        ) : (
-          <TrackerApp ctx={ctx} />
-        )}
-      </section>,
-    )
-  ),
-  mount,
-  () => {
-    document.body.dataset["ready"] = "1";
-  },
-);
+// `?customer=1`: Contoso's access is set up before the app renders, and it has a project in
+// its folder — "Contoso portal site", id 5 (the folder row took 4) — whose last month's status is a draft (the
+// team's alone). This month has none. window.__customer names the ids.
+async function withCustomerProject(): Promise<void> {
+  if (search.get("customer") !== "1") return;
+  await setUpCustomerAccessAsync(
+    ctx,
+    identity,
+    sitePages,
+    await customerById(contoso),
+  );
+  const project = provider.seedRow(projects, {
+    Title: "Contoso portal site",
+    Status: "Active",
+    Priority: "Medium",
+    ProgramId: contosoProgram,
+    CustomerId: contoso,
+    DueDate: inDays(60),
+    __folder: "/sites/dev/Projects/customer-1",
+  });
+  const M1 = addMonths(M, -1);
+  const draft = provider.seedRow(statuses, {
+    Title: statusTitle("Contoso portal site", M1),
+    Month: M1,
+    State: "Draft",
+    PercentComplete: 10,
+    ProjectId: project,
+    __folder: "/sites/dev/ProjectStatuses/customer-1",
+  });
+  provider.seedRow(title("ProjectArtifacts"), {
+    Title: "Contract",
+    FileLeafRef: "contract.docx",
+    FileDirRef: "/sites/dev/ProjectArtifacts/customer-1/Specs",
+    FileRef: "/sites/dev/ProjectArtifacts/customer-1/Specs/contract.docx",
+    ProjectId: project,
+    __folder: "/sites/dev/ProjectArtifacts/customer-1/Specs",
+  });
+  const row = await ctx.statuses.findAsync(draft);
+  const owner = await ctx.projects.findAsync(project);
+  await syncStatusPermissionsAsync(identity, row!, owner!);
+  Object.assign(window, { __customer: { project, draft } });
+}
+// The demo seed's customer part (Admin's window.pd.seed), over the fixture.
+Object.assign(window, {
+  __seedCustomers: () => seedCustomerProjectsAsync(ctx, identity),
+});
+
+const render = (): void =>
+  ReactDOM.render(
+    admin ? (
+      <SpeelUIProvider ui={fluentV8Adapter}>
+        <ReportManagersSetup identity={identity} />
+        <CustomerAccessSetup
+          ctx={ctx}
+          identity={identity}
+          sitePages={sitePages}
+        />
+        <SpeelProvider db={ctx} ui={fluentV8Adapter}>
+          <ProgramsSetup />
+        </SpeelProvider>
+      </SpeelUIProvider>
+    ) : (
+      withShowcase(
+        <section style={section}>
+          {withIdentity ? (
+            <TrackerApp ctx={ctx} identity={identity} />
+          ) : (
+            <TrackerApp ctx={ctx} />
+          )}
+        </section>,
+      )
+    ),
+    mount,
+    () => {
+      document.body.dataset["ready"] = "1";
+    },
+  );
+void withCustomerProject().then(render);

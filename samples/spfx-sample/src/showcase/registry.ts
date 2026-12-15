@@ -96,7 +96,7 @@ export const FEATURES: readonly FeatureEntry[] = [
         pkg: "@speel/core",
         api: "hasOptionsQueryAsync(searchesDisplayField())",
       },
-      { pkg: "@speel/react", api: "createsByForm, createsByDisplayField" },
+      { pkg: "@speel/core", api: "createsByDisplayField" },
       { pkg: "@speel/core", api: "relationship fixup (nav wins)" },
     ],
     docs: [

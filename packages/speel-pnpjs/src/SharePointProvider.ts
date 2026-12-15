@@ -1296,6 +1296,13 @@ export class SharePointProvider
     );
   }
 
+  getFolderIdAsync(
+    list: IListHandle,
+    listRelativePath: string,
+  ): Promise<number | null> {
+    return this.files.getFolderIdAsync(list, listRelativePath);
+  }
+
   renameFolderAsync(
     list: IListHandle,
     listRelativePath: string,

@@ -2,12 +2,14 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { openApp } from "./harness";
 
 const table = (page: Page) => page.locator('[data-feature="milestones.table"]');
-/** Opens a Fluent date picker by its label and clicks day 15 (always in view). */
-const pickDay15 = async (page: Page, scope: Locator, label: string) => {
+/** Opens a Fluent date picker by its label and clicks a mid-month day (always in view):
+ *  15, or 16 when 15 is today — today's cell is drawn apart and never settles for a click. */
+const pickMidMonthDay = async (page: Page, scope: Locator, label: string) => {
+  const day = new Date().getDate() === 15 ? "16" : "15";
   await scope.getByRole("combobox", { name: label }).click();
   await page
     .locator('button[class*="dayButton"]')
-    .filter({ hasText: /^15$/ })
+    .filter({ hasText: new RegExp(`^${day}$`) })
     .first()
     .click();
 };
@@ -49,12 +51,12 @@ test("a completed milestone needs its actual date", async ({ page }) => {
   await form.getByRole("textbox", { name: "Milestone" }).fill("Pilot");
   await form.getByRole("combobox", { name: "Status" }).click();
   await page.getByRole("option", { name: "Complete" }).click();
-  await pickDay15(page, form, "Planned date");
+  await pickMidMonthDay(page, form, "Planned date");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toBeAttached();
   await expect(page.getByText("Milestone created")).toHaveCount(0);
 
-  await pickDay15(page, form, "Actual date");
+  await pickMidMonthDay(page, form, "Actual date");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Milestone created")).toBeVisible();
   await expect(rowOf(page, "Pilot")).toHaveCount(1);

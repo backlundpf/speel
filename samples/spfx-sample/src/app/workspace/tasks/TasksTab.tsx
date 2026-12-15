@@ -1,4 +1,5 @@
 import * as React from "react";
+import { placement } from "../../access/accessModel";
 import {
   useOverlays,
   useSpeelUI,
@@ -45,6 +46,7 @@ export const TasksTab: React.FC<{ project: Project }> = ({ project }) => {
       entity: draft,
       mode: "create",
       sections: TASK_SECTIONS,
+      ...placement(project),
     });
     if (action === "submit") {
       toast.success("Task created");

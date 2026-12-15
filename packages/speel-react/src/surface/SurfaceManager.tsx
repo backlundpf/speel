@@ -35,6 +35,7 @@ export type FormRequest<T extends IEntity = IEntity> = {
     | "exclude"
     | "allowEdit"
     | "beforeSubmit"
+    | "folder"
     | "onSubmit"
   >;
 
@@ -241,6 +242,7 @@ export function SurfaceManager({
           ...(o.exclude ? { exclude: o.exclude } : {}),
           ...(o.allowEdit !== undefined ? { allowEdit: o.allowEdit } : {}),
           ...(o.beforeSubmit ? { beforeSubmit: o.beforeSubmit } : {}),
+          ...(o.folder !== undefined ? { folder: o.folder } : {}),
           ...(o.onSubmit ? { onSubmit: o.onSubmit } : {}),
           ...(r.variant === "document" ? { variant: "document" as const } : {}),
           ...((o as DocumentFormRequest).accept !== undefined

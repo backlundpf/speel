@@ -1245,6 +1245,22 @@ export class FakeStorageProvider
     return out;
   }
 
+  async getFolderIdAsync(
+    list: IListHandle,
+    listRelativePath: string,
+  ): Promise<number | null> {
+    // The folder's own row (materialized by ensureFoldersAsync) is located by
+    // FileRef, which rename rewrites and delete removes — so the id follows the
+    // folder through a rename and is gone after a delete, as on SharePoint.
+    if (!this.folderPaths.get(listKey(list))?.has(listRelativePath))
+      return null;
+    const url = `/sites/dev/${list.value}/${listRelativePath}`;
+    for (const [id, item] of this.store(list)) {
+      if (item.FSObjType === 1 && item.FileRef === url) return id;
+    }
+    return null;
+  }
+
   /** Test helper: server-relative URLs of files uploaded to a list. */
   getFiles(list: IListHandle): string[] {
     return [...(this.filesByUrl.get(listKey(list))?.keys() ?? [])];

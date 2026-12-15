@@ -61,8 +61,8 @@ confirm(opts: ConfirmRequest): Promise<boolean>
 ```
 
 `FormRequest` accepts `surface` (`'modal'` | `'panel'`, default `'panel'`), the form inputs
-(`title`, `entity`, `mode`, `sections`, `fields`, `exclude`, `beforeSubmit`, `onSubmit` —
-see the forms page) and every chrome prop below, `style` included.
+(`title`, `entity`, `mode`, `sections`, `fields`, `exclude`, `beforeSubmit`, `folder`,
+`onSubmit` — see the forms page) and every chrome prop below, `style` included.
 
 **`showDocumentForm`** hosts the document form for `SpeelDocument` entities: a
 required file input with upload progress in create mode (plus an `accept` filter),

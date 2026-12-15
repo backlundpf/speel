@@ -133,6 +133,12 @@ export interface IIdentityProvider {
   ): Promise<Record<string, unknown>>;
 
   /**
+   * Make `ownerPrincipalId` — a user or a group — the owner of site group `groupId`.
+   * Immediate, like `createGroupAsync`, which it follows when a group is created with an owner.
+   */
+  setGroupOwnerAsync(groupId: number, ownerPrincipalId: number): Promise<void>;
+
+  /**
    * The web's Owners, Members, and Visitors groups. Each may be absent: some templates never
    * create a visitor group, and an administrator can clear one. One call, because the caller
    * that wants any of them almost always wants the set.
@@ -199,6 +205,15 @@ export interface IIdentityProvider {
   getRoleAssignmentsAsync(
     resource: ResolvedResource,
   ): Promise<Record<string, unknown>[]>;
+
+  /**
+   * The securable's whole permission state in one read: `HasUniqueRoleAssignments` and
+   * `RoleAssignments` (each with `Member` and `RoleDefinitionBindings`) — the same wire shape
+   * an entity's securable expand carries, so the reconcile engine takes either.
+   */
+  getSecurableAsync(
+    resource: ResolvedResource,
+  ): Promise<Record<string, unknown>>;
 
   /**
    * Applies wire-ready mutations, as few round trips as the transport allows, executing them

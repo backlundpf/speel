@@ -3,6 +3,7 @@ import {
   SpeelForm,
   useOverlays,
   useSpeelContext,
+  useIdentity,
   useSpeelUI,
   type EntityForm,
   type FormSection,
@@ -20,6 +21,7 @@ import { progressOf } from "../workspace/overview";
 import { monthName } from "./months";
 import { milestonesHit, suggestPercent } from "./statusRules";
 import { startStatusAsync } from "./startStatus";
+import { syncStatusPermissionsAsync } from "../access/customerAccess";
 import { STATUS_SECTIONS } from "./statusForm";
 import type { StatusState } from "../../entities/statusValues";
 
@@ -30,6 +32,10 @@ export function filledSections(status: ProjectStatus): FormSection[] {
     fields: filledFields(status, s.fields),
   })).filter((s) => s.fields.length > 0);
 }
+
+/** Shown when a status saved but its permissions (draft: team only) did not follow. */
+export const ACCESS_NOT_UPDATED =
+  "Saved, but who can see it was not updated. Run Customer access on Admin to repair.";
 
 /** The toast for a save that moved the status from `before` to `after`. */
 const savedMessage = (before: string | null, after: StatusState): string =>
@@ -105,6 +111,7 @@ export const StatusMonthCard: React.FC<{
 }) => {
   const ui = useSpeelUI();
   const db = useSpeelContext();
+  const identity = useIdentity();
   const { toast } = useOverlays();
   const [starting, setStarting] = React.useState(false);
   // A save in flight: the buttons wait for it.
@@ -147,6 +154,11 @@ export const StatusMonthCard: React.FC<{
     toast.success(
       move ? savedMessage(move.before, move.after) : "Status saved",
     );
+    // Draft ⇄ Submitted changes who may see it (a customer's drafts are the team's alone).
+    if (move && move.before !== move.after && status)
+      void syncStatusPermissionsAsync(identity, status, project).then((r) => {
+        if (r === "failed") toast.warning(ACCESS_NOT_UPDATED);
+      });
     refocus.current = true;
     setFormKey((k) => k + 1);
     void onChanged();
@@ -188,14 +200,16 @@ export const StatusMonthCard: React.FC<{
     if (starting || !tasks) return;
     setStarting(true);
     try {
-      const outcome = await startStatusAsync(db, {
+      const { outcome, access } = await startStatusAsync(db, {
         project,
         month,
         tasks,
         previous,
+        ...(identity ? { identity } : {}),
       });
       if (outcome === "started") toast.success("Status started");
       else toast.warning(`${label} already has a status`);
+      if (access === "failed") toast.warning(ACCESS_NOT_UPDATED);
       await onChanged();
       refocus.current = true;
     } catch (e) {

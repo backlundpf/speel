@@ -5,7 +5,8 @@ import {
   type SiteGroup,
   type SiteUser,
 } from "@speel/core";
-import type { GroupRef, UserRef } from "./refs.js";
+import type { GroupRef, PrincipalRef, UserRef } from "./refs.js";
+import { GroupOwnerNotSetException } from "./errors.js";
 import type { PrincipalResolver } from "./PrincipalResolver.js";
 import type { IdentityChangeQueue } from "./IdentityChangeQueue.js";
 import { toSiteGroup } from "./mapPrincipal.js";
@@ -104,19 +105,54 @@ export class GroupManager {
    *
    * Not "ensure": a duplicate title is an error, not an idempotent no-op. SharePoint refuses
    * it, and a caller that wants friendlier handling should `get()` first.
+   *
+   * `owner` (a user or a group) is resolved before the group is created, so a bad ref fails
+   * with nothing created; omitted, the creator owns it. If setting the owner then fails, the
+   * group still exists, so this rejects with a
+   * {@link GroupOwnerNotSetException} carrying the group — finish with `setOwner`, never by
+   * creating again.
    */
   async create(
     title: string,
-    opts?: { description?: string },
+    opts?: { description?: string; owner?: PrincipalRef },
   ): Promise<SiteGroup> {
+    // Resolve the owner first: a bad ref then fails with nothing created.
+    const ownerId =
+      opts?.owner === undefined
+        ? undefined
+        : await this.resolver.principalId(opts.owner);
     const rec = await this.provider.createGroupAsync(title, opts?.description);
-    // The group exists from here on: a failed follow-up read must not report the create
-    // as failed (a retry would hit "name taken"), so it falls back to the record as made.
-    try {
-      return (await this.fromSiteGroups([rec]))[0]!;
-    } catch {
-      return toSiteGroup(rec);
+    // The group exists from here on: a failed follow-up must not report the create as
+    // failed (a retry would hit "name taken").
+    let ownerError: { error: unknown } | undefined;
+    if (ownerId !== undefined) {
+      try {
+        await this.provider.setGroupOwnerAsync(rec.Id as number, ownerId);
+      } catch (error: unknown) {
+        ownerError = { error };
+      }
     }
+    let group: SiteGroup;
+    try {
+      group = (await this.fromSiteGroups([rec]))[0]!;
+    } catch {
+      group = toSiteGroup(rec);
+    }
+    if (ownerError)
+      throw new GroupOwnerNotSetException(group, ownerError.error);
+    return group;
+  }
+
+  /**
+   * Make `owner` — a user or a group — the owner of `group`. Immediate, like `create`: it is
+   * the provisioning step `create({ owner })` runs, and the way to finish one that failed.
+   */
+  async setOwner(group: GroupRef, owner: PrincipalRef): Promise<void> {
+    const [groupId, ownerId] = await Promise.all([
+      this.resolver.groupId(group),
+      this.resolver.principalId(owner),
+    ]);
+    await this.provider.setGroupOwnerAsync(groupId, ownerId);
   }
 
   async get(ref: GroupRef): Promise<SiteGroup | null> {

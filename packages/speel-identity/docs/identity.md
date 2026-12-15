@@ -125,7 +125,12 @@ group rather than answer `[]`.
 `groups.create(title)` makes a group and returns it. It is the one mutation here that does not
 stage — `saveChangesAsync` reports a tally rather than entities, and the reason to create a
 group is to reference the thing you just made. A duplicate title is an error, not an idempotent
-no-op; `get()` first if you want to handle that yourself.
+no-op; `get()` first if you want to handle that yourself. `create(title, { owner })` sets the
+owner — a user or a group, such as the site's Owners — before returning; `groups.setOwner(group,
+owner)` does it later. An owner that does not resolve fails before anything is created. If
+setting the owner fails after the group exists, `create` rejects with
+`GroupOwnerNotSetException`, whose `group` is the created group: finish with `setOwner`, since
+creating again would hit "name taken".
 
 `groups.associated()` returns the web's own Owners, Members, and Visitors groups in one read.
 Each is nullable — a web can genuinely lack one, and whether that matters is the caller's policy

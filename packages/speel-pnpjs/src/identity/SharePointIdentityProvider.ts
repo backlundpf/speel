@@ -11,6 +11,7 @@ import "@pnp/sp/site-users/web.js";
 import "@pnp/sp/site-groups/web.js";
 import "@pnp/sp/profiles/index.js";
 import type { SPFI } from "@pnp/sp";
+import type { Queryable } from "@pnp/queryable";
 import type {
   IBasePermissions,
   IRoleDefinitionInfo,
@@ -212,6 +213,19 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   }
 
   /**
+   * SP.Group.SetUserAsOwner takes any principal id, a group's included — which is how a
+   * group comes to be owned by the site's Owners group rather than by whoever created it.
+   */
+  async setGroupOwnerAsync(
+    groupId: number,
+    ownerPrincipalId: number,
+  ): Promise<void> {
+    await this.sp.web.siteGroups
+      .getById(groupId)
+      .setUserAsOwner(ownerPrincipalId);
+  }
+
+  /**
    * The people picker, plus — when a Graph source is configured — a directory search that
    * finds a person by every word typed, in any order ("Smith, John", "Smi Jo"), or by the
    * start of their login or address. The picker's ranking comes first; directory hits it
@@ -259,6 +273,16 @@ export class SharePointIdentityProvider implements IIdentityProvider {
    * on top of this. The security selector import above is what puts those methods there.
    * Takes the SPFI to build against, because a batched scope is a different instance.
    */
+  /**
+   * A securable for READING permission state: never from the HTTP cache. PnP sends GETs with
+   * `cache: "no-cache"`, so the browser revalidates by ETag — and an item's or list's ETag
+   * tracks its content version, which a permission change does not bump. SharePoint answers
+   * 304 and the browser serves the state from before the change.
+   */
+  #fresh(resource: ResolvedResource) {
+    return this.#securable(this.sp, resource).using(NoStore());
+  }
+
   #securable(sp: SPFI, resource: ResolvedResource) {
     switch (resource.kind) {
       case "web":
@@ -347,7 +371,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     resource: ResolvedResource,
     loginName?: string,
   ): Promise<BasePermissions> {
-    const securable = this.#securable(this.sp, resource);
+    const securable = this.#fresh(resource);
     const mask =
       loginName === undefined
         ? await securable.getCurrentUserEffectivePermissions()
@@ -362,9 +386,39 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   }
 
   async getRoleAssignmentsAsync(resource: ResolvedResource): Promise<Rec[]> {
-    return await this.#securable(this.sp, resource).roleAssignments.expand(
+    return await this.#fresh(resource).roleAssignments.expand(
       "Member",
       "RoleDefinitionBindings",
     )();
   }
+
+  /**
+   * The unique flag and every assignment with its member and role bindings, in one request —
+   * the same select/expand paths the entity securable expand uses, so the record has the
+   * shape identity's materializer already reads.
+   */
+  async getSecurableAsync(resource: ResolvedResource): Promise<Rec> {
+    const rec: unknown = await this.#fresh(resource)
+      .select(
+        "HasUniqueRoleAssignments",
+        "RoleAssignments/Member",
+        "RoleAssignments/RoleDefinitionBindings",
+      )
+      .expand(
+        "RoleAssignments/Member",
+        "RoleAssignments/RoleDefinitionBindings",
+      )();
+    return { ...(rec as Rec) };
+  }
+}
+
+/** A request that neither reads nor writes the browser's HTTP cache. */
+function NoStore() {
+  return (instance: Queryable): Queryable => {
+    instance.on.pre(async function (url, init, result) {
+      init.cache = "no-store";
+      return [url, init, result];
+    });
+    return instance;
+  };
 }

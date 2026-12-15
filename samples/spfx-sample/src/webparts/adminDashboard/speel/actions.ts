@@ -5,6 +5,12 @@ import type { SpeelIdentity } from "@speel/identity";
 import { Project } from "../../../entities/Project";
 import { Programs } from "../../../entities/Programs";
 import { Tags } from "../../../entities/Tags";
+import { Customer } from "../../../entities/Customer";
+import { Tasks } from "../../../entities/Tasks";
+import { Milestone } from "../../../entities/Milestone";
+import { ProjectStatus } from "../../../entities/ProjectStatus";
+import { Risk } from "../../../entities/Risk";
+import { ProjectArtifact } from "../../../entities/ProjectArtifact";
 
 // Demo actions that exercise the @speel/core surface against the live
 // SharePoint site behind the ProjectDashboardContext. All results print to
@@ -568,10 +574,17 @@ declare global {
       Project: typeof Project;
       Programs: typeof Programs;
       Tags: typeof Tags;
+      Customer: typeof Customer;
+      Tasks: typeof Tasks;
+      Milestone: typeof Milestone;
+      ProjectStatus: typeof ProjectStatus;
+      Risk: typeof Risk;
+      ProjectArtifact: typeof ProjectArtifact;
       migrations?: IMigrations;
       seed?: () => Promise<void>;
       conformance?: import("./conformance").IConformance;
       reportManagers?: () => Promise<{ created: boolean; added: boolean }>;
+      customerAccess?: import("./customerAccess").ICustomerAccess;
     };
   }
 }
@@ -580,7 +593,19 @@ export function exposeOnWindow(
   ctx: ProjectDashboardContext,
   actions: IActions,
 ): void {
-  window.pd = { ctx, actions, Project, Programs, Tags };
+  window.pd = {
+    ctx,
+    actions,
+    Project,
+    Programs,
+    Tags,
+    Customer,
+    Tasks,
+    Milestone,
+    ProjectStatus,
+    Risk,
+    ProjectArtifact,
+  };
   console.log(
     "%cspeel-core dashboard ready",
     "color:#0ea5e9;font-weight:bold;",

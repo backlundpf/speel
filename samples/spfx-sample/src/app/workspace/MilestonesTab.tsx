@@ -1,4 +1,5 @@
 import * as React from "react";
+import { placement } from "../access/accessModel";
 import {
   SpeelEntityTable,
   useOverlays,
@@ -38,6 +39,7 @@ export const MilestonesTab: React.FC<{ project: Project }> = ({ project }) => {
       entity: draft,
       mode: "create",
       sections: MILESTONE_SECTIONS,
+      ...placement(project),
     });
     if (action === "submit") {
       toast.success("Milestone created");

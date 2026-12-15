@@ -327,6 +327,17 @@ export interface IFileSystem {
   ): Promise<ReadonlyMap<string, Result<string>>>;
 
   /**
+   * The list-item id of the folder at `listRelativePath` (normalized 'a/b' form,
+   * as `ensureFoldersAsync` takes it), or `null` when no folder is there. A
+   * folder is a list item, so the id is what anything item-shaped takes —
+   * permissions, for one. Other failures throw.
+   */
+  getFolderIdAsync(
+    list: IListHandle,
+    listRelativePath: string,
+  ): Promise<number | null>;
+
+  /**
    * Upload file content into a folder (or the library root when
    * `folderServerRelativeUrl` is null), resolve the implicitly-created list
    * item, and apply `fields` as its metadata. Not batchable (chunked
