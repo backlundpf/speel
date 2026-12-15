@@ -112,6 +112,14 @@ export interface EntityFormOptions {
    */
   folder?: string | ((entity: IEntity) => string | undefined);
   /**
+   * View mode only: what the form shows (`fields` — every field when absent — less
+   * `exclude`). A view form loads only the navigations it shows, so it never reads a
+   * relationship nothing on screen needs (one in a list the user may not be allowed to
+   * read). Create and edit forms load every navigation regardless, so a save never clears
+   * one the form did not show.
+   */
+  shown?: { fields?: readonly string[]; exclude?: readonly string[] };
+  /**
    * Replace the default persistence (create-mode add + saveChangesAsync). Runs
    * AFTER validation, beforeSubmit, the FileDirRef folder consume, and applying
    * the draft values onto the entity — the form does NOT track or save the
@@ -177,6 +185,28 @@ export function useEntityFormContext(): EntityForm {
       "useField must be used within an <EntityFormProvider> (created by useEntityForm).",
     );
   return f;
+}
+
+/** Whether a form showing `shown` displays the field `name` (no `shown`: everything). */
+function isShown(shown: EntityFormOptions["shown"], name: string): boolean {
+  if (!shown) return true;
+  if (shown.exclude?.includes(name)) return false;
+  return shown.fields === undefined || shown.fields.includes(name);
+}
+
+/** What a form body with these props shows, for `EntityFormOptions.shown`. */
+export function shownBy(props: {
+  fields?: readonly string[] | undefined;
+  exclude?: readonly string[] | undefined;
+  sections?: readonly { fields: readonly string[] }[] | undefined;
+}): NonNullable<EntityFormOptions["shown"]> {
+  const fields = props.sections
+    ? props.sections.flatMap((s) => s.fields)
+    : props.fields;
+  return {
+    ...(fields !== undefined ? { fields } : {}),
+    ...(props.exclude !== undefined ? { exclude: props.exclude } : {}),
+  };
 }
 
 /**
@@ -353,6 +383,7 @@ export function useEntityForm<T extends IEntity>(
     void (async () => {
       const entry = ctx.entry(entity);
       for (const nav of et.navigations()) {
+        if (mode === "view" && !isShown(options?.shown, nav.name)) continue;
         // Form-level skip: the user already chose a value in this session. Distinct from the
         // entry's isLoaded, which answers whether stored data was fetched.
         const current = form.store.state.values[nav.name];

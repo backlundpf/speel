@@ -4,6 +4,7 @@ import type { IEntity, FormMode, SpeelDocument } from "@speel/core";
 import type { DrawerProps, ModalStyle } from "../adapter/SpeelUIAdapter.js";
 import {
   useEntityForm,
+  shownBy,
   type EntityFormOptions,
 } from "../form/useEntityForm.js";
 import { EntityFormBody } from "../form/EntityFormBody.js";
@@ -87,6 +88,8 @@ function Inner<T extends IEntity>(
       onError?.(err);
     },
     ...(isDocument ? parts.formOptions : {}),
+    // A document form's body adds its own fields (the file, its folder): it loads them all.
+    ...(isDocument ? {} : { shown: shownBy({ fields, exclude, sections }) }),
     ...(p.beforeSubmit ? { beforeSubmit: p.beforeSubmit } : {}),
     ...(p.folder !== undefined
       ? { folder: p.folder as NonNullable<EntityFormOptions["folder"]> }

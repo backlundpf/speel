@@ -1,6 +1,10 @@
 import { useState } from "react";
 import type { IEntity, FormMode, IAddOptions } from "@speel/core";
-import { useEntityForm, type EntityFormOptions } from "./useEntityForm.js";
+import {
+  useEntityForm,
+  shownBy,
+  type EntityFormOptions,
+} from "./useEntityForm.js";
 import { EntityFormBody, type FormSection } from "./EntityFormBody.js";
 import { FormFooter } from "./formFooter.js";
 import type { EntityForm } from "./useEntityForm.js";
@@ -96,6 +100,7 @@ function SpeelFormInner<T extends IEntity>(
       onSaved?.(e as T);
     },
     ...(onError ? { onError } : {}),
+    shown: shownBy({ fields, exclude, sections }),
     ...(beforeSubmit ? { beforeSubmit } : {}),
     ...(folder !== undefined
       ? { folder: folder as NonNullable<EntityFormOptions["folder"]> }
