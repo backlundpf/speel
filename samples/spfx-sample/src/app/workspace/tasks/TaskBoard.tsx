@@ -1,13 +1,9 @@
 import * as React from "react";
 import { useOverlays, useSpeelContext, useSpeelUI } from "@speel/react";
 import { TASK_STATUSES, Tasks, type TaskStatus } from "../../../entities/Tasks";
-import { dueState } from "../../projects/health";
 import { errMsg } from "../../shared/errors";
-import { shortDate } from "../../shared/dates";
-import { HealthBadge } from "../../shared/HealthBadge";
-import { PersonaName } from "../../shared/PersonaName";
 import { useConfirmDelete } from "../../shared/useConfirmDelete";
-import { boardColumns, matchesFilter } from "./board";
+import { TaskBoardView } from "../../shared/tasks/TaskBoardView";
 import { moveTaskAsync } from "./moveTask";
 import { deleteTaskAsync } from "./deleteTask";
 
@@ -39,7 +35,6 @@ export const TaskBoard: React.FC<{
   const [moved, setMoved] = React.useState<Record<number, TaskStatus>>({});
   const [saving, setSaving] = React.useState<Record<number, true>>({});
   const [menuFor, setMenuFor] = React.useState<number | null>(null);
-  const [dropTarget, setDropTarget] = React.useState<TaskStatus | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
   const cards = React.useRef(new Map<number, HTMLDivElement>());
   // A card moved from its menu re-mounts in its new column, taking focus with it: this
@@ -159,169 +154,92 @@ export const TaskBoard: React.FC<{
     }
   };
 
-  const onDrop = (e: React.DragEvent, status: TaskStatus): void => {
-    e.preventDefault();
-    setDropTarget(null);
-    const id = Number(e.dataTransfer.getData("text/plain"));
-    const task = tasks.find((t) => t.Id === id);
-    if (task) void move(task, status);
-  };
-
-  const today = new Date();
-  const columns = boardColumns(
-    tasks
-      .filter((t) => matchesFilter(t, filter))
-      .map((t) => ({
-        task: t,
-        Title: t.Title,
-        Status: statusOf(t),
-        DueDate: t.DueDate,
-      })),
-  );
-
   return (
-    <div data-feature="tasks.board" className="pt-board">
-      {columns.map((col) => (
-        <section
-          key={col.status}
-          ref={(el) => {
-            if (el) lanes.current.set(col.status, el);
-            else lanes.current.delete(col.status);
-          }}
-          // Focusable from script only: where focus goes when its last card is deleted.
-          tabIndex={-1}
-          aria-label={col.status}
-          className="pt-lane"
-          data-accent={col.status === "Blocked" ? "danger" : undefined}
-          data-drop={dropTarget === col.status || undefined}
-          onDragOver={(e) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-            setDropTarget(col.status);
-          }}
-          onDragLeave={() => setDropTarget(null)}
-          onDrop={(e) => onDrop(e, col.status)}
-        >
-          <h3 className="pt-lane-title">
-            {col.status}{" "}
-            <span className="pt-count">
-              {col.tasks.length}
-              <span className="pt-sr-only">
-                {col.tasks.length === 1 ? " task" : " tasks"}
-              </span>
-            </span>
-          </h3>
-          {col.tasks.map(({ task }, i) => {
-            const neighbour = (col.tasks[i + 1] ?? col.tasks[i - 1])?.task.Id;
-            const id = task.Id ?? 0;
-            const title = task.Title?.trim() || "(Untitled task)";
-            const busy = !!saving[id];
-            const health = dueState(task.DueDate, col.status === "Done", today);
-            return (
-              <div
-                key={id}
-                ref={(el) => {
-                  if (el) cards.current.set(id, el);
-                  else cards.current.delete(id);
-                }}
-                role="group"
-                aria-label={title}
-                aria-busy={busy || undefined}
-                draggable={!busy}
-                onDragStart={(e) => {
-                  e.dataTransfer.setData("text/plain", String(id));
-                  e.dataTransfer.effectAllowed = "move";
-                }}
-                className="pt-task"
-                data-busy={busy || undefined}
-              >
-                <div className="pt-task-head">
-                  <span className="pt-task-title">
-                    <ui.Link text={title} onClick={() => onOpen(task)} />
-                  </span>
-                  <ui.Menu
-                    open={menuFor === id}
-                    onOpenChange={(o) => setMenuFor(o ? id : null)}
-                    sections={[
-                      {
-                        key: "move",
-                        title: "Move to",
-                        items: TASK_STATUSES.map((s) => ({
-                          key: s,
-                          text: s,
-                          checked: s === col.status,
-                          // While its move saves, the card offers no other: the
-                          // button itself stays enabled so it can hold focus.
-                          disabled: busy || s === col.status,
-                          onClick: () => void move(task, s, true),
-                        })),
-                      },
-                      {
-                        key: "task",
-                        items: [
-                          {
-                            key: "open",
-                            text: "Open",
-                            iconName: "OpenPane",
-                            onClick: () => onOpen(task),
-                          },
-                          {
-                            key: "delete",
-                            text: "Delete",
-                            iconName: "Delete",
-                            disabled: busy,
-                            onClick: () =>
-                              void remove(task, col.status, neighbour),
-                          },
-                        ],
-                      },
-                    ]}
-                    trigger={
-                      <ui.IconButton
-                        iconName="More"
-                        title="More"
-                        ariaLabel={`More actions for "${title}"`}
-                        ariaHasPopup="menu"
-                        ariaExpanded={menuFor === id}
-                        onClick={() => setMenuFor(menuFor === id ? null : id)}
-                      />
-                    }
-                  />
-                </div>
-                {(task.AssignedTo?.Title ||
-                  task.DueDate ||
-                  health === "late" ||
-                  health === "due-soon") && (
-                  <div className="pt-task-meta">
-                    <PersonaName person={task.AssignedTo} coinOnly />
-                    {task.DueDate && (
-                      <span className="pt-meta">
-                        {shortDate(task.DueDate, today)}
-                      </span>
-                    )}
-                    {(health === "late" || health === "due-soon") && (
-                      <HealthBadge health={health} />
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {col.status === "To Do" && (
-            <div className="pt-lane-foot">
-              <ui.Button
-                text="Add task"
-                iconName="Add"
-                appearance="subtle"
-                onClick={() => onAdd(col.status)}
+    <TaskBoardView
+      tasks={tasks}
+      filter={filter}
+      statusOf={statusOf}
+      onOpen={onOpen}
+      onMove={(t, to) => void move(t, to)}
+      busy={(id) => !!saving[id]}
+      cardRef={(id, el) => {
+        if (el) cards.current.set(id, el);
+        else cards.current.delete(id);
+      }}
+      laneRef={(status, el) => {
+        if (el) lanes.current.set(status, el);
+        else lanes.current.delete(status);
+      }}
+      cardMenu={(task, lane, neighbour) => {
+        const id = task.Id ?? 0;
+        const title = task.Title?.trim() || "(Untitled task)";
+        const busy = !!saving[id];
+        return (
+          <ui.Menu
+            open={menuFor === id}
+            onOpenChange={(o) => setMenuFor(o ? id : null)}
+            sections={[
+              {
+                key: "move",
+                title: "Move to",
+                items: TASK_STATUSES.map((s) => ({
+                  key: s,
+                  text: s,
+                  checked: s === lane,
+                  // While its move saves, the card offers no other: the
+                  // button itself stays enabled so it can hold focus.
+                  disabled: busy || s === lane,
+                  onClick: () => void move(task, s, true),
+                })),
+              },
+              {
+                key: "task",
+                items: [
+                  {
+                    key: "open",
+                    text: "Open",
+                    iconName: "OpenPane",
+                    onClick: () => onOpen(task),
+                  },
+                  {
+                    key: "delete",
+                    text: "Delete",
+                    iconName: "Delete",
+                    disabled: busy,
+                    onClick: () => void remove(task, lane, neighbour),
+                  },
+                ],
+              },
+            ]}
+            trigger={
+              <ui.IconButton
+                iconName="More"
+                title="More"
+                ariaLabel={`More actions for "${title}"`}
+                ariaHasPopup="menu"
+                ariaExpanded={menuFor === id}
+                onClick={() => setMenuFor(menuFor === id ? null : id)}
               />
-            </div>
-          )}
-        </section>
-      ))}
+            }
+          />
+        );
+      }}
+      laneFoot={(status) =>
+        status === "To Do" && (
+          <div className="pt-lane-foot">
+            <ui.Button
+              text="Add task"
+              iconName="Add"
+              appearance="subtle"
+              onClick={() => onAdd(status)}
+            />
+          </div>
+        )
+      }
+    >
       <div role="status" aria-live="polite" className="pt-sr-only">
         {announcement}
       </div>
-    </div>
+    </TaskBoardView>
   );
 };

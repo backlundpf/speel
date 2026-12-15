@@ -1,15 +1,7 @@
 import * as React from "react";
-import {
-  SpeelEntityTable,
-  useOverlays,
-  useSpeelUI,
-  type SpeelEntityTableHandle,
-} from "@speel/react";
-import { Tasks } from "../../../entities/Tasks";
-import { HEALTH_LABEL, dueState } from "../../projects/health";
-import { StatusPill } from "../../shared/StatusPill";
-import { HealthBadge } from "../../shared/HealthBadge";
-import { PersonaName } from "../../shared/PersonaName";
+import { useOverlays, type SpeelEntityTableHandle } from "@speel/react";
+import type { Tasks } from "../../../entities/Tasks";
+import { TaskListView } from "../../shared/tasks/TaskListView";
 import { useConfirmDelete } from "../../shared/useConfirmDelete";
 import { TASK_SECTIONS } from "./taskForm";
 import { deleteTaskAsync } from "./deleteTask";
@@ -23,10 +15,8 @@ export const TaskList: React.FC<{
   onOpen: (t: Tasks) => void;
   onChanged: () => void;
 }> = ({ projectId, tableRef, toolbar, onOpen, onChanged }) => {
-  const ui = useSpeelUI();
   const { showForm, toast } = useOverlays();
   const confirmDelete = useConfirmDelete();
-  const today = new Date();
 
   const edit = async (t: Tasks): Promise<void> => {
     const { action } = await showForm({
@@ -52,54 +42,17 @@ export const TaskList: React.FC<{
   };
 
   return (
-    <div data-feature="tasks.list">
-      <SpeelEntityTable
-        ref={tableRef}
-        of={Tasks}
-        width="100%"
-        toolbar={toolbar}
-        query={(s) =>
-          s
-            .where((t) => t.ProjectId.eq(projectId))
-            .orderBy((t) => t.DueDate, "asc")
-        }
-        search={{ placeholder: "Search tasks" }}
-        exportXlsx={{ fileNamePrefix: "tasks" }}
-        columns={(t) => [
-          t.Title.with({
-            render: (r) => (
-              <ui.Link
-                text={r.Title?.trim() || "(Untitled task)"}
-                onClick={() => onOpen(r)}
-              />
-            ),
-          }),
-          t.Status.with({ render: (r) => <StatusPill status={r.Status} /> }),
-          t.AssignedTo.with({
-            render: (r) => <PersonaName person={r.AssignedTo} />,
-          }),
-          t.DueDate,
-          {
-            key: "due",
-            header: "Due",
-            render: (r) => (
-              <HealthBadge
-                health={dueState(r.DueDate, r.Status === "Done", today)}
-              />
-            ),
-            exportValue: (r) =>
-              HEALTH_LABEL[dueState(r.DueDate, r.Status === "Done", today)],
-          },
-          t.EstimateHours.with({ align: "end" }),
-        ]}
-        rowActions={{
-          onView: onOpen,
-          onEdit: (t) => void edit(t),
-          onDelete: (t) => void remove(t),
-        }}
-        emptyMessage="No tasks yet — add one."
-        loadingMessage="Loading tasks…"
-      />
-    </div>
+    <TaskListView
+      projectId={projectId}
+      tableRef={tableRef}
+      toolbar={toolbar}
+      onOpen={onOpen}
+      rowActions={{
+        onView: onOpen,
+        onEdit: (t) => void edit(t),
+        onDelete: (t) => void remove(t),
+      }}
+      emptyMessage="No tasks yet — add one."
+    />
   );
 };
