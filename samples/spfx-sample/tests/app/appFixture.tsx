@@ -750,25 +750,29 @@ async function withCustomerProject(): Promise<void> {
 // the fixture's other projects are internal. The portal's context goes through `asCustomer`:
 // internal-only lists refuse (window.__refused logs each attempt) and the customer-visible
 // ones return only customer-1's rows. window.__ctx is that context; window.__portal the ids.
+// `&as=team` reads as a team member instead (every list, nothing refused).
 const portal = search.get("portal");
 const refusedLog: string[] = [];
+// `&as=team` opens the portal as a team member, who can read every list: no `asCustomer`.
+const portalProvider =
+  search.get("as") === "team"
+    ? provider
+    : asCustomer(provider, {
+        folder: "customer-1",
+        refused: [
+          "Risks",
+          "Mitigations",
+          "TaskComments",
+          "MonthlyReports",
+          "ReportProjects",
+        ],
+        log: refusedLog,
+      });
 const portalCtx =
   portal === null
     ? null
     : initSpeelDbContext(ProjectDashboardContext, (b) =>
-        b.useProvider(
-          asCustomer(provider, {
-            folder: "customer-1",
-            refused: [
-              "Risks",
-              "Mitigations",
-              "TaskComments",
-              "MonthlyReports",
-              "ReportProjects",
-            ],
-            log: refusedLog,
-          }),
-        ),
+        b.useProvider(portalProvider),
       );
 const portalIdentity =
   portalCtx === null
@@ -816,7 +820,7 @@ async function withPortalData(): Promise<void> {
     Status: "In Progress",
     AssignedToId: 7,
     DueDate: inDays(20),
-    Description: "Pages, navigation and search",
+    Details: "<p>Pages, navigation and search</p>",
   });
   task({ Title: "Approve the design", Status: "To Do", DueDate: inDays(9) });
   provider.seedRow(milestones, {

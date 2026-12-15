@@ -1,0 +1,29 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
+  "id": "1185049f-54c3-4590-9b18-e89b25eab561",
+  "alias": "CustomerPortalWebPart",
+  "componentType": "WebPart",
+
+  // The "*" signifies that the version should be taken from the package.json
+  "version": "*",
+  "manifestVersion": 2,
+
+  "requiresCustomScript": false,
+  "supportedHosts": ["SharePointWebPart", "SharePointFullPage"],
+  "supportsThemeVariants": true,
+  // Full-width sections: the portal fills the page width.
+  "supportsFullBleed": true,
+
+  "preconfiguredEntries": [
+    {
+      "groupId": "5c03119e-3074-46fd-976b-c60198311f70", // Advanced
+      "group": { "default": "Advanced" },
+      "title": { "default": "Customer Portal" },
+      "description": {
+        "default": "A customer's projects, read-only: overview, milestones, tasks, files and statuses"
+      },
+      "officeFabricIconFontName": "Org",
+      "properties": {}
+    }
+  ]
+}
