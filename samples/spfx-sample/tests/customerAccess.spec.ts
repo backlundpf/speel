@@ -9,12 +9,14 @@ import { ProjectDashboardPage } from "./pages/projectDashboard.page";
  * a task, a milestone, a submitted and a draft status, a file and a risk. The probe may then
  * view exactly the customer's records, its Customer row, the Tags, shared-views and
  * user-settings lists and the app page — not the draft, the risk, an internal project, the
- * other customer's folder, or the comments and reports lists — and edit none of them. A
+ * other customer's folder, or the comments and reports lists — and edit none of them but its own settings. A
  * second set up on the result finds nothing to do.
  * Submitting the draft opens it to the probe.
  *
  * The probe is SP_PROBE_LOGIN if set; else the first site user with an email who is not the
- * signed-in account and not in the site's Owners, Members or Visitors. Everything the test
+ * signed-in account, not a site admin and not in the site's Owners, Members or Visitors. With
+ * no such user, the same checks ask what the customer's group itself holds on each resource
+ * (an inheriting resource reports its parent's assignments); the test records which way ran. Everything the test
  * makes is removed in `finally`, groups and folders included.
  */
 
@@ -25,6 +27,8 @@ interface Check {
   name: string;
   resource: Res;
   view: boolean;
+  /** Edit access expected; default false. */
+  edit?: boolean;
 }
 interface Made {
   customers: number[];
@@ -114,10 +118,8 @@ test("customer access: a customer's group reads its own projects and nothing els
                 !staff.has(u.Id),
             )?.LoginName ?? null;
         }
-        if (!probe)
-          throw new Error(
-            "No probe user: set SP_PROBE_LOGIN to a site user outside Owners, Members and Visitors.",
-          );
+        // No such user (a site where everyone is staff or a site admin): ask what the
+        // customer's GROUP holds instead — the same questions, answered from assignments.
 
         // Two customers, both set up.
         const stamp = Date.now();
@@ -147,9 +149,15 @@ test("customer access: a customer's group reads its own projects and nothing els
           });
         }
         const groupId = made.groups[0]!;
-        identity.groups.addMember(groupId, probe);
-        await identity.saveChangesAsync();
-        made.probe = probe;
+        if (probe) {
+          identity.groups.addMember(groupId, probe);
+          await identity.saveChangesAsync();
+          made.probe = probe;
+        }
+        const ask = (resource: unknown, kinds: Kind[]) =>
+          probe
+            ? access.probe(resource, probe, kinds)
+            : access.groupProbe(resource, groupId, kinds);
 
         // The customer's records, in its folders; a risk (internal-only list).
         const folder = `customer-${mine.Id}`;
@@ -315,6 +323,9 @@ test("customer access: a customer's group reads its own projects and nothing els
             name: "user settings list",
             resource: { kind: "list", list: "Speel User Settings" },
             view: true,
+            // Contribute by design: customers save their own settings; the list's
+            // own-items security keeps them to their own rows.
+            edit: true,
           },
           {
             name: "task comments list",
@@ -359,7 +370,8 @@ test("customer access: a customer's group reads its own projects and nothing els
           seen.push({
             name: c.name,
             expected: c.view,
-            ...(await access.probe(c.resource, probe, kinds)),
+            expectedEdit: c.edit ?? false,
+            ...(await ask(c.resource, kinds)),
           });
 
         // Submitting the draft opens it to the customer.
@@ -368,15 +380,14 @@ test("customer access: a customer's group reads its own projects and nothing els
         draft.KeyUpdate = "Probe";
         await pd.ctx.saveChangesAsync();
         const submitSync = await access.sync(draft.Id);
-        const afterSubmit = await access.probe(
-          item("ProjectStatuses", draft.Id),
-          probe,
-          ["viewListItems"],
-        );
+        const afterSubmit = await ask(item("ProjectStatuses", draft.Id), [
+          "viewListItems",
+        ]);
 
         // A second run on correct state finds nothing to do.
         const again = await access.setUp(mine.Id);
         return {
+          mode: probe ? "user" : "group",
           again: {
             state: again.state,
             problems: again.problems,
@@ -403,6 +414,13 @@ test("customer access: a customer's group reads its own projects and nothing els
       },
     );
 
+    test.info().annotations.push({
+      type: "probe",
+      description:
+        run.mode === "user"
+          ? "effective permissions of a site user in the customer's group"
+          : "no site user outside the staff groups: the customer group's own assignments",
+    });
     for (const r of run.reports) {
       expect(r.problems).toEqual([]);
       expect(r.drift).toEqual([]);
@@ -413,7 +431,7 @@ test("customer access: a customer's group reads its own projects and nothing els
     expect(run.draftSync).toBe("ok");
     for (const s of run.seen) {
       expect(s.viewListItems, `probe views ${s.name}`).toBe(s.expected);
-      expect(s.editListItems, `probe edits ${s.name}`).toBe(false);
+      expect(s.editListItems, `probe edits ${s.name}`).toBe(s.expectedEdit);
     }
     expect(run.submitSync).toBe("ok");
     expect(run.again).toEqual({ state: "set-up", problems: [], drift: [] });
