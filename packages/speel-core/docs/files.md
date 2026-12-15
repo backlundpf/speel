@@ -104,11 +104,12 @@ back onto `FileLeafRef`/`FileRef` after the save (see the `SpeelDocument` shape 
 
 ### Direct file and folder operations
 
-Seven `DbSet` methods act on what is already in SharePoint:
+Eight `DbSet` methods act on what is already in SharePoint:
 
 ```ts
 await ctx.artifacts.ensureFolderAsync("responses/r-1"); // create; idempotent
 await ctx.artifacts.ensureFoldersAsync(["responses/r-1", "responses/r-2"]); // many
+const folderId = await ctx.artifacts.getFolderIdAsync("responses/r-1"); // or null
 await ctx.artifacts.deleteFolderAsync("responses/r-1"); // recycle, contents too
 await ctx.artifacts.renameFolderAsync("responses/r-1", "r-1-approved");
 await ctx.artifacts.renameFileAsync(doc, "q2-final.pdf"); // document libraries
@@ -122,7 +123,9 @@ naming the capability), and pending edits still need their own `saveChangesAsync
 
 Folder paths are list-relative — the same shape `add(entity, { folder })` takes,
 normalized the same way, with `..` and the list root refused. Folders exist on
-plain lists too, not just libraries, so all three folder methods do.
+plain lists too, not just libraries, so every folder method works on both.
+`getFolderIdAsync` returns the folder's list-item id, for anything that takes an
+item — permissions, for one — and `null` when no folder is at that path.
 
 `ensureFolderAsync` creates missing levels and treats an existing folder as
 success rather than a collision, leaving its contents alone — so it is safe

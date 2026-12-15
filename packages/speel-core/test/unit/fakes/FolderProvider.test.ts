@@ -224,3 +224,17 @@ describe("FakeStorageProvider folder support", () => {
     expect(p.getFolders(list)).toEqual(["a"]);
   });
 });
+
+describe("FakeStorageProvider getFolderIdAsync", () => {
+  it("keeps a folder's id across a rename and forgets it on delete", async () => {
+    const p = new FakeStorageProvider();
+    await p.ensureFoldersAsync(list, ["a/b"]);
+    const id = await p.getFolderIdAsync(list, "a/b");
+    expect(typeof id).toBe("number");
+    await p.renameFolderAsync(list, "a", "c");
+    expect(await p.getFolderIdAsync(list, "c/b")).toBe(id);
+    expect(await p.getFolderIdAsync(list, "a/b")).toBeNull();
+    await p.deleteFolderAsync(list, "c");
+    expect(await p.getFolderIdAsync(list, "c/b")).toBeNull();
+  });
+});

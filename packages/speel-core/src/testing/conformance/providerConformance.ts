@@ -589,6 +589,22 @@ export function providerConformanceCases(
         }
       },
     },
+    {
+      name: "getFolderIdAsync: an ensured folder has an item id; a missing path is null",
+      async run() {
+        await folderUrl();
+        const id = await h.provider.getFolderIdAsync(h.list, h.folderPath);
+        assertTrue(
+          typeof id === "number" && id > 0,
+          `getFolderIdAsync('${h.folderPath}') returned ${String(id)}`,
+        );
+        const missing = await h.provider.getFolderIdAsync(
+          h.list,
+          `${h.folderPath}/${token()}-missing`,
+        );
+        assertEqual(missing, null, "getFolderIdAsync on a missing folder");
+      },
+    },
     // The three typed cases: they write, so they sit with the writes, and they name
     // only principals the cases above have already warmed — no cold premise moves.
     {

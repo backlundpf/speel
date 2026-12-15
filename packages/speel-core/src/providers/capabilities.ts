@@ -16,6 +16,7 @@ import type {
 // it here is a type error — a new member can never slip past the guard.
 const FILE_SYSTEM_MEMBERS = Object.keys({
   ensureFoldersAsync: true,
+  getFolderIdAsync: true,
   uploadFileAsync: true,
   renameFileAsync: true,
   copyFileAsync: true,

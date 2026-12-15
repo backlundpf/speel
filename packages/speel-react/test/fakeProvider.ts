@@ -256,6 +256,7 @@ export function makeFakeProvider(
     copyFileAsync: notImpl("copyFileAsync"),
     renameFolderAsync: notImpl("renameFolderAsync"),
     deleteFolderAsync: notImpl("deleteFolderAsync"),
+    getFolderIdAsync: notImpl("getFolderIdAsync"),
     checkinFileAsync: notImpl("checkinFileAsync"),
     queries,
     lastQuery: (): RecordedQuery => {

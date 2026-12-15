@@ -398,6 +398,26 @@ export class SharePointFileSystem implements IFileSystem {
     return { name: newLeafName, serverRelativeUrl: destUrl };
   }
 
+  async getFolderIdAsync(
+    list: IListHandle,
+    listRelativePath: string,
+  ): Promise<number | null> {
+    const rootUrl = await this.host.resolveListRootUrl(list);
+    let row: unknown;
+    try {
+      row = await this.host.sp.web
+        .getFolderByServerRelativePath(`${rootUrl}/${listRelativePath}`)
+        .listItemAllFields.select("Id")();
+    } catch (err: unknown) {
+      // A path with no folder answers 404 (File Not Found); that is the null
+      // the contract promises. Anything else is a real failure.
+      if (httpErrorFacts(err).status === 404) return null;
+      throw err;
+    }
+    const id = (row as { Id?: unknown } | null)?.Id;
+    return typeof id === "number" ? id : null;
+  }
+
   async renameFolderAsync(
     list: IListHandle,
     listRelativePath: string,

@@ -30,6 +30,7 @@ const FILE_SYSTEM = [
   "ensureFoldersAsync",
   "renameFolderAsync",
   "deleteFolderAsync",
+  "getFolderIdAsync",
   "uploadFileAsync",
   "renameFileAsync",
   "copyFileAsync",

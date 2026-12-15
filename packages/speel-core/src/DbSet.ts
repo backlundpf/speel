@@ -640,6 +640,26 @@ export class DbSet<T extends IEntity> implements IQuery<T> {
   }
 
   /**
+   * The list-item id of the folder at `folderPath` on this list, or `null` when
+   * no folder is there. `folderPath` is list-relative and normalized like
+   * {@link ensureFolderAsync}'s (the list root and `..` escapes throw
+   * `InvalidOperationException`). A folder is a list item, so the id is what
+   * anything item-shaped takes — `itemIn(list, id)` permissions, for one.
+   * A read: nothing is created.
+   */
+  async getFolderIdAsync(folderPath: string): Promise<number | null> {
+    this.assertNotDisposed?.();
+    const path = normalizeFolderPath(folderPath);
+    if (path === "") {
+      throw new InvalidOperationException(
+        `getFolderIdAsync() requires a folder path: '${folderPath}' resolves to the list root, which is not a list item.`,
+      );
+    }
+    const fs = requireFileSystem(this.provider, "getFolderIdAsync()");
+    return fs.getFolderIdAsync(this.entityType.list, path);
+  }
+
+  /**
    * Delete a folder of this list, recycling it the way `remove()` recycles an
    * item. `folderPath` is list-relative, as `ensureFolderAsync` takes it.
    *
