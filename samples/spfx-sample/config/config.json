@@ -18,6 +18,14 @@
         }
       ]
     },
+    "customer-portal-web-part": {
+      "components": [
+        {
+          "entrypoint": "./lib/webparts/customerPortal/CustomerPortalWebPart.js",
+          "manifest": "./src/webparts/customerPortal/CustomerPortalWebPart.manifest.json"
+        }
+      ]
+    },
     "admin-dashboard-web-part": {
       "components": [
         {

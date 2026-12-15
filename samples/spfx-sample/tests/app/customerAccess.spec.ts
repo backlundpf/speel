@@ -85,6 +85,14 @@ const folderId = (page: Page, list: string, folder: string) =>
     [list, folder] as const,
   );
 
+/** The fixture's two pages in Site Pages: the team's and (unless removed) the portal's. */
+const pages = (page: Page): Promise<{ team: number; portal: number }> =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __pages: { team: number; portal: number } })
+        .__pages,
+  );
+
 test.describe("Customer access", () => {
   test("a customer not set up reads as such, and checking it reads nothing", async ({
     page,
@@ -110,7 +118,8 @@ test.describe("Customer access", () => {
       "Tags list",
       "Shared views list",
       "User settings list",
-      "App page",
+      "Portal page",
+      "Team page",
       "Site (team access)",
     ])
       expect(names).toContain(n);
@@ -292,6 +301,97 @@ test.describe("Customer access", () => {
     expect(r.storedGroup).toBe(r.group);
     expect(r.storedTitle).toBe(r.was);
     expect(r.pending).toEqual(["the program"]);
+  });
+
+  test("customers read the portal page, and the team page inherits", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    const r = await run(page, "setUp", FABRIKAM);
+    expect(r.problems).toEqual([]);
+    const groupId = r.customer.GroupId!;
+    const { team, portal } = await pages(page);
+    const onPortal = await held(page, {
+      kind: "item",
+      list: "Site Pages",
+      id: portal,
+    });
+    expect(onPortal.unique).toBe(true);
+    // The web's grants, the team's Full Control, and every set-up customer group's Read.
+    expect(onPortal.grants).toEqual(
+      [
+        "3:Full Control",
+        "4:Read",
+        "5:Edit",
+        "5:Full Control",
+        "60:Read",
+        `${groupId}:Read`,
+      ].sort(),
+    );
+    const onTeam = await held(page, {
+      kind: "item",
+      list: "Site Pages",
+      id: team,
+    });
+    expect(onTeam.unique).toBe(false);
+    expect(onTeam.grants).not.toContain(`${groupId}:Read`);
+  });
+
+  test("a team page with its own permissions, a customer group among them, is drift and is reset", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    await run(page, "setUp", FABRIKAM);
+    const { team } = await pages(page);
+    // As 4a left it on the test site: unique, with a customer group's Read.
+    await page.evaluate(
+      ([id]) => {
+        const g = (Id: number, Title: string) => ({
+          Id,
+          Title,
+          PrincipalType: 8,
+        });
+        (
+          window as unknown as {
+            __identityProvider: {
+              seedResourceSecurable(r: unknown, s: unknown): void;
+            };
+          }
+        ).__identityProvider.seedResourceSecurable(
+          { kind: "item", list: "Site Pages", id },
+          {
+            unique: true,
+            assignments: [
+              { member: g(3, "Tracker Owners"), roles: ["Full Control"] },
+              { member: g(60, "Contoso (customer)"), roles: ["Read"] },
+            ],
+          },
+        );
+      },
+      [team] as const,
+    );
+    const check = await run(page, "check", FABRIKAM);
+    expect(drifted(check)).toEqual(["Team page"]);
+    const repaired = await run(page, "setUp", FABRIKAM);
+    expect(repaired.problems).toEqual([]);
+    expect(repaired.state).toBe("set-up");
+    const after = await held(page, {
+      kind: "item",
+      list: "Site Pages",
+      id: team,
+    });
+    expect(after.unique).toBe(false);
+    expect(after.grants).not.toContain("60:Read");
+  });
+
+  test("without a portal page, setting up says so", async ({ page }) => {
+    await openApp(page, "?portalPage=none");
+    const r = await run(page, "setUp", FABRIKAM);
+    expect(r.problems).toContain(
+      "The customer portal page (CustomerPortal.aspx) is missing from Site Pages.",
+    );
+    expect(drifted(r)).toEqual(["Portal page"]);
+    expect(r.state).toBe("drifted");
   });
 
   test("setting up again stages nothing", async ({ page }) => {

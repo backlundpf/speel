@@ -97,9 +97,9 @@ Both halves are rendered: fields show their own error, and the entity-level mess
 appears as an error bar between the fields and the footer (see Validation surfacing).
 
 **Navigation loading.** On mount, `useEntityForm` lazily loads each navigation whose
-value is not already set — self-FK navs resolve their FK IDs against the target set,
-inverse-FK collections query the children that point back at the parent. An edit form
-on a freshly-fetched entity auto-resolves related objects without a manual `expand`.
+value is not already set (a view form: only those it shows, so it never reads a list it
+does not display) — self-FK navs resolve their FK IDs, inverse-FK collections query the
+children. An edit form auto-resolves related objects without a manual `expand`.
 A navigation holding bare `{ Id }` stubs (from `deserialize()`) keeps its membership;
 each stub is swapped for the tracked row so it displays.
 

@@ -6,7 +6,6 @@ import {
   useIdentity,
   useSpeelUI,
   type EntityForm,
-  type FormSection,
   type SpeelAction,
 } from "@speel/react";
 import type { Project } from "../../entities/Project";
@@ -16,22 +15,14 @@ import type { Milestone } from "../../entities/Milestone";
 import { Card } from "../shared/Card";
 import { StatusPill } from "../shared/StatusPill";
 import { errMsg } from "../shared/errors";
-import { filledFields } from "../shared/fields";
 import { progressOf } from "../workspace/overview";
 import { monthName } from "./months";
 import { milestonesHit, suggestPercent } from "./statusRules";
 import { startStatusAsync } from "./startStatus";
 import { syncStatusPermissionsAsync } from "../access/customerAccess";
 import { STATUS_SECTIONS } from "./statusForm";
+import { filledSections } from "../shared/StatusHistory";
 import type { StatusState } from "../../entities/statusValues";
-
-/** The status form's sections with only what `status` holds: how a final month reads. */
-export function filledSections(status: ProjectStatus): FormSection[] {
-  return STATUS_SECTIONS.map((s) => ({
-    ...s,
-    fields: filledFields(status, s.fields),
-  })).filter((s) => s.fields.length > 0);
-}
 
 /** Shown when a status saved but its permissions (draft: team only) did not follow. */
 export const ACCESS_NOT_UPDATED =

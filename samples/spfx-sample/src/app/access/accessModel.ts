@@ -16,8 +16,11 @@ export const CUSTOMER_VISIBLE_LISTS: readonly string[] = [
   "ProjectArtifacts",
 ];
 
-/** The tracker's page in Site Pages: a customer reads it to load the app. */
-export const APP_PAGE = "ProjectDashboard.aspx";
+/** The team's page in Site Pages: the tracker. Customers must not read it. */
+export const TEAM_PAGE = "ProjectDashboard.aspx";
+
+/** The customer portal's page in Site Pages: a customer reads it to load the portal. */
+export const PORTAL_PAGE = "CustomerPortal.aspx";
 
 const FULL_CONTROL = "Full Control";
 const READ = "Read";
@@ -103,7 +106,7 @@ function withRoles(
 }
 
 /**
- * A securable every customer needs (Tags, the shared views, the user settings, the app
+ * A securable every customer needs (Tags, the shared views, the user settings, the portal
  * page): what the web grants, plus `role` for each provisioned customer group.
  */
 export function sharedDesired(

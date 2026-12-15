@@ -27,14 +27,16 @@ const ROLE_ENV: Record<
  * The site pages, one per web part, each already hosting its web part. Only the
  * admin page publishes `window.pd` (the live DbContext, actions and conformance
  * suite), so a spec that reaches for `pd` opens `admin`. `lab` hosts the Lab web
- * part (the demo and regression panels that are not tracker features).
+ * part (the demo and regression panels that are not tracker features). `portal` hosts the
+ * Customer Portal web part (the owner creates the page once the package is deployed).
  */
-export type SitePage = "admin" | "project" | "lab";
+export type SitePage = "admin" | "project" | "lab" | "portal";
 
 const SITE_PAGE_FILES: Record<SitePage, string> = {
   admin: "AdminDashboard.aspx",
   project: "ProjectDashboard.aspx",
   lab: "Lab.aspx",
+  portal: "CustomerPortal.aspx",
 };
 
 /** Shared (non-credential) config common to every role/test. */

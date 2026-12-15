@@ -37,8 +37,10 @@ import {
   customerFolderDesired,
   customerGroupTitle,
   folderFor,
+  PORTAL_PAGE,
   sharedDesired,
   statusDesired,
+  TEAM_PAGE,
   webDesired,
 } from "./accessModel";
 import { SITE_PAGES_LIST, type SitePagesContext } from "./SitePagesContext";
@@ -68,6 +70,8 @@ interface Target {
   desired: DesiredPermissions;
   /** Why `resource` is null. */
   missing?: string;
+  /** Setting up reports a missing resource as a problem, not only as a check's drift. */
+  problemWhenMissing?: boolean;
   /**
    * Only ever granted on, never revoked from, broken or reset — the web. One that inherits
    * from its parent is not touched at all.
@@ -101,6 +105,8 @@ interface Env {
   web: RoleAssignment[];
   groups: Principal[];
 }
+
+const PORTAL_MISSING = `The customer portal page (${PORTAL_PAGE}) is missing from Site Pages.`;
 
 const WEB_INHERITS =
   "This site inherits its permissions from its parent site; give the team Full Control there.";
@@ -208,7 +214,10 @@ async function sharedTargets(
   sitePages: SitePagesContext,
   env: Env,
 ): Promise<Target[]> {
-  const pageId = await sitePages.appPageIdAsync();
+  const [portalId, teamId] = await Promise.all([
+    sitePages.pageIdAsync(PORTAL_PAGE),
+    sitePages.pageIdAsync(TEAM_PAGE),
+  ]);
   const read = sharedDesired(env.web, env.groups, "Read");
   return [
     { name: "Tags list", resource: list("Tags"), desired: read },
@@ -222,18 +231,30 @@ async function sharedTargets(
       resource: list(USER_SETTINGS_LIST),
       desired: sharedDesired(env.web, env.groups, "Contribute"),
     },
-    pageId === null
+    portalId === null
       ? {
-          name: "App page",
+          name: "Portal page",
           resource: null,
           desired: read,
-          missing: "Site Pages has no tracker page to grant.",
+          missing: PORTAL_MISSING,
+          problemWhenMissing: true,
         }
       : {
-          name: "App page",
-          resource: itemIn(SITE_PAGES_LIST, pageId),
+          name: "Portal page",
+          resource: itemIn(SITE_PAGES_LIST, portalId),
           desired: read,
         },
+    // The team's page inherits from Site Pages, which grants customers nothing: whatever an
+    // earlier layout gave them there goes. No team page, nothing to keep them out of.
+    ...(teamId === null
+      ? []
+      : [
+          {
+            name: "Team page",
+            resource: itemIn(SITE_PAGES_LIST, teamId),
+            desired: { inherits: true, assignments: [] },
+          },
+        ]),
     {
       name: "Site (team access)",
       resource: web(),
@@ -314,6 +335,11 @@ async function convergeAsync(
 ): Promise<void> {
   const safe = new Set([env.team.Id, env.owners.Id]);
   for (const r of readouts) {
+    if (r.target.resource === null && r.target.problemWhenMissing)
+      problems.push({
+        target: r.target,
+        message: r.target.missing ?? `${r.target.name} is missing.`,
+      });
     if (r.error !== undefined)
       problems.push({
         target: r.target,

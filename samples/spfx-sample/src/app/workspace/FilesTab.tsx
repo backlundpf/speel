@@ -1,18 +1,13 @@
 import * as React from "react";
-// Speel gap "Icon": file-type and empty-state glyphs from Fluent's icon font.
+// Speel gap "Icon": empty-state glyphs from Fluent's icon font.
 import { FontIcon } from "@fluentui/react";
-import {
-  SpeelTable,
-  useOverlays,
-  useSpeelContext,
-  useSpeelUI,
-} from "@speel/react";
+import { useOverlays, useSpeelContext, useSpeelUI } from "@speel/react";
 import type { Project } from "../../entities/Project";
 import { ProjectArtifact } from "../../entities/ProjectArtifact";
 import { errMsg } from "../shared/errors";
 import { useConfirmDelete } from "../shared/useConfirmDelete";
-import { placement, relativeToCustomer } from "../access/accessModel";
-import { fileIconName } from "./fileType";
+import { placement } from "../access/accessModel";
+import { FilesTable } from "../shared/FilesTable";
 
 /**
  * A project's files: what is there, where, and a way to add, describe and remove them. It
@@ -30,9 +25,6 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
   // Once rows have shown, a failed refresh keeps them and says so in a toast.
   const loaded = React.useRef(false);
   const projectId = project.Id ?? 0;
-  // A customer project's files sit under its customer's folder; people see the rest.
-  const shownFolder = (dir: string | null | undefined): string =>
-    relativeToCustomer(dir, "ProjectArtifacts", project.CustomerId);
 
   const alive = React.useRef(true);
   React.useEffect(
@@ -153,51 +145,10 @@ export const FilesTab: React.FC<{ project: Project }> = ({ project }) => {
           {uploadButton}
         </div>
       ) : (
-        <SpeelTable
-          of={ProjectArtifact}
-          items={files}
-          width="100%"
+        <FilesTable
+          files={files}
+          customerId={project.CustomerId}
           toolbar={uploadButton}
-          search={{ placeholder: "Search files" }}
-          columns={(a) => [
-            {
-              key: "file",
-              header: "File",
-              render: (r) => (
-                <span className="pt-file">
-                  <FontIcon
-                    iconName={fileIconName(r.FileLeafRef)}
-                    className="pt-file-icon"
-                    aria-hidden
-                  />
-                  {r.FileLeafRef && r.FileRef ? (
-                    <ui.Link
-                      href={r.FileRef}
-                      text={r.FileLeafRef}
-                      target="_blank"
-                    />
-                  ) : (
-                    <span>—</span>
-                  )}
-                  {shownFolder(r.FileDirRef) && (
-                    <span className="pt-meta">{shownFolder(r.FileDirRef)}</span>
-                  )}
-                </span>
-              ),
-              // The folder reads as a muted path beside the name; files sort by it.
-              exportValue: (r) =>
-                [shownFolder(r.FileDirRef), r.FileLeafRef]
-                  .filter(Boolean)
-                  .join("/"),
-              sortValue: (r) =>
-                `${shownFolder(r.FileDirRef)}/${r.FileLeafRef ?? ""}`,
-              defaultWidth: 320,
-              grow: 2,
-              cellTitle: false,
-            },
-            a.Title,
-            a.Modified,
-          ]}
           rowActions={{
             onEdit: (a) => void edit(a),
             onDelete: (a) => void remove(a),

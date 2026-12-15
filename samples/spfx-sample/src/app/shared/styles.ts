@@ -153,6 +153,9 @@ export const APP_CSS = `
 .pt-toggle[data-on] { background: ${t.muted}; box-shadow: inset 0 -2px 0 ${t.primary}; }
 
 .pt-board {
+  /* The containing block of its lanes' screen-reader text, which is absolutely placed: so
+     the board's own scroll clips it, rather than it pushing a narrow page sideways. */
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(200px, 1fr));
   gap: 16px;

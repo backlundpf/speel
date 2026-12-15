@@ -1,13 +1,12 @@
 import { SpeelDocument, type ModelBuilder } from "@speel/core";
 import { IdentityDbContext } from "@speel/identity";
-import { APP_PAGE } from "./accessModel";
 
 /** A page in the site's Site Pages library: only its file name matters here. */
 export class SitePage extends SpeelDocument {}
 
 /**
- * The Site Pages library, for Admin's Customer access alone: it finds the tracker's page so
- * customer groups can be granted Read on it. Never handed to the migrator — the library is
+ * The Site Pages library, for Admin's Customer access alone: it finds the portal's page, so
+ * customer groups can be granted Read on it, and the team's, so they hold nothing there. Never handed to the migrator — the library is
  * SharePoint's own, not the tracker's schema.
  */
 export class SitePagesContext extends IdentityDbContext {
@@ -20,10 +19,10 @@ export class SitePagesContext extends IdentityDbContext {
     });
   }
 
-  /** The tracker page's list-item id, or null when the library has no such page. */
-  async appPageIdAsync(): Promise<number | null> {
+  /** A page's list-item id by its file name, or null when the library has no such page. */
+  async pageIdAsync(fileName: string): Promise<number | null> {
     const page = await this.pages
-      .where((b) => b.FileLeafRef.eq(APP_PAGE))
+      .where((b) => b.FileLeafRef.eq(fileName))
       .firstOrDefaultAsync();
     return page?.Id ?? null;
   }

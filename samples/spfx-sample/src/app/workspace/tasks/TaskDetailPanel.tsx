@@ -1,28 +1,13 @@
 import * as React from "react";
-import type { FormSection } from "@speel/react";
 import { SpeelForm, SpeelPanel, useOverlays, useSpeelUI } from "@speel/react";
 import type { Tasks } from "../../../entities/Tasks";
-import { filledFields } from "../../shared/fields";
 import { StatusPill } from "../../shared/StatusPill";
 import { useConfirmDelete } from "../../shared/useConfirmDelete";
 import { useInlineEdit } from "../../shared/useInlineEdit";
 import { TASK_SECTIONS } from "./taskForm";
 import { TaskComments } from "./TaskComments";
 import { deleteTaskAsync } from "./deleteTask";
-
-/** The panel header already shows these, so view mode leaves them out. */
-const IN_HEADER = new Set(["Title", "Status"]);
-
-/** View mode's sections: only fields that hold something, and only sections left with
- *  any. Edit mode shows the whole form. */
-const viewSections = (task: Tasks): FormSection[] =>
-  TASK_SECTIONS.map((s) => ({
-    ...s,
-    fields: filledFields(
-      task,
-      s.fields.filter((f) => !IN_HEADER.has(f)),
-    ),
-  })).filter((s) => s.fields.length > 0);
+import { TaskView } from "../../shared/tasks/TaskView";
 
 /**
  * One task, beside the work: a header with its status and actions, its form (read
@@ -55,7 +40,6 @@ export const TaskDetailPanel: React.FC<{
     }
   };
 
-  const sections = task ? viewSections(task) : [];
   return (
     <SpeelPanel
       open={task !== null}
@@ -124,16 +108,8 @@ export const TaskDetailPanel: React.FC<{
                 }}
                 onCancel={backToView}
               />
-            ) : sections.length > 0 ? (
-              <SpeelForm
-                key={`view:${version}`}
-                entity={task}
-                mode="view"
-                allowEdit={false}
-                sections={sections}
-              />
             ) : (
-              <p className="pt-meta">Nothing else recorded yet.</p>
+              <TaskView task={task} version={version} />
             )}
           </div>
           <TaskComments taskId={task.Id ?? 0} />

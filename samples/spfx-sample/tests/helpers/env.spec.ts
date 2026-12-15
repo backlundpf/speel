@@ -21,6 +21,8 @@ test("loadEnv returns shared config when all vars are present", () => {
     project:
       "https://example.sharepoint.com/sites/x/SitePages/ProjectDashboard.aspx",
     lab: "https://example.sharepoint.com/sites/x/SitePages/Lab.aspx",
+    portal:
+      "https://example.sharepoint.com/sites/x/SitePages/CustomerPortal.aspx",
   });
   expect(env.manifestUrl).toContain("localhost:4321");
 });

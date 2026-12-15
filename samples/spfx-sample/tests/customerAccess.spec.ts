@@ -8,7 +8,7 @@ import { ProjectDashboardPage } from "./pages/projectDashboard.page";
  * up, the probe joins the first one's group, and the first gets a program and a project with
  * a task, a milestone, a submitted and a draft status, a file and a risk. The probe may then
  * view exactly the customer's records, its Customer row, the Tags, shared-views and
- * user-settings lists and the app page — not the draft, the risk, an internal project, the
+ * user-settings lists and the customer portal's page — not the team's page, the draft, the risk, an internal project, the
  * other customer's folder, or the comments and reports lists — and edit none of them but its own settings. A
  * second set up on the result finds nothing to do.
  * Submitting the draft opens it to the probe.
@@ -269,11 +269,14 @@ test("customer access: a customer's group reads its own projects and nothing els
         const otherFolder = await pd.ctx.projects.getFolderIdAsync(
           `customer-${other.Id}`,
         );
-        const page = (
-          await get(
-            "/_api/web/lists/getbytitle('Site Pages')/items?$select=Id&$filter=FileLeafRef eq 'ProjectDashboard.aspx'",
-          )
-        ).value[0]?.Id as number | undefined;
+        const pageId = async (file: string) =>
+          (
+            await get(
+              `/_api/web/lists/getbytitle('Site Pages')/items?$select=Id&$filter=FileLeafRef eq '${file}'`,
+            )
+          ).value[0]?.Id as number | undefined;
+        const page = await pageId("CustomerPortal.aspx");
+        const teamPage = await pageId("ProjectDashboard.aspx");
 
         const item = (list: string, id: number) =>
           ({ kind: "item", list, id }) as const;
@@ -343,9 +346,14 @@ test("customer access: a customer's group reads its own projects and nothing els
             view: false,
           },
           {
-            name: "app page",
+            name: "portal page",
             resource: item("Site Pages", page ?? 0),
             view: true,
+          },
+          {
+            name: "team page",
+            resource: item("Site Pages", teamPage ?? 0),
+            view: false,
           },
           {
             name: "draft status",
@@ -400,6 +408,7 @@ test("customer access: a customer's group reads its own projects and nothing els
           },
           reports,
           page: page ?? null,
+          teamPage: teamPage ?? null,
           otherFolder,
           draftSync,
           submitSync,
@@ -426,7 +435,8 @@ test("customer access: a customer's group reads its own projects and nothing els
       expect(r.drift).toEqual([]);
       expect(r.state).toBe("set-up");
     }
-    expect(run.page, "Site Pages has ProjectDashboard.aspx").not.toBeNull();
+    expect(run.page, "Site Pages has CustomerPortal.aspx").not.toBeNull();
+    expect(run.teamPage, "Site Pages has ProjectDashboard.aspx").not.toBeNull();
     expect(run.otherFolder).not.toBeNull();
     expect(run.draftSync).toBe("ok");
     for (const s of run.seen) {
