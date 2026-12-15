@@ -102,8 +102,6 @@ export async function finaliseMonthAsync(
     .where((s) => s.State.eq("Submitted"))
     .toArrayAsync();
   for (const s of submitted) if (frozen.has(s.Id)) s.State = "Locked";
-  // hasChanges() sees adds and removes; a changed property only once changes are detected.
-  scope.changeTracker.detectChanges();
   if (scope.changeTracker.hasChanges()) await scope.saveChangesAsync();
 
   // 3. Final.

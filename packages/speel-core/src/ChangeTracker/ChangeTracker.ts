@@ -234,7 +234,13 @@ export class ChangeTracker {
     ) as EntityEntry<T>[];
   }
 
+  /**
+   * Whether a save would write anything. Runs {@link detectChanges} first, as EF Core's
+   * `HasChanges()` does, so a plain property edit on a tracked entity counts (and a reverted
+   * one doesn't) without the caller remembering to detect changes.
+   */
   hasChanges(): boolean {
+    this.detectChanges();
     return [...this.byEntity.values()].some((e) => isPendingState(e.state));
   }
 

@@ -80,7 +80,7 @@ When you call `add(entity)`, the entity enters tracking at `EntityState.Added`
 `AuthorId`, …) are allowed — a duplicate carries them for display — but `add()` warns, they
 are never written, and the insert clears them afterwards.
 
-Calling `saveChangesAsync` runs `detectChanges` before flushing. Change detection walks
+Calling `saveChangesAsync` runs `detectChanges` before flushing, and so does `changeTracker.hasChanges()`, so an edited property counts there too. Change detection walks
 every `Unchanged` or `Modified` entry and **compares current property values against the
 snapshot** using a deep-equal check — `Date` objects are compared by millisecond value,
 arrays element-by-element, and `null`/`undefined` are treated as equal. A differing
