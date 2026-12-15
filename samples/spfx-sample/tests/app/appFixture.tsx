@@ -20,6 +20,7 @@ import { FakeIdentityProvider } from "@speel/identity/testing";
 import { ProjectDashboardContext } from "@/speel/ProjectDashboardContext";
 import { TrackerApp } from "@/app/TrackerApp";
 import { ReportManagersSetup } from "@/webparts/adminDashboard/components/ReportManagersSetup";
+import { CustomerAccessSetup } from "@/webparts/adminDashboard/components/CustomerAccessSetup";
 import { SpeelUIProvider } from "@speel/react";
 import { fluentV8Adapter } from "@speel/react/fluent-v8";
 import { withShowcase } from "@/showcase";
@@ -581,6 +582,10 @@ identityProvider.seedResourceSecurable(
     ],
   },
 );
+// The signed-in user may manage the site's permissions (Admin's Customer access card),
+// unless `?perm=none`.
+if (new URLSearchParams(window.location.search).get("perm") !== "none")
+  identityProvider.seedPermissions({ kind: "web" }, ["managePermissions"]);
 // The tracker's page in Site Pages, which customer groups need Read on.
 provider.seedRow(title("Site Pages"), {
   Title: "Project Dashboard",
@@ -674,7 +679,8 @@ const section: React.CSSProperties = {
   boxSizing: "border-box",
 };
 
-// `?fixture=admin` renders the Admin page's Report Managers card instead of the app.
+// `?fixture=admin` renders the Admin page's cards (Report Managers, Customer access) instead
+// of the app.
 const admin =
   new URLSearchParams(window.location.search).get("fixture") === "admin";
 
@@ -682,6 +688,11 @@ ReactDOM.render(
   admin ? (
     <SpeelUIProvider ui={fluentV8Adapter}>
       <ReportManagersSetup identity={identity} />
+      <CustomerAccessSetup
+        ctx={ctx}
+        identity={identity}
+        sitePages={sitePages}
+      />
     </SpeelUIProvider>
   ) : (
     withShowcase(

@@ -15,6 +15,8 @@ import { buildSeed } from "./speel/seed";
 import { buildConformance } from "./speel/conformance";
 import { AdminDashboard } from "./components/AdminDashboard";
 import { ensureReportManagersAsync } from "../../app/reports/reportManagers";
+import { SitePagesContext } from "../../app/access/SitePagesContext";
+import { buildCustomerAccess } from "./speel/customerAccess";
 
 export default class AdminDashboardWebPart extends BaseClientSideWebPart<
   Record<string, never>
@@ -22,12 +24,15 @@ export default class AdminDashboardWebPart extends BaseClientSideWebPart<
   private _speelCtx?: ProjectDashboardContext;
   private _migrator?: Migrator;
   private _identity?: SpeelIdentity;
+  private _sitePages?: SitePagesContext;
 
   public render(): void {
     ReactDom.render(
       React.createElement(AdminDashboard, {
         migrator: this._migrator,
         identity: this._identity,
+        ctx: this._speelCtx,
+        sitePages: this._sitePages,
       }),
       this.domElement,
     );
@@ -52,6 +57,11 @@ export default class AdminDashboardWebPart extends BaseClientSideWebPart<
         b.useProvider(useSharePointIdentity(this.context)),
       );
       this._identity = identity;
+      // Site Pages, for the app page customers need Read on (never migrated: SharePoint's).
+      const sitePages = initSpeelDbContext(SitePagesContext, (b) =>
+        b.useSharePoint(this.context),
+      );
+      this._sitePages = sitePages;
       const actions = buildActions(ctx, identity);
       exposeOnWindow(ctx, actions);
       const migrator = buildMigrator(ctx, this.context);
@@ -64,6 +74,11 @@ export default class AdminDashboardWebPart extends BaseClientSideWebPart<
           this.context.pageContext.web.absoluteUrl,
         );
         window.pd.reportManagers = () => ensureReportManagersAsync(identity);
+        window.pd.customerAccess = buildCustomerAccess(
+          ctx,
+          identity,
+          sitePages,
+        );
         console.log(
           "  window.pd.migrations  — status() | up() | to(id)  (schema provisioning)",
         );
@@ -76,6 +91,9 @@ export default class AdminDashboardWebPart extends BaseClientSideWebPart<
         console.log(
           "  window.pd.reportManagers() — ensure the Report Managers group, with you in it",
         );
+        console.log(
+          "  window.pd.customerAccess — check() | setUpAll() | setUp(id) | sync(statusId) | probe(resource, login)",
+        );
       }
       this._speelCtx = ctx;
       void actions.runAll();
@@ -87,6 +105,8 @@ export default class AdminDashboardWebPart extends BaseClientSideWebPart<
   protected onDispose(): void {
     this._speelCtx?.dispose();
     this._speelCtx = undefined;
+    this._sitePages?.dispose();
+    this._sitePages = undefined;
     if (typeof window !== "undefined") {
       delete window.pd;
     }

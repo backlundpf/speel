@@ -572,6 +572,7 @@ declare global {
       seed?: () => Promise<void>;
       conformance?: import("./conformance").IConformance;
       reportManagers?: () => Promise<{ created: boolean; added: boolean }>;
+      customerAccess?: import("./customerAccess").ICustomerAccess;
     };
   }
 }
