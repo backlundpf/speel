@@ -62,7 +62,8 @@ mapping a property to `File_x0020_Size` fails the build) and `CheckedOutBy` (a `
 is the file name, so assigning it renames the file at the next save (on a list item it is
 SharePoint's `{ID}_.000` placeholder and stays read-only). The file members are `visible: false`, so they stay
 out of forms and default table columns until an explicit column spec names them; a model that
-surfaces `FileDirRef` (e.g. `.isText().hasDisplayName('Folder')`) opts its create forms into a
+surfaces `FileDirRef` (`.isText().hasDisplayName('Folder').isVisible().isReadOnly(false)` — it is
+hidden and system-owned by default) opts its create forms into a
 folder-placement input (`@speel/react` consumes it as the `folder` add-option, never as a write).
 
 ### Folder placement on add

@@ -103,6 +103,15 @@ export interface EntityFormOptions {
    */
   getAddOptions?: () => IAddOptions | undefined;
   /**
+   * Create mode only: the list-relative folder the new item goes in. A function is
+   * resolved at submit, AFTER the form's values are applied to the entity, so the
+   * folder can depend on what was entered; `undefined` (or "") means the list root.
+   * A surfaced Folder (`FileDirRef`) input nests below it (`base/input`), and an
+   * input with `..` segments is a field error rather than a way out of the base.
+   * When set, it replaces any folder `getAddOptions` returns. Ignored in edit mode.
+   */
+  folder?: string | ((entity: IEntity) => string | undefined);
+  /**
    * Replace the default persistence (create-mode add + saveChangesAsync). Runs
    * AFTER validation, beforeSubmit, the FileDirRef folder consume, and applying
    * the draft values onto the entity — the form does NOT track or save the
@@ -133,6 +142,11 @@ export interface EntityForm<T extends IEntity = IEntity> {
    * disabled Save reads it from here.
    */
   readonly canSubmit: boolean;
+  /**
+   * Create mode with a `folder` option: a surfaced Folder (`FileDirRef`) input is a path
+   * below that base, so a `..` segment in it is that field's error.
+   */
+  readonly hasBaseFolder?: boolean;
   readonly submitError: string | undefined;
   /** Neutral outcome notice (e.g. 'Save canceled.'), cleared on the next submit. */
   readonly submitNotice: string | undefined;
@@ -199,13 +213,19 @@ export function useEntityForm<T extends IEntity>(
     setTouched(all);
   }, [et]);
 
+  // A create form with a base folder: the Folder input must stay inside it.
+  const inBase = mode === "create" && options?.folder !== undefined;
   const form = useForm({
     defaultValues: projectEntityToValues(et, entity),
     validators: {
       onChange: ({ value }: { value: Record<string, unknown> }) =>
-        toGlobalError(buildFormErrors(et, value, mode)),
+        toGlobalError(
+          withFolderError(et, value, buildFormErrors(et, value, mode), inBase),
+        ),
       onSubmit: ({ value }: { value: Record<string, unknown> }) =>
-        toGlobalError(buildFormErrors(et, value, mode)),
+        toGlobalError(
+          withFolderError(et, value, buildFormErrors(et, value, mode), inBase),
+        ),
     },
     onSubmit: async ({ value }: { value: Record<string, unknown> }) => {
       // What this submit staged on the shared context, undone if its save fails: a draft
@@ -221,11 +241,25 @@ export function useEntityForm<T extends IEntity>(
         // FileDirRef folder convention: a surfaced FileDirRef field's value is a
         // list-relative folder placement (an add option), never a column write.
         const { values, folder } = consumeFolderValue(et, value);
-        const composeAddOptions = (): IAddOptions => {
+        const base = options?.folder;
+        // A function base reads the entity, so it is resolved only once the values
+        // are applied; `withBase: false` is the placement before that point.
+        const composeAddOptions = (withBase = true): IAddOptions => {
           const o: IAddOptions = { ...(options?.getAddOptions?.() ?? {}) };
-          if (folder !== undefined) o.folder = folder;
+          if (mode === "create" && base !== undefined && withBase) {
+            const b = typeof base === "function" ? base(entity) : base;
+            const placed =
+              b !== undefined && b.trim() !== ""
+                ? folder !== undefined
+                  ? `${b}/${folder}`
+                  : b
+                : folder;
+            if (placed !== undefined) o.folder = placed;
+            else delete o.folder;
+          } else if (folder !== undefined) o.folder = folder;
           return o;
         };
+        const lateBase = typeof base === "function";
         if (options?.onSubmit) {
           // Caller-owned persistence: the entity is fully applied first so the
           // override receives its final shape.
@@ -248,7 +282,7 @@ export function useEntityForm<T extends IEntity>(
             // without tracking) and is idempotent for an already-tracked Added
             // instance: each retry RE-STAGES the current options, so a file or
             // folder changed after an aborted/failed attempt is what uploads.
-            set.add(entity, composeAddOptions());
+            set.add(entity, composeAddOptions(!lateBase));
             applyValuesToEntity(et, entity, values);
             // A draft the caller added is the caller's to drop; one this form added
             // goes, and a retry adds it again.
@@ -258,6 +292,9 @@ export function useEntityForm<T extends IEntity>(
                 if (e?.state === EntityState.Added)
                   ctx.changeTracker.untrack(e);
               };
+            // Re-adding a tracked Added entity re-stages its placement: the folder
+            // function now sees the values the user entered.
+            if (lateBase) set.add(entity, composeAddOptions());
           } else if (unsaved) {
             // An id-less entity in a non-create form: the caller tracks it.
             applyValuesToEntity(et, entity, values);
@@ -373,6 +410,7 @@ export function useEntityForm<T extends IEntity>(
       mode,
       touched,
       canSubmit,
+      hasBaseFolder: inBase,
       submitError,
       submitNotice,
       markTouched,
@@ -388,6 +426,7 @@ export function useEntityForm<T extends IEntity>(
       mode,
       touched,
       canSubmit,
+      inBase,
       submitError,
       submitNotice,
       markTouched,
@@ -397,6 +436,37 @@ export function useEntityForm<T extends IEntity>(
       reset,
     ],
   );
+}
+
+/**
+ * With a base folder, a Folder (`FileDirRef`) input is a path BELOW it: a `..` segment
+ * would climb out, so it is that field's error instead of a placement. (Leading and
+ * trailing slashes are harmless — the input is nested under the base either way.)
+ */
+function withFolderError(
+  et: EntityType,
+  value: Record<string, unknown>,
+  errs: {
+    fields: Record<string, string | undefined>;
+    form: string | undefined;
+  },
+  inBase: boolean,
+): { fields: Record<string, string | undefined>; form: string | undefined } {
+  if (!inBase) return errs;
+  const prop = et.properties.find((p) => p.columnName === "FileDirRef");
+  if (!prop || prop.visible === false) return errs;
+  const message = folderClimbError(value[prop.propertyName]);
+  if (message === undefined || errs.fields[prop.propertyName] !== undefined)
+    return errs;
+  return { ...errs, fields: { ...errs.fields, [prop.propertyName]: message } };
+}
+
+/** The Folder input's error under a base folder: a `..` segment would climb out of it. */
+export function folderClimbError(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  return raw.split(/[\\/]/).some((seg) => seg.trim() === "..")
+    ? "Choose a folder inside this one: '..' is not allowed."
+    : undefined;
 }
 
 /**

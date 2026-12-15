@@ -2,7 +2,10 @@ import { useState, type ComponentType } from "react";
 import { useStore } from "@tanstack/react-form";
 import type { IEntity, FormMode, SpeelDocument } from "@speel/core";
 import type { DrawerProps, ModalStyle } from "../adapter/SpeelUIAdapter.js";
-import { useEntityForm } from "../form/useEntityForm.js";
+import {
+  useEntityForm,
+  type EntityFormOptions,
+} from "../form/useEntityForm.js";
 import { EntityFormBody } from "../form/EntityFormBody.js";
 import type {
   ModalChromeProps,
@@ -85,6 +88,9 @@ function Inner<T extends IEntity>(
     },
     ...(isDocument ? parts.formOptions : {}),
     ...(p.beforeSubmit ? { beforeSubmit: p.beforeSubmit } : {}),
+    ...(p.folder !== undefined
+      ? { folder: p.folder as NonNullable<EntityFormOptions["folder"]> }
+      : {}),
     ...(p.onSubmit ? { onSubmit: p.onSubmit } : {}),
   });
   const isSubmitting = useStore(

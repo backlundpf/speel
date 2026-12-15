@@ -67,6 +67,7 @@ function DocumentFormInner<T extends SpeelDocument>(
     onError,
     beforeSubmit,
     onSubmit,
+    folder,
   } = props;
   const parts = useDocumentFormParts(mode);
 
@@ -82,6 +83,9 @@ function DocumentFormInner<T extends SpeelDocument>(
     },
     ...parts.formOptions,
     ...(beforeSubmit ? { beforeSubmit } : {}),
+    ...(folder !== undefined
+      ? { folder: folder as NonNullable<EntityFormOptions["folder"]> }
+      : {}),
     ...(onSubmit
       ? { onSubmit: onSubmit as EntityFormOptions["onSubmit"] }
       : {}),

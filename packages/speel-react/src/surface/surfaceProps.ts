@@ -67,6 +67,8 @@ export interface SurfaceFormVariantProps<T extends IEntity = IEntity> {
   /** Whether view mode offers Edit — see SpeelFormProps.allowEdit. Default true. */
   allowEdit?: boolean | ((entity: T) => boolean);
   beforeSubmit?: () => void | Promise<void>;
+  /** Create mode: the folder the new item goes in — see EntityFormOptions.folder. */
+  folder?: string | ((entity: T) => string | undefined);
   /** Caller-owned persistence — see EntityFormOptions.onSubmit. */
   onSubmit?: EntityFormOptions["onSubmit"];
   onSaved?: (entity: T) => void;

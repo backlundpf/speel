@@ -11,7 +11,7 @@ import {
   type INavigation,
 } from "@speel/core";
 import { useSpeelContext } from "../context.js";
-import { useEntityFormContext } from "./useEntityForm.js";
+import { folderClimbError, useEntityFormContext } from "./useEntityForm.js";
 import { optionsSourceFor } from "./optionsSource.js";
 import { createFor } from "./optionsCreator.js";
 import { SurfaceCtx } from "../surface/SurfaceManager.js";
@@ -24,7 +24,8 @@ import type { FieldHandle } from "./FieldHandle.js";
  * form's UI-only touched state. Selection fields also get `options`, an `OptionsSource`.
  */
 export function useField<TValue = unknown>(name: string): FieldHandle<TValue> {
-  const { form, et, mode, touched, markTouched } = useEntityFormContext();
+  const { form, et, mode, touched, markTouched, hasBaseFolder } =
+    useEntityFormContext();
   const db = useSpeelContext();
   const surfaces = useContext(SurfaceCtx);
   const nav = et.findNavigation(name) as INavigation | undefined;
@@ -43,6 +44,10 @@ export function useField<TValue = unknown>(name: string): FieldHandle<TValue> {
   const value = values[name] as TValue;
   const ctx: FieldContext = { values, value, mode };
   const errors = collectErrors(buildValidations(field), ctx);
+  if (hasBaseFolder && !nav && field.columnName === "FileDirRef") {
+    const climb = folderClimbError(value);
+    if (climb !== undefined) errors.push(climb);
+  }
 
   const set = nav
     ? (db.set(nav.target.ctor) as unknown as DbSet<IEntity>)

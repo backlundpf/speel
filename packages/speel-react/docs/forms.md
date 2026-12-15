@@ -2,12 +2,11 @@
 
 ## What & when
 
-`@speel/react` provides a model-driven form layer on top of `@speel/core`'s form-state
-primitives: field state predicates, validation rules, and the `FieldContext` shape are
-all defined in core and documented in [`../../speel-core/docs/forms.md`](../../speel-core/docs/forms.md).
-This page covers the React-specific surface — `useEntityForm`, `SpeelForm`,
-`SpeelField`, `EntityFields`, and the headless hooks. Reach here when you are building
-or customising an entity form inside an SPFx web part.
+`@speel/react` provides a model-driven form layer on `@speel/core`'s form-state primitives
+(field state predicates, validation rules, `FieldContext` — see
+[`../../speel-core/docs/forms.md`](../../speel-core/docs/forms.md)). This page covers the
+React surface — `useEntityForm`, `SpeelForm`, `SpeelField`, `EntityFields`, the headless
+hooks — for building or customising an entity form inside an SPFx web part.
 
 ## Canonical example
 
@@ -144,14 +143,16 @@ Props:
   false for the entity, view mode is a read-only display form: the footer drops Edit
   and the form has no path into edit mode. Close stays on surfaces.
 - **`onSaved`** / **`onCancel`** / **`onError`** — lifecycle callbacks. `onCancel` fires
-  from the footer's Cancel, after it has reverted the draft (and, in `'edit'` mode,
-  returned to view) — that is where a panel closes itself. Cancel pressed _during_ a
-  save aborts instead and fires nothing.
+  from the footer's Cancel after it reverts the draft (in `'edit'` mode, back to view) —
+  where a panel closes itself. Cancel _during_ a save aborts and fires nothing.
 - **`beforeSubmit`** — runs after validation, before persistence; throw to keep the
   form open. **`onSubmit`** — replace the persistence step entirely: it receives the
   validated, draft-applied entity plus `{ mode, signal, addOptions }` and the form
   neither tracks nor saves (call `set(...).add(entity, ctx.addOptions)` yourself if
   you want context tracking).
+- **`folder`** — create mode: the new item's list-relative folder, or a function of the
+  entity resolved at submit, after the draft is applied. A surfaced Folder input nests
+  below it (`..` there is a field error). Edit mode ignores it.
 
 After a successful save in `'edit'` mode, `SpeelForm` turns to `'view'` and the footer to an
 Edit button (none when `allowEdit` says no). A view-mode or read-only field shows its label
