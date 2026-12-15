@@ -4,7 +4,7 @@ import { useSpeelUI } from "@speel/react";
 import type { ProjectDashboardContext } from "../../../speel/ProjectDashboardContext";
 import type { SitePagesContext } from "../../../app/access/SitePagesContext";
 import {
-  checkCustomerAccessAsync,
+  checkAllCustomerAccessAsync,
   setUpAllAsync,
   setUpCustomerAccessAsync,
   type CustomerAccessReport,
@@ -66,13 +66,7 @@ export function CustomerAccessSetup({
 
   const load = React.useCallback(async (): Promise<void> => {
     if (!ctx || !identity || !sitePages) return;
-    const customers = await ctx.customers.toArrayAsync();
-    const checked = await Promise.all(
-      customers.map((c) =>
-        checkCustomerAccessAsync(ctx, identity, sitePages, c),
-      ),
-    );
-    setReports(checked);
+    setReports(await checkAllCustomerAccessAsync(ctx, identity, sitePages));
   }, [ctx, identity, sitePages]);
 
   React.useEffect(() => {
@@ -100,11 +94,20 @@ export function CustomerAccessSetup({
     setBusy(true);
     setStatus("");
     try {
-      const done = await work();
-      setStatus(outcome(done));
-      await load();
-    } catch (e) {
-      setStatus(`Could not set up access: ${errText(e)}`);
+      let done: string;
+      try {
+        done = outcome(await work());
+      } catch (e) {
+        setStatus(`Could not set up access: ${errText(e)}`);
+        return;
+      }
+      setStatus(done);
+      try {
+        await load();
+      } catch (e) {
+        // The set up happened: keep saying so, and say the list is stale.
+        setStatus(`${done} Could not refresh the list: ${errText(e)}`);
+      }
     } finally {
       setBusy(false);
     }

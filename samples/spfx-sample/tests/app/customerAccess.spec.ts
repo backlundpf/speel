@@ -434,8 +434,8 @@ test.describe("Customer access", () => {
     page,
   }) => {
     await openApp(page, "");
-    // The site's first read (the one desired states are built from) has no Visitors; by the
-    // time the site is compared, Visitors hold Read on it.
+    // The site's first read (the one desired states are built from) has no Visitors; every
+    // later read shows them holding Read on it, granted while set up ran.
     await page.evaluate(() => {
       type Snap = { RoleAssignments: { Member: { Id: number } }[] };
       const ids = (

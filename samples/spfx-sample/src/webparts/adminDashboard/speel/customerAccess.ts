@@ -7,7 +7,7 @@ import {
 import type { ProjectDashboardContext } from "../../../speel/ProjectDashboardContext";
 import type { SitePagesContext } from "../../../app/access/SitePagesContext";
 import {
-  checkCustomerAccessAsync,
+  checkAllCustomerAccessAsync,
   setUpAllAsync,
   setUpCustomerAccessAsync,
   syncStatusPermissionsAsync,
@@ -64,12 +64,7 @@ export function buildCustomerAccess(
   };
   return {
     identity,
-    check: async () =>
-      Promise.all(
-        (await ctx.customers.toArrayAsync()).map((c) =>
-          checkCustomerAccessAsync(ctx, identity, sitePages, c),
-        ),
-      ),
+    check: () => checkAllCustomerAccessAsync(ctx, identity, sitePages),
     setUp: async (id) =>
       setUpCustomerAccessAsync(ctx, identity, sitePages, await customer(id)),
     setUpAll: () => setUpAllAsync(ctx, identity, sitePages),

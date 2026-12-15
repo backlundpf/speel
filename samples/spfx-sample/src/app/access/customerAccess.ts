@@ -73,6 +73,8 @@ interface Target {
    * from its parent is not touched at all.
    */
   grantOnly?: boolean;
+  /** Its permissions, already read for this run (the web's, read for the environment). */
+  known?: ISecurable;
 }
 
 /** Something converging a target could not do. */
@@ -94,6 +96,8 @@ interface Readout {
 interface Env {
   team: Principal;
   owners: Principal;
+  /** The web's permissions as read. */
+  site: ISecurable;
   web: RoleAssignment[];
   groups: Principal[];
 }
@@ -150,6 +154,7 @@ async function envAsync(
   return {
     team,
     owners,
+    site,
     // The web as set-up leaves it (the team at Full Control), so the shared securables'
     // copies of it agree with the web after this same apply.
     web: webDesired(asRoleAssignments(site.RoleAssignments), team).assignments,
@@ -235,6 +240,7 @@ async function sharedTargets(
       // env.web is what the web holds plus the team's Full Control; the apply grants only.
       desired: { inherits: false, assignments: env.web },
       grantOnly: true,
+      known: env.site,
     },
   ];
 }
@@ -264,7 +270,9 @@ async function readAsync(
       }
       let snapshot: ISecurable;
       try {
-        snapshot = await identity.permissions.for(target.resource).securable();
+        snapshot =
+          target.known ??
+          (await identity.permissions.for(target.resource).securable());
       } catch (e) {
         // One unreadable securable is reported on its own; the others go on.
         const error = errText(e);
@@ -524,16 +532,58 @@ export async function checkCustomerAccessAsync(
   sitePages: SitePagesContext,
   customer: Customer,
 ): Promise<CustomerAccessReport> {
-  if (!customer.GroupId) {
-    return { customer, state: "not-set-up", checks: [], problems: [] };
+  const [report] = await checkAllAsync(ctx, identity, sitePages, [customer]);
+  return report!;
+}
+
+/**
+ * Where every customer stands, without changing anything. What all of them share (the web,
+ * its groups, the shared lists, the app page) is read once, and the customers one at a time,
+ * so a long customer list does not fan out into SharePoint's throttling.
+ */
+export async function checkAllCustomerAccessAsync(
+  ctx: ProjectDashboardContext,
+  identity: SpeelIdentity,
+  sitePages: SitePagesContext,
+): Promise<CustomerAccessReport[]> {
+  return checkAllAsync(
+    ctx,
+    identity,
+    sitePages,
+    await ctx.customers.toArrayAsync(),
+  );
+}
+
+async function checkAllAsync(
+  ctx: ProjectDashboardContext,
+  identity: SpeelIdentity,
+  sitePages: SitePagesContext,
+  customers: readonly Customer[],
+): Promise<CustomerAccessReport[]> {
+  // Nothing site-wide is read when no customer is set up.
+  if (!customers.some((c) => c.GroupId)) {
+    return customers.map((customer) => notSetUp(customer));
   }
   const env = await envAsync(ctx, identity);
-  const targets = [
-    ...(await customerTargets(ctx, env, customer)),
-    ...(await sharedTargets(sitePages, env)),
-  ];
-  return reportOf(customer, await readAsync(identity, targets), []);
+  const shared = await readAsync(identity, await sharedTargets(sitePages, env));
+  const reports: CustomerAccessReport[] = [];
+  for (const c of customers) {
+    if (!c.GroupId) {
+      reports.push(notSetUp(c));
+      continue;
+    }
+    const mine = await readAsync(identity, await customerTargets(ctx, env, c));
+    reports.push(reportOf(c, [...mine, ...shared], []));
+  }
+  return reports;
 }
+
+const notSetUp = (customer: Customer): CustomerAccessReport => ({
+  customer,
+  state: "not-set-up",
+  checks: [],
+  problems: [],
+});
 
 /** Set up (or repair) one customer, and what every customer shares. */
 export async function setUpCustomerAccessAsync(

@@ -41,6 +41,82 @@ test.describe("Admin: Customer access", () => {
     await expect(state(page, "Fabrikam")).toHaveText("Set up");
   });
 
+  test("the reload after Set up all reads the site-wide state once, not once per customer", async ({
+    page,
+  }) => {
+    await openApp(page, "?fixture=admin");
+    await expect(state(page, "Fabrikam")).toHaveText("Not set up");
+    // The reload starts right after the outcome shows: mark where its reads begin.
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __identityProvider: { reads: string[] };
+        __reloadFrom?: number;
+      };
+      const status = document.querySelector(
+        '[aria-labelledby="customer-access-title"] [role="status"]',
+      )!;
+      new MutationObserver(() => {
+        if (status.textContent === "Set up access for 2 customers.")
+          w.__reloadFrom ??= w.__identityProvider.reads.length;
+      }).observe(status, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    await card(page).getByRole("button", { name: "Set up all" }).click();
+    await expect(state(page, "Contoso")).toHaveText("Set up");
+    await expect(state(page, "Fabrikam")).toHaveText("Set up");
+    const reads = await page.evaluate(() => {
+      const w = window as unknown as {
+        __identityProvider: { reads: string[] };
+        __reloadFrom: number;
+      };
+      return w.__identityProvider.reads.slice(w.__reloadFrom);
+    });
+    for (const shared of [
+      "securable:web",
+      "securable:list:Tags",
+      "securable:list:Speel Shared Views",
+    ])
+      expect(reads.filter((r) => r === shared)).toHaveLength(1);
+  });
+
+  test("a reload that fails after Set up access keeps the success and adds the error", async ({
+    page,
+  }) => {
+    await openApp(page, "?fixture=admin");
+    await expect(state(page, "Fabrikam")).toHaveText("Not set up");
+    // Once the outcome shows, the site's groups can no longer be read.
+    await page.evaluate(() => {
+      const ids = (
+        window as unknown as {
+          __identityProvider: { getAssociatedGroupsAsync(): Promise<unknown> };
+        }
+      ).__identityProvider;
+      const read = ids.getAssociatedGroupsAsync.bind(ids);
+      let fail = false;
+      ids.getAssociatedGroupsAsync = () =>
+        fail ? Promise.reject(new Error("Throttled")) : read();
+      const status = document.querySelector(
+        '[aria-labelledby="customer-access-title"] [role="status"]',
+      )!;
+      new MutationObserver(() => {
+        if (status.textContent === "Set up access for Fabrikam.") fail = true;
+      }).observe(status, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    await row(page, "Fabrikam")
+      .getByRole("button", { name: "Set up access" })
+      .click();
+    await expect(card(page).getByRole("status")).toHaveText(
+      "Set up access for Fabrikam. Could not refresh the list: Throttled",
+    );
+  });
+
   test("someone who cannot manage permissions is told so", async ({ page }) => {
     await openApp(page, "?fixture=admin&perm=none");
     await expect(card(page)).toContainText(
