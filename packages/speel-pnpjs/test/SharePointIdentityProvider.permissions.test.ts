@@ -22,6 +22,21 @@ function makeFakeSp() {
     resetRoleInheritance: async () => {
       calls.push(`reset:${scope}`);
     },
+    select: (...selects: string[]) => ({
+      expand:
+        (...expands: string[]) =>
+        async () => {
+          calls.push(
+            `securable:${scope}:${selects.join(",")}|${expands.join(",")}`,
+          );
+          return {
+            HasUniqueRoleAssignments: true,
+            RoleAssignments: [
+              { Member: { Id: 3 }, RoleDefinitionBindings: [] },
+            ],
+          };
+        },
+    }),
     // The real thing is PnP's pure mask test, mixed onto every securable.
     hasPermissions: (mask: { Low: number }, perm: PermissionKind) =>
       mask.Low === perm,
@@ -116,6 +131,24 @@ describe("SharePointIdentityProvider permissions", () => {
     ).toEqual([{ PrincipalId: 7 }]);
     expect(calls).toEqual([
       "assignments:list:Contracts:Member,RoleDefinitionBindings",
+    ]);
+  });
+
+  it("reads a securable's unique flag and expanded assignments in one request", async () => {
+    const { provider, calls } = build();
+    const rec = await provider.getSecurableAsync({
+      kind: "item",
+      list: "Tasks",
+      id: 12,
+    });
+    expect(rec).toEqual({
+      HasUniqueRoleAssignments: true,
+      RoleAssignments: [{ Member: { Id: 3 }, RoleDefinitionBindings: [] }],
+    });
+    await provider.getSecurableAsync({ kind: "web" });
+    expect(calls).toEqual([
+      "securable:item:Tasks:12:HasUniqueRoleAssignments,RoleAssignments/Member,RoleAssignments/RoleDefinitionBindings|RoleAssignments/Member,RoleAssignments/RoleDefinitionBindings",
+      "securable:web:HasUniqueRoleAssignments,RoleAssignments/Member,RoleAssignments/RoleDefinitionBindings|RoleAssignments/Member,RoleAssignments/RoleDefinitionBindings",
     ]);
   });
 

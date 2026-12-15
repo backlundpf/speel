@@ -380,4 +380,23 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       "RoleDefinitionBindings",
     )();
   }
+
+  /**
+   * The unique flag and every assignment with its member and role bindings, in one request —
+   * the same select/expand paths the entity securable expand uses, so the record has the
+   * shape identity's materializer already reads.
+   */
+  async getSecurableAsync(resource: ResolvedResource): Promise<Rec> {
+    const rec: unknown = await this.#securable(this.sp, resource)
+      .select(
+        "HasUniqueRoleAssignments",
+        "RoleAssignments/Member",
+        "RoleAssignments/RoleDefinitionBindings",
+      )
+      .expand(
+        "RoleAssignments/Member",
+        "RoleAssignments/RoleDefinitionBindings",
+      )();
+    return { ...(rec as Rec) };
+  }
 }

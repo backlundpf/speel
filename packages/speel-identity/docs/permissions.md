@@ -4,16 +4,14 @@
 
 Reach for this when the question is **"may they do this?"** or the intent is **"change who can."**
 
-Every app that has ever needed the first has written the same thing: a `$select` of
-`EffectiveBasePermissions`, a helper that splits a 64-bit mask into two 32-bit halves, and an
-off-by-one waiting to happen on the 1-based bit positions. That helper should not exist in your
-app. `authorization.hasPermission('addListItems', list('Contracts'))` is the whole of it, and
-the arithmetic happens inside `@speel/pnpjs` using PnP's own tested helper.
+Every app that needed the first has written the same thing: a `$select` of
+`EffectiveBasePermissions`, a helper splitting a 64-bit mask into 32-bit halves, and an
+off-by-one on the 1-based bit positions. `authorization.hasPermission('addListItems',
+list('Contracts'))` is the whole of it; the arithmetic is PnP's own tested helper.
 
 The second — changing permissions — is where the staging matters. Setting up a resource is
-rarely one call: you break inheritance, then grant the people and groups who should keep
-access. Those have to arrive in that order, and a half-applied version of them is a resource
-nobody can reach.
+rarely one call: you break inheritance, then grant who should keep access. Those have to
+arrive in that order; a half-applied version of them is a resource nobody can reach.
 
 ## Canonical example
 
@@ -131,6 +129,7 @@ const desired = {
   assignments: [{ member: office, roles: ["Contribute"] }],
 };
 const report = diffSecurable(entity, desired); // "matches" | "drift", differences spelled out
+// any web/list/item: diffSecurable(await identity.permissions.for(list("Tags")).securable(), desired)
 if (report.status === "drift") {
   const plan = planOperations(entity, desired); // inheriting: break + grant the full set;
   //                                             unique: revokes → grants (or a lone reset)
@@ -141,8 +140,8 @@ if (report.status === "drift") {
 ```
 
 `diffSecurable`/`planOperations` are pure: the actual state arrives ON the securable (an
-entity carrying the snapshot, or anything structurally `ISecurable` built from a raw read),
-and desired state is one options-bag (`DesiredPermissions`) of ordinary `RoleAssignment`s —
+entity carrying the snapshot, or `permissions.for(resource).securable()`, one read of any
+resource in that shape — a folder by its item id too), and desired state is one options-bag (`DesiredPermissions`) of ordinary `RoleAssignment`s —
 roles compared as exact sets, `SYSTEM_ROLES` ("Limited Access", …) filtered everywhere. The
 plan is what runs, plus one thing: SharePoint gives the caller Full Control on a `break`, and
 apply revokes it after the grants unless the plan grants it. `applySecurables` stages EVERY
@@ -151,8 +150,9 @@ securable with failed operations reports `ok: false` with its partial count and 
 caller's Full Control, so a re-run converges it. `applySecurable` is one-entry sugar.
 
 **Testing.** `@speel/identity/testing` ships `seedSecurable(provider, list, id, { unique,
-assignments })`, stating a row's snapshot on `FakeStorageProvider` in the simple shape
-while storing the wire payload — entity reads in tests exercise the real materializer.
+assignments })` for an entity's snapshot on `FakeStorageProvider` (entity reads exercise the
+real materializer); `FakeIdentityProvider.seedResourceSecurable` states what `securable()`
+reads, and applied operations update it, so a second diff sees the first apply.
 
 ### Provisioning permission levels
 

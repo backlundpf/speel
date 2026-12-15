@@ -1,8 +1,10 @@
 import { toPrincipal } from "./mapPrincipal.js";
+import { materializeSPRoleAssignments } from "./securableExpand.js";
 
 import type { IEntity } from "@speel/core";
 import type { Principal } from "@speel/core";
 import type { IIdentityProvider } from "./IIdentityProvider.js";
+import type { ISecurable } from "./permissionTypes.js";
 import type { IdentityChangeQueue } from "./IdentityChangeQueue.js";
 import type { PrincipalRef, RoleRef } from "./refs.js";
 import type { ResourceResolver } from "./ResourceResolver.js";
@@ -27,8 +29,8 @@ export interface BreakInheritanceOptions {
 }
 
 /**
- * Permission changes for one resource. Every mutation stages; only `assignments()` goes to the
- * wire, because reading who holds what is not a change.
+ * Permission changes for one resource. Every mutation stages; only the reads — `assignments()`
+ * and `securable()` — go to the wire, because reading who holds what is not a change.
  *
  * Chainable, since the useful shape is one intention over one resource: break inheritance,
  * then grant the people who should keep access.
@@ -93,6 +95,21 @@ export class ResourcePermissions {
             : [],
         })),
       );
+  }
+
+  /**
+   * The whole permission state here — unique or inheriting, and every assignment — in the
+   * shape an entity's securable expand materializes, so `diffSecurable`, `planOperations` and
+   * `applySecurables` take it for any resource: a web, a list, a folder by its item id. Immediate.
+   * Not `async`, for the reason `assignments()` gives.
+   */
+  securable(): Promise<ISecurable> {
+    return this.provider
+      .getSecurableAsync(this.resolver.resolve(this.resource))
+      .then((rec) => ({
+        HasUniqueRoleAssignments: rec.HasUniqueRoleAssignments === true,
+        RoleAssignments: materializeSPRoleAssignments(rec.RoleAssignments),
+      }));
   }
 }
 

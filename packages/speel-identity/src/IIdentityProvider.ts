@@ -207,6 +207,15 @@ export interface IIdentityProvider {
   ): Promise<Record<string, unknown>[]>;
 
   /**
+   * The securable's whole permission state in one read: `HasUniqueRoleAssignments` and
+   * `RoleAssignments` (each with `Member` and `RoleDefinitionBindings`) — the same wire shape
+   * an entity's securable expand carries, so the reconcile engine takes either.
+   */
+  getSecurableAsync(
+    resource: ResolvedResource,
+  ): Promise<Record<string, unknown>>;
+
+  /**
    * Applies wire-ready mutations, as few round trips as the transport allows, executing them
    * in array order. One result per op, correlated by token; a failed op is a `failure`
    * result, never a rejection, so one bad grant cannot hide the fate of the rest.
