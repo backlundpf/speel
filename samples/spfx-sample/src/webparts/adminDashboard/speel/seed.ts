@@ -263,6 +263,27 @@ export async function seedCustomerProjectsAsync(
   const seeded: string[] = [];
   const skipped: string[] = [];
   const thisMonth = monthKey(new Date());
+  // A customer program outside its customer's folder (an older seed linked root programs to
+  // customers) is one the customer cannot read: it is a customer's no more.
+  const programs = await ctx.programs.toArrayAsync();
+  const owned = new Set<number>();
+  for (const id of new Set(programs.map((p) => p.CustomerId ?? 0)))
+    if (id > 0)
+      for (const p of await ctx.programs
+        .where((b) => b.inFolder(customerFolder(id), { recursive: true }))
+        .toArrayAsync())
+        if (p.CustomerId === id && p.Id != null) owned.add(p.Id);
+  const strays = programs.filter(
+    (p) => (p.CustomerId ?? 0) > 0 && p.Id != null && !owned.has(p.Id),
+  );
+  for (const p of strays) p.CustomerId = null;
+  const cleared = strays.length;
+  if (cleared) {
+    await ctx.saveChangesAsync();
+    console.log(
+      `  ${cleared} customer program(s) outside their customer's folder made internal.`,
+    );
+  }
   for (const c of await ctx.customers.toArrayAsync()) {
     const name = c.Title ?? `Customer ${c.Id}`;
     const folder = customerFolder(c.Id ?? 0);

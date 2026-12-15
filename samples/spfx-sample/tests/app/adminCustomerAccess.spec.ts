@@ -49,3 +49,63 @@ test.describe("Admin: Customer access", () => {
     await expect(card(page).getByRole("button")).toHaveCount(0);
   });
 });
+
+// `?fixture=admin&customer=1`: Contoso is set up (its folders exist); Fabrikam is not.
+test.describe("Admin: Programs", () => {
+  const programs = (page: Page) =>
+    page.getByRole("region", { name: "Programs" });
+  const newProgram = async (page: Page, title: string, customer?: string) => {
+    await programs(page).getByRole("button", { name: "New program" }).click();
+    const form = page.getByRole("dialog", { name: "New program" });
+    await form.getByRole("textbox", { name: "Title" }).fill(title);
+    if (customer) {
+      await form
+        .getByRole("combobox", { name: "Customer" })
+        .fill(customer.slice(0, 3));
+      await page.getByRole("option", { name: customer }).click();
+    }
+    await form.getByRole("button", { name: "Save" }).click();
+    return form;
+  };
+  const inFolder = (page: Page) =>
+    page.evaluate(async () => {
+      const w = window as unknown as {
+        __ctx: {
+          programs: {
+            where(f: (b: unknown) => unknown): {
+              toArrayAsync(): Promise<{ Title: string }[]>;
+            };
+          };
+        };
+      };
+      return (
+        await w.__ctx.programs
+          .where((b) =>
+            (
+              b as { inFolder(p: string, o: { recursive: boolean }): unknown }
+            ).inFolder("customer-1", { recursive: true }),
+          )
+          .toArrayAsync()
+      ).map((p) => p.Title);
+    });
+
+  test("a customer's program goes in its folder; an internal one at the root", async ({
+    page,
+  }) => {
+    await openApp(page, "?fixture=admin&customer=1");
+    let form = await newProgram(page, "Contoso extras", "Contoso");
+    await expect(form).toHaveCount(0);
+    form = await newProgram(page, "Back office");
+    await expect(form).toHaveCount(0);
+    expect(await inFolder(page)).toEqual(["Contoso extras"]);
+    await expect(programs(page)).toContainText("Back office");
+  });
+
+  test("a customer that is not set up is refused", async ({ page }) => {
+    await openApp(page, "?fixture=admin&customer=1");
+    const form = await newProgram(page, "Fabrikam extras", "Fabrikam");
+    await expect(
+      form.getByText("Set up this customer's access on Admin first."),
+    ).toBeVisible();
+  });
+});

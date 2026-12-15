@@ -5,10 +5,12 @@ import { ProjectDashboardPage } from "./pages/projectDashboard.page";
 /**
  * E2E (live): customer access, proved by what SharePoint says a probe user may do — not by
  * reading back the grants the code wrote. On the admin page: two throwaway customers are set
- * up, the probe joins the first one's group, and the first gets a project with a task, a
- * milestone, a submitted and a draft status, and a risk. The probe may then view exactly the
- * customer's records, its Customer row, the Tags list and the app page — not the draft, the
- * risk, an internal project or the other customer's folder — and edit none of them.
+ * up, the probe joins the first one's group, and the first gets a program and a project with
+ * a task, a milestone, a submitted and a draft status, a file and a risk. The probe may then
+ * view exactly the customer's records, its Customer row, the Tags, shared-views and
+ * user-settings lists and the app page — not the draft, the risk, an internal project, the
+ * other customer's folder, or the comments and reports lists — and edit none of them. A
+ * second set up on the result finds nothing to do.
  * Submitting the draft opens it to the probe.
  *
  * The probe is SP_PROBE_LOGIN if set; else the first site user with an email who is not the
@@ -33,6 +35,7 @@ interface Made {
   milestones: number[];
   statuses: number[];
   risks: number[];
+  artifacts: number[];
   probe: string | null;
 }
 const PREFIX = "Probe Customer zz";
@@ -67,6 +70,7 @@ test("customer access: a customer's group reads its own projects and nothing els
           milestones: [],
           statuses: [],
           risks: [],
+          artifacts: [],
           probe: null,
         };
         // Kept on the page as it grows, so teardown finds it even if this throws.
@@ -216,6 +220,17 @@ test("customer access: a customer's group reads its own projects and nothing els
         made.milestones.push(milestone.Id);
         made.statuses.push(submitted.Id, draft.Id);
         made.risks.push(risk.Id);
+        // A file in the customer's folder (a subfolder inside it, as the Files tab makes).
+        const file = Object.assign(new pd.ProjectArtifact(), {
+          Title: "Probe file",
+          ProjectId: project.Id,
+        });
+        pd.ctx.artifacts.add(file, {
+          folder: `${folder}/Specs`,
+          file: { name: `probe-${stamp}.txt`, content: "probe" },
+        });
+        await pd.ctx.saveChangesAsync();
+        made.artifacts.push(file.Id);
         const draftSync = await access.sync(draft.Id);
 
         // An internal project, at the list's root, on a program with no customer.
@@ -277,9 +292,44 @@ test("customer access: a customer's group reads its own projects and nothing els
             view: true,
           },
           {
+            name: "program",
+            resource: item("Programs", program.Id),
+            view: true,
+          },
+          {
+            name: "file",
+            resource: item("ProjectArtifacts", file.Id),
+            view: true,
+          },
+          {
             name: "Tags list",
             resource: { kind: "list", list: "Tags" },
             view: true,
+          },
+          {
+            name: "shared views list",
+            resource: { kind: "list", list: "Speel Shared Views" },
+            view: true,
+          },
+          {
+            name: "user settings list",
+            resource: { kind: "list", list: "Speel User Settings" },
+            view: true,
+          },
+          {
+            name: "task comments list",
+            resource: { kind: "list", list: "TaskComments" },
+            view: false,
+          },
+          {
+            name: "monthly reports list",
+            resource: { kind: "list", list: "MonthlyReports" },
+            view: false,
+          },
+          {
+            name: "report projects list",
+            resource: { kind: "list", list: "ReportProjects" },
+            view: false,
           },
           {
             name: "app page",
@@ -324,7 +374,19 @@ test("customer access: a customer's group reads its own projects and nothing els
           ["viewListItems"],
         );
 
+        // A second run on correct state finds nothing to do.
+        const again = await access.setUp(mine.Id);
         return {
+          again: {
+            state: again.state,
+            problems: again.problems,
+            drift: again.checks
+              .filter(
+                (c: { report: { status: string } }) =>
+                  c.report.status !== "matches",
+              )
+              .map((c: { name: string }) => c.name),
+          },
           reports,
           page: page ?? null,
           otherFolder,
@@ -354,6 +416,7 @@ test("customer access: a customer's group reads its own projects and nothing els
       expect(s.editListItems, `probe edits ${s.name}`).toBe(false);
     }
     expect(run.submitSync).toBe("ok");
+    expect(run.again).toEqual({ state: "set-up", problems: [], drift: [] });
     expect(
       run.afterSubmit.viewListItems,
       "probe views the submitted draft",
@@ -407,6 +470,7 @@ test("customer access: a customer's group reads its own projects and nothing els
         // Children first: risks, statuses, milestones, tasks, then projects, programs and
         // customers — each set's rows by id, recycled.
         const order: [keyof Made, string][] = [
+          ["artifacts", "artifacts"],
           ["risks", "risks"],
           ["statuses", "statuses"],
           ["milestones", "milestones"],

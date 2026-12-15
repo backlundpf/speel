@@ -239,6 +239,21 @@ test.describe("Customer records live in the customer's folder", () => {
   });
 });
 
+test("a file's edit form shows no Folder input and never the customer's folder", async ({
+  page,
+}) => {
+  await openApp(page, `${CUSTOMER}&tab=files`);
+  const library = page.locator('[data-feature="files.library"]');
+  const contract = library
+    .getByRole("row")
+    .filter({ hasText: "contract.docx" });
+  await contract.getByRole("button", { name: "Edit" }).click();
+  const form = page.getByRole("dialog", { name: /^Edit:/ });
+  await expect(form.getByRole("textbox", { name: "Title" })).toBeVisible();
+  await expect(form.getByRole("textbox", { name: "Folder" })).toHaveCount(0);
+  await expect(form).not.toContainText("customer-1");
+});
+
 test.describe("Customer statuses: drafts stay the team's", () => {
   test("Start puts the status in the customer's folder, as the team's alone", async ({
     page,
@@ -410,6 +425,16 @@ test.describe("Demo seed", () => {
       return rows[0]!.State === "Draft" ? rows[0]!.Id : -1;
     }, `Contoso rollout — ${M}`);
     expect(await unique(page, draftId)).toBe(true);
+    // A customer program left at the list's root (the customer cannot read it there) is
+    // a customer's no more.
+    const portal = await page.evaluate(async () => {
+      const w = window as unknown as W;
+      const rows = (await w.__ctx["programs"]!.where((b) =>
+        (b as { Title: { eq(v: string): unknown } }).Title.eq("Contoso portal"),
+      ).toArrayAsync()) as { CustomerId: number | null }[];
+      return rows[0]!.CustomerId;
+    });
+    expect(portal).toBeNull();
 
     // Idempotent: a second run adds nothing.
     await seed();

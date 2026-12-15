@@ -184,6 +184,64 @@ test.describe("Customer access", () => {
     ]);
   });
 
+  test("a same-titled group that is not this customer's is never adopted, and set up all goes on", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    // Someone else's group already carries Fabrikam's group title.
+    await page.evaluate(() =>
+      (
+        window as unknown as {
+          __identityProvider: {
+            seedGroup(r: unknown): void;
+            linkGroup(id: number, t: string, o?: number, d?: string): void;
+          };
+        }
+      ).__identityProvider.linkGroup(70, "Fabrikam (customer)"),
+    );
+    const reports = await page.evaluate(async () => {
+      const access = (
+        window as unknown as { __access: { setUpAll(): Promise<Report[]> } }
+      ).__access;
+      return JSON.parse(JSON.stringify(await access.setUpAll())) as Report[];
+    });
+    const [contoso, fabrikam] = reports;
+    expect(contoso!.state).toBe("set-up");
+    expect(fabrikam!.state).toBe("not-set-up");
+    expect(fabrikam!.customer.GroupId).toBeNull();
+    expect(fabrikam!.problems.join("\n")).toContain(
+      "A site group named 'Fabrikam (customer)' already exists",
+    );
+    // Group 70 was granted nothing, anywhere.
+    expect((await calls(page)).filter((c) => /:70:/.test(c))).toEqual([]);
+  });
+
+  test("a group an earlier half-run made for this customer is adopted", async ({
+    page,
+  }) => {
+    await openApp(page, "");
+    await page.evaluate(() =>
+      (
+        window as unknown as {
+          __identityProvider: {
+            linkGroup(id: number, t: string, o?: number, d?: string): void;
+          };
+        }
+      ).__identityProvider.linkGroup(
+        71,
+        "Fabrikam (customer)",
+        3,
+        "Read access to Fabrikam's projects in the project tracker (customer #2).",
+      ),
+    );
+    const r = await run(page, "setUp", FABRIKAM);
+    expect(r.state).toBe("set-up");
+    expect(r.customer.GroupId).toBe(71);
+    expect(
+      (await calls(page)).filter((c) => c.startsWith("createGroup:")),
+    ).toEqual([]);
+  });
+
   test("setting up again stages nothing", async ({ page }) => {
     await openApp(page, "");
     await run(page, "setUp", FABRIKAM);

@@ -21,7 +21,8 @@ import { ProjectDashboardContext } from "@/speel/ProjectDashboardContext";
 import { TrackerApp } from "@/app/TrackerApp";
 import { ReportManagersSetup } from "@/webparts/adminDashboard/components/ReportManagersSetup";
 import { CustomerAccessSetup } from "@/webparts/adminDashboard/components/CustomerAccessSetup";
-import { SpeelUIProvider } from "@speel/react";
+import { ProgramsSetup } from "@/webparts/adminDashboard/components/ProgramsSetup";
+import { SpeelProvider, SpeelUIProvider } from "@speel/react";
 import { fluentV8Adapter } from "@speel/react/fluent-v8";
 import { withShowcase } from "@/showcase";
 import { applyThemeTokens } from "@/app/shared/tokens";
@@ -468,15 +469,24 @@ Object.assign(window, { __provider: provider, __ctx: ctx });
 class LinkedIdentityProvider extends FakeIdentityProvider {
   failGroupCreate = false;
   readonly #groupTitles = new Map<number, string>();
+  readonly #descriptions = new Map<number, string>();
   /** A site group in both fakes. */
-  linkGroup(id: number, groupTitle: string, ownerId?: number): void {
+  linkGroup(
+    id: number,
+    groupTitle: string,
+    ownerId?: number,
+    description?: string,
+  ): void {
     this.#groupTitles.set(id, groupTitle);
+    if (description !== undefined) this.#descriptions.set(id, description);
+    const known = this.#descriptions.get(id);
     provider.seedPrincipal({
       Id: id,
       Title: groupTitle,
       LoginName: groupTitle,
       PrincipalType: 8,
       ...(ownerId !== undefined ? { OwnerId: ownerId } : {}),
+      ...(known !== undefined ? { Description: known } : {}),
     });
   }
   override async createGroupAsync(
@@ -485,7 +495,7 @@ class LinkedIdentityProvider extends FakeIdentityProvider {
   ): Promise<Record<string, unknown>> {
     if (this.failGroupCreate) throw new Error("Simulated network failure");
     const rec = await super.createGroupAsync(groupTitle, description);
-    this.linkGroup(rec.Id as number, String(rec.Title));
+    this.linkGroup(rec.Id as number, String(rec.Title), undefined, description);
     return rec;
   }
   /** A resource key ("item:Tasks:6"): breaking its inheritance fails, as a refused
@@ -745,6 +755,9 @@ const render = (): void =>
           identity={identity}
           sitePages={sitePages}
         />
+        <SpeelProvider db={ctx} ui={fluentV8Adapter}>
+          <ProgramsSetup />
+        </SpeelProvider>
       </SpeelUIProvider>
     ) : (
       withShowcase(

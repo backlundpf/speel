@@ -102,7 +102,14 @@ export class ProjectDashboardContext extends IdentityDbContext {
       b.hasOne(Customer, (e) => e.Customer)
         .withMany()
         .hasDescription("Owning customer")
-        .isEnabled((c: FieldContext<Programs>) => c.mode === "create");
+        .isEnabled((c: FieldContext<Programs>) => c.mode === "create")
+        // A customer's program lives in the customer's folders, which Admin creates.
+        .hasValidation(
+          (c: FieldContext<Programs>) =>
+            c.mode !== "create" ||
+            customerIsSetUp(c.values as unknown as Record<string, unknown>),
+          "Set up this customer's access on Admin first.",
+        );
 
       // Inverse collection, display-only; FK is Project.ProgramId, inferred from
       // the withOne(p => p.Program) inverse nav. isReadOnly affects only this nav,
@@ -149,11 +156,12 @@ export class ProjectDashboardContext extends IdentityDbContext {
       // Surfaced FileDirRef → the document form shows a create-mode Folder input
       // whose value is consumed as the folder placement (never written as a column).
       // SpeelDocument declares FileDirRef hidden and system-generated; both are lifted so
-      // the input shows and takes a value.
+      // the input shows and takes a value — on create only: a file never moves, and the
+      // stored value is a server path (a customer's folder included) nobody should read.
       b.property((e) => e.FileDirRef)
         .isText()
         .hasDisplayName("Folder")
-        .isVisible()
+        .isVisible((c: FieldContext<ProjectArtifact>) => c.mode === "create")
         .isReadOnly(false);
       b.hasOne(Project, (e) => e.Project).withMany();
     });

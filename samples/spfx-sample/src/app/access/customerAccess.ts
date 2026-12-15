@@ -353,24 +353,52 @@ function reportOf(
   };
 }
 
-/** The customer's group: the stored one, one left by an earlier half-run, or a new one —
- *  owned by the site's Owners group, and stored on the customer. */
+/** What a customer group's description carries, so a later run knows the group is this
+ *  customer's and not merely a same-titled one. */
+const groupMarker = (customer: Customer): string =>
+  `(customer #${customer.Id ?? 0})`;
+
+/**
+ * The customer's group: the stored one, one an earlier half-run made for this customer (its
+ * description carries the customer's marker and no other customer stores it), or a new one —
+ * owned by the site's Owners group, and stored on the customer. A same-titled group that is
+ * not provably this customer's is never adopted (granting it would open this customer's
+ * folders to its members): that is reported, and null comes back.
+ */
 async function ensureGroupAsync(
   ctx: ProjectDashboardContext,
   identity: SpeelIdentity,
   customer: Customer,
   owners: Principal,
   problems: string[],
-): Promise<SiteGroup> {
+): Promise<SiteGroup | null> {
   const title = customerGroupTitle(customer.Title ?? `Customer ${customer.Id}`);
-  let group =
-    (customer.GroupId ? await identity.groups.get(customer.GroupId) : null) ??
-    (await identity.groups.getByName(title));
+  let group = customer.GroupId
+    ? await identity.groups.get(customer.GroupId)
+    : null;
+  if (group === null) {
+    const named = await identity.groups.getByName(title);
+    if (named !== null) {
+      const claimed = (await ctx.customers.toArrayAsync()).some(
+        (c) => c.Id !== customer.Id && c.GroupId === named.Id,
+      );
+      if (
+        claimed ||
+        !(named.Description ?? "").includes(groupMarker(customer))
+      ) {
+        problems.push(
+          `A site group named '${title}' already exists and is not this customer's: rename the customer (or that group), then set up again.`,
+        );
+        return null;
+      }
+      group = named;
+    }
+  }
   if (group === null) {
     try {
       group = await identity.groups.create(title, {
         owner: owners,
-        description: `Read access to ${customer.Title ?? "this customer"}'s projects in the project tracker.`,
+        description: `Read access to ${customer.Title ?? "this customer"}'s projects in the project tracker ${groupMarker(customer)}.`,
       });
     } catch (e) {
       // The group exists; only its owner did not take. Creating again would hit "name taken".
@@ -467,16 +495,26 @@ async function setUpAsync(
 ): Promise<CustomerAccessReport[]> {
   const { owners } = await associatedAsync(identity);
   const problems = new Map<Customer, string[]>(customers.map((c) => [c, []]));
+  // A customer whose group could not be had is reported and left out; the others go on.
+  const ready: Customer[] = [];
   for (const c of customers) {
-    await ensureGroupAsync(ctx, identity, c, owners, problems.get(c)!);
-    await ensureFoldersAsync(ctx, c, problems.get(c)!);
+    const mine = problems.get(c)!;
+    try {
+      if ((await ensureGroupAsync(ctx, identity, c, owners, mine)) === null)
+        continue;
+    } catch (e) {
+      mine.push(`Its group could not be created: ${errText(e)}`);
+      continue;
+    }
+    await ensureFoldersAsync(ctx, c, mine);
+    ready.push(c);
   }
   const env = await envAsync(ctx, identity);
   const shared = await sharedTargets(sitePages, env);
   const own = new Map<Customer, Target[]>();
-  for (const c of customers) own.set(c, await customerTargets(ctx, env, c));
+  for (const c of ready) own.set(c, await customerTargets(ctx, env, c));
 
-  const all = [...shared, ...customers.flatMap((c) => own.get(c)!)];
+  const all = [...shared, ...ready.flatMap((c) => own.get(c)!)];
   const applied: Problem[] = [];
   await convergeAsync(identity, await readAsync(identity, all), env, applied);
   const about = (targets: readonly Target[]): string[] =>
@@ -490,6 +528,15 @@ async function setUpAsync(
   );
   const reports: CustomerAccessReport[] = [];
   for (const c of customers) {
+    if (!ready.includes(c)) {
+      reports.push({
+        customer: c,
+        state: c.GroupId ? "drifted" : "not-set-up",
+        checks: [],
+        problems: problems.get(c)!,
+      });
+      continue;
+    }
     const mine = await readAsync(
       identity,
       await customerTargets(ctx, after, c),
