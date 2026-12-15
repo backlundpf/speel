@@ -602,11 +602,20 @@ identityProvider.seedResourceSecurable(
 // unless `?perm=none`.
 if (new URLSearchParams(window.location.search).get("perm") !== "none")
   identityProvider.seedPermissions({ kind: "web" }, ["managePermissions"]);
-// The tracker's page in Site Pages, which customer groups need Read on.
-provider.seedRow(title("Site Pages"), {
+// Site Pages: the team's page (customers must not read it) and the customer portal's (they
+// read it). `?portalPage=none` leaves the portal page out. window.__pages has their ids.
+const teamPage = provider.seedRow(title("Site Pages"), {
   Title: "Project Dashboard",
   FileLeafRef: "ProjectDashboard.aspx",
 });
+const portalPage =
+  new URLSearchParams(window.location.search).get("portalPage") === "none"
+    ? null
+    : provider.seedRow(title("Site Pages"), {
+        Title: "Customer Portal",
+        FileLeafRef: "CustomerPortal.aspx",
+      });
+Object.assign(window, { __pages: { team: teamPage, portal: portalPage } });
 const sitePages = initSpeelDbContext(SitePagesContext, (b) =>
   b.useProvider(provider),
 );

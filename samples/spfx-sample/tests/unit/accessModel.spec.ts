@@ -2,7 +2,8 @@ import { test, expect } from "@playwright/test";
 import type { Principal } from "@speel/core";
 import type { RoleAssignment } from "@speel/identity";
 import {
-  APP_PAGE,
+  PORTAL_PAGE,
+  TEAM_PAGE,
   CUSTOMER_VISIBLE_LISTS,
   customerFolder,
   customerFolderDesired,
@@ -36,7 +37,8 @@ test.describe("customer access layout", () => {
       "ProjectStatuses",
       "ProjectArtifacts",
     ]);
-    expect(APP_PAGE).toBe("ProjectDashboard.aspx");
+    expect(TEAM_PAGE).toBe("ProjectDashboard.aspx");
+    expect(PORTAL_PAGE).toBe("CustomerPortal.aspx");
   });
 
   test("folderFor: a customer's records go in its folder, internal ones at the root", () => {
