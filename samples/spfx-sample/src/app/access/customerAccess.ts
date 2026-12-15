@@ -525,6 +525,13 @@ async function ensureFoldersAsync(
   );
 }
 
+const notSetUp = (customer: Customer): CustomerAccessReport => ({
+  customer,
+  state: "not-set-up",
+  checks: [],
+  problems: [],
+});
+
 /** Where the customer stands, without changing anything. */
 export async function checkCustomerAccessAsync(
   ctx: ProjectDashboardContext,
@@ -577,13 +584,6 @@ async function checkAllAsync(
   }
   return reports;
 }
-
-const notSetUp = (customer: Customer): CustomerAccessReport => ({
-  customer,
-  state: "not-set-up",
-  checks: [],
-  problems: [],
-});
 
 /** Set up (or repair) one customer, and what every customer shares. */
 export async function setUpCustomerAccessAsync(
