@@ -1,31 +1,45 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Runs the published files from a physical node_modules layout, like a consumer's
-// npm install. A workspace link does not reproduce ESM loader cycles between the
-// running bin entry and the package index, so this test copies package.json and
-// dist into a temporary project's node_modules instead.
+// Runs the built CLI from a PHYSICAL node_modules install, the shape a consumer's
+// `npm install` produces. A workspace link hides ESM cycles between the running bin
+// entry and the package index (#156), so the CLI's package.json and dist are copied
+// into a throwaway project under the OS temp dir. Its dependencies are linked in from
+// this repo's install. Requires `npm run build` first, like smoke.test.ts.
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
-const testDir = dirname(fileURLToPath(import.meta.url));
-const fixtureConfig = join(
-  testDir,
-  "smoke-fixture",
-  "speel.migrations.config.ts",
-);
+const testDir = join(packageRoot, "test");
 
-describe("speel-migrations installed layout", () => {
+/** The installed directory of a dependency, from this package's or the workspace's node_modules. */
+function dependencyDir(name: string): string {
+  for (const modules of [
+    join(packageRoot, "node_modules"),
+    join(packageRoot, "..", "..", "node_modules"),
+  ]) {
+    const dir = join(modules, name);
+    if (existsSync(join(dir, "package.json"))) return realpathSync(dir);
+  }
+  throw new Error(`Cannot find ${name} to link into the test project.`);
+}
+
+describe("speel-migrations installed from npm", () => {
   it("runs a config that imports the package by name", () => {
-    const project = mkdtempSync(join(testDir, ".installed-"));
+    const project = mkdtempSync(join(tmpdir(), "speel-migrations-installed-"));
     try {
-      const installed = join(
-        project,
-        "node_modules",
-        "@speel",
-        "migrations-cli",
-      );
+      const modules = join(project, "node_modules");
+      const installed = join(modules, "@speel", "migrations-cli");
       mkdirSync(installed, { recursive: true });
       cpSync(
         join(packageRoot, "package.json"),
@@ -34,12 +48,29 @@ describe("speel-migrations installed layout", () => {
       cpSync(join(packageRoot, "dist"), join(installed, "dist"), {
         recursive: true,
       });
+      for (const name of [
+        "@speel/core",
+        "@speel/migrations",
+        "jiti",
+        "@swc/core",
+      ]) {
+        mkdirSync(dirname(join(modules, name)), { recursive: true });
+        symlinkSync(dependencyDir(name), join(modules, name), "junction");
+      }
       writeFileSync(
         join(project, "package.json"),
         '{"name":"installed-cli-fixture","private":true}\n',
       );
-      const config = join(project, "speel.migrations.config.ts");
-      cpSync(fixtureConfig, config);
+      // The smoke config imports ../fixture/AppContext.js; keep that layout.
+      cpSync(join(testDir, "fixture"), join(project, "fixture"), {
+        recursive: true,
+      });
+      const config = join(project, "app", "speel.migrations.config.ts");
+      mkdirSync(dirname(config));
+      cpSync(
+        join(testDir, "smoke-fixture", "speel.migrations.config.ts"),
+        config,
+      );
 
       const out = execFileSync(
         process.execPath,

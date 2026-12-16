@@ -3,15 +3,12 @@ import { pathToFileURL } from "node:url";
 import { realpathSync } from "node:fs";
 import { main } from "./cli.js";
 
-export { main, parseArgs } from "./cli.js";
-export type { ParsedArgs } from "./cli.js";
-
-// Entry point (ignored by unit tests, which import parseArgs/main directly).
+// Entry point only: the CLI lives in cli.ts, and nothing imports this module. A config
+// the CLI loads may import @speel/migrations-cli; if the package index re-exported from
+// here, a physical node_modules install would hand Node an ESM cycle with this
+// still-evaluating entry (#156).
 // realpathSync resolves the .bin symlink so argv[1] matches import.meta.url (the module's realpath).
-// The implementation lives in cli.ts so the package entry point does not import this
-// running module; importing the package from a config loaded by the CLI must not create
-// an ESM cycle with the entry module (especially from a physical node_modules install).
-// The __ran guard remains as protection against a re-evaluated copy of this entry.
+// The __ran guard is a safeguard: a re-evaluated copy of this module must not run main() again.
 const invokedPath = process.argv[1] ? realpathSync(process.argv[1]) : "";
 const g = globalThis as { __speelMigrationsCliRan?: boolean };
 if (
