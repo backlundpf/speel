@@ -147,7 +147,11 @@ plan is what runs, plus one thing: SharePoint gives the caller Full Control on a
 apply revokes it after the grants unless the plan grants it. `applySecurables` stages EVERY
 plan on one queue and saves once (plus that follow-up) — results align with the input; a
 securable with failed operations reports `ok: false` with its partial count and keeps the
-caller's Full Control, so a re-run converges it. `applySecurable` is one-entry sugar.
+caller's Full Control, so a re-run converges it. A failed result also carries `failures`,
+one entry per failed staged operation (including the caller-cleanup `revoke`) with its
+`kind`, `principal`/`role` where relevant, and SharePoint's own error; `message` quotes
+the first failure's error instead of guessing at permissions. `applySecurable` is
+one-entry sugar.
 
 **Testing.** `@speel/identity/testing` ships `seedSecurable(provider, list, id, { unique,
 assignments })` for an entity's snapshot on `FakeStorageProvider` (entity reads exercise the

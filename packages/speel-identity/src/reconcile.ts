@@ -54,9 +54,53 @@ export interface PlannedOperation {
   role?: string;
 }
 
+/** One operation that failed during an apply, with SharePoint's own error. */
+export interface ApplyFailure {
+  readonly kind: PlannedOperation["kind"];
+  /** Absent for a break and a reset. */
+  readonly principal?: Principal;
+  /** Absent for a break and a reset. */
+  readonly role?: string;
+  readonly error: string;
+}
+
 export type ApplyResult =
   | { ok: true; applied: number }
-  | { ok: false; applied: number; message: string };
+  | {
+      ok: false;
+      applied: number;
+      message: string;
+      /** Every failed operation, including a cleanup revoke, with SharePoint's error. */
+      failures: readonly ApplyFailure[];
+    };
+
+type OperationLabel = Pick<PlannedOperation, "kind" | "principal" | "role">;
+
+function applyFailure(label: OperationLabel, error: Error): ApplyFailure {
+  return {
+    kind: label.kind,
+    ...(label.principal !== undefined
+      ? { principal: label.principal }
+      : {}),
+    ...(label.role !== undefined ? { role: label.role } : {}),
+    error: error.message,
+  };
+}
+
+function describeFailure(failure: ApplyFailure): string {
+  const principal =
+    failure.principal === undefined ? "unknown" : nameOf(failure.principal);
+  switch (failure.kind) {
+    case "break":
+      return `break inheritance: ${failure.error}`;
+    case "reset":
+      return `reset inheritance: ${failure.error}`;
+    case "grant":
+      return `grant ${failure.role ?? "role"} to ${principal}: ${failure.error}`;
+    case "revoke":
+      return `revoke ${failure.role ?? "role"} from ${principal}: ${failure.error}`;
+  }
+}
 
 /** One securable and the operations that would converge it. */
 export interface SecurablePlan {
@@ -281,16 +325,35 @@ async function automaticAssignment(
 async function saveAttributed(
   identity: SpeelIdentity,
   staged: readonly (readonly IdentityOperation[])[],
-): Promise<{ applied: number; failed: number }[]> {
+  labels: ReadonlyMap<IdentityOperation, OperationLabel>,
+): Promise<
+  { applied: number; failed: number; failures: ApplyFailure[] }[]
+> {
   try {
     await identity.saveChangesAsync();
-    return staged.map((ops) => ({ applied: ops.length, failed: 0 }));
+    return staged.map((ops) => ({
+      applied: ops.length,
+      failed: 0,
+      failures: [],
+    }));
   } catch (err) {
     if (!(err instanceof IdentitySaveException)) throw err;
-    const failed = new Set(err.failures.map((f) => f.operation));
+    const failedByOperation = new Map(
+      err.failures.map((f) => [f.operation, f.error]),
+    );
     return staged.map((ops) => {
-      const failures = ops.filter((op) => failed.has(op)).length;
-      return { applied: ops.length - failures, failed: failures };
+      const failures: ApplyFailure[] = [];
+      for (const op of ops) {
+        const error = failedByOperation.get(op);
+        const label = labels.get(op);
+        if (error === undefined || label === undefined) continue;
+        failures.push(applyFailure(label, error));
+      }
+      return {
+        applied: ops.length - failures.length,
+        failed: failures.length,
+        failures,
+      };
     });
   }
 }
@@ -321,14 +384,23 @@ export async function applySecurables(
 ): Promise<ApplyResult[]> {
   const automatic = await automaticAssignment(identity, batch);
 
-  // Stage per entry, snapshotting which queue operations each entry appended so a failure
-  // can be attributed back by operation identity.
+  // Stage per entry, snapshotting which queue operations each entry appended and the plan
+  // operation each one came from, so a failure can be attributed and explained by identity.
+  const labels = new Map<IdentityOperation, OperationLabel>();
   const staged: IdentityOperation[][] = [];
   for (const entry of batch) {
     const before = identity.pendingChanges.length;
     if (entry.plan.length > 0) {
       const perms = identity.permissions.for(entry.resource);
       for (const op of entry.plan) {
+        const label: OperationLabel = {
+          kind: op.kind,
+          ...(op.principal !== undefined
+            ? { principal: op.principal }
+            : {}),
+          ...(op.role !== undefined ? { role: op.role } : {}),
+        };
+        const beforeOp = identity.pendingChanges.length;
         if (op.kind === "break") {
           // copyExisting: false — the plan grants everything the policy wants, so copying
           // the parent would manufacture extras this same apply then revokes, and briefly
@@ -341,6 +413,9 @@ export async function applySecurables(
         } else {
           perms.grant(op.principal as Principal, op.role as string);
         }
+        for (const operation of identity.pendingChanges.slice(beforeOp)) {
+          labels.set(operation, label);
+        }
       }
     }
     staged.push([...identity.pendingChanges.slice(before)]);
@@ -350,7 +425,7 @@ export async function applySecurables(
     return batch.map(() => ({ ok: true, applied: 0 }));
   }
 
-  const outcomes = await saveAttributed(identity, staged);
+  const outcomes = await saveAttributed(identity, staged, labels);
 
   if (automatic !== undefined) {
     const { caller, role } = automatic;
@@ -363,29 +438,39 @@ export async function applySecurables(
           op.role === role.Name,
       );
       if (!breaks || wantsIt || outcomes[i]!.failed > 0) return [];
+      const label: OperationLabel = {
+        kind: "revoke",
+        principal: caller,
+        ...(role.Name !== undefined ? { role: role.Name } : {}),
+      };
       const before = identity.pendingChanges.length;
       identity.permissions.for(entry.resource).revoke(caller, role);
-      return [...identity.pendingChanges.slice(before)];
+      const added = identity.pendingChanges.slice(before);
+      for (const operation of added) labels.set(operation, label);
+      return [...added];
     });
     if (cleanup.some((ops) => ops.length > 0)) {
-      const cleaned = await saveAttributed(identity, cleanup);
+      const cleaned = await saveAttributed(identity, cleanup, labels);
       cleaned.forEach((c, i) => {
         outcomes[i]!.applied += c.applied;
         outcomes[i]!.failed += c.failed;
+        outcomes[i]!.failures.push(...c.failures);
         staged[i]!.push(...cleanup[i]!);
       });
     }
   }
 
-  return outcomes.map(({ applied, failed }, i) => {
+  return outcomes.map(({ applied, failed, failures }, i) => {
     if (failed === 0) return { ok: true, applied };
     const total = staged[i]!.length;
+    const first = failures[0];
     return {
       ok: false,
       applied,
-      message:
-        `${applied} of ${total} operations applied, ${failed} failed. ` +
-        "You may not have permission to change permissions on this resource.",
+      failures,
+      message: `${applied} of ${total} operations applied, ${failed} failed${
+        first === undefined ? "" : `: ${describeFailure(first)}`
+      }`,
     };
   });
 }
