@@ -143,8 +143,10 @@ if (report.status === "drift") {
 entity carrying the snapshot, or `permissions.for(resource).securable()`, one read of any
 resource in that shape — a folder by its item id too), and desired state is one options-bag (`DesiredPermissions`) of ordinary `RoleAssignment`s —
 roles compared as exact sets, `SYSTEM_ROLES` ("Limited Access", …) filtered everywhere. The
-plan is what runs, plus one thing: SharePoint gives the caller Full Control on a `break`, and
-apply revokes it after the grants unless the plan grants it. `applySecurables` stages EVERY
+plan is what runs, in a deterministic order — revokes then grants, each sorted by principal
+id/name then role name, independent of SharePoint's read order — plus one thing: SharePoint
+gives the caller Full Control on a `break`, and apply revokes it after the grants unless the
+plan grants it. `applySecurables` stages EVERY
 plan on one queue and saves once (plus that follow-up) — results align with the input; a
 securable with failed operations reports `ok: false` with its partial count and keeps the
 caller's Full Control, so a re-run converges it. `applySecurable` is one-entry sugar.

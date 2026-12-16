@@ -279,6 +279,33 @@ describe("planOperations", () => {
     ]);
   });
 
+  it("orders operations independently of SharePoint's assignment read order", async () => {
+    const { sp, ctx } = build();
+    const first = await seededContract(sp, ctx, {
+      unique: true,
+      assignments: [
+        { member: auditors, roles: ["Contribute", "Read"] },
+        { member: ada, roles: ["Read"] },
+      ],
+    });
+    const second = await seededContract(sp, ctx, {
+      unique: true,
+      assignments: [
+        { member: ada, roles: ["Read"] },
+        { member: auditors, roles: ["Read", "Contribute"] },
+      ],
+    });
+    const planA = planOperations(first, wantAdaContribute);
+    const planB = planOperations(second, wantAdaContribute);
+    expect(planB).toEqual(planA);
+    expect(planA).toEqual([
+      { kind: "revoke", principal: auditors, role: "Contribute" },
+      { kind: "revoke", principal: auditors, role: "Read" },
+      { kind: "revoke", principal: ada, role: "Read" },
+      { kind: "grant", principal: ada, role: "Contribute" },
+    ]);
+  });
+
   it("plans a lone reset for a unique securable the policy wants inheriting", async () => {
     const { sp, ctx } = build();
     const entity = await seededContract(sp, ctx, {

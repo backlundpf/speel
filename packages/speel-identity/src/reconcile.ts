@@ -188,6 +188,17 @@ export function diffSecurable(
  * reset is never mixed with grants (the queue phase-orders resets last, which would discard
  * them).
  */
+function operationOrder(a: PlannedOperation, b: PlannedOperation): number {
+  const aId = a.principal?.Id ?? Number.MAX_SAFE_INTEGER;
+  const bId = b.principal?.Id ?? Number.MAX_SAFE_INTEGER;
+  if (aId !== bId) return aId - bId;
+  const aName = a.principal === undefined ? "" : nameOf(a.principal);
+  const bName = b.principal === undefined ? "" : nameOf(b.principal);
+  const byName = aName.localeCompare(bName);
+  if (byName !== 0) return byName;
+  return (a.role ?? "").localeCompare(b.role ?? "");
+}
+
 export function planOperations(
   actual: ISecurable,
   desired: DesiredPermissions,
@@ -201,13 +212,15 @@ export function planOperations(
   if (!unique) {
     return [
       { kind: "break" },
-      ...desired.assignments.flatMap((wanted) =>
-        wanted.roles.map((role): PlannedOperation => ({
-          kind: "grant",
-          principal: wanted.member,
-          role,
-        })),
-      ),
+      ...desired.assignments
+        .flatMap((wanted) =>
+          wanted.roles.map((role): PlannedOperation => ({
+            kind: "grant",
+            principal: wanted.member,
+            role,
+          })),
+        )
+        .sort(operationOrder),
     ];
   }
 
@@ -234,7 +247,9 @@ export function planOperations(
     }
   }
 
-  return [...revokes, ...grants];
+  // Fixed order independent of SharePoint's read order, so comparing a freshly re-planned
+  // plan with one the user approved is stable.
+  return [...revokes.sort(operationOrder), ...grants.sort(operationOrder)];
 }
 
 /**
