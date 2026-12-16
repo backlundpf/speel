@@ -30,7 +30,8 @@ export function FormFooter(props: {
   /** Caller notification, fired after Cancel's own reset/mode/close handling. */
   onCancel?: () => void;
 }): JSX.Element {
-  const { ef, mode, setMode, actions, onClose, onCancel, cancelToClose } = props;
+  const { ef, mode, setMode, actions, onClose, onCancel, cancelToClose } =
+    props;
   const canEdit = props.canEdit ?? true;
   const ui = useSpeelUI();
   const isSubmitting = useStore(

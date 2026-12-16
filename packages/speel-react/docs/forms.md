@@ -143,10 +143,8 @@ Props:
   false for the entity, view mode is a read-only display form: the footer drops Edit
   and the form has no path into edit mode. Close stays on surfaces.
 - **`onSaved`** / **`onCancel`** / **`onError`** — lifecycle callbacks. `onCancel` fires
-  from the footer's Cancel after it reverts the draft. Inline `SpeelForm` returns from
-  `'edit'` to view; a surface opened straight into `'edit'` closes on Cancel instead,
-  while a surface that entered edit from view returns to view first. Cancel _during_ a
-  save aborts and fires nothing.
+  from Cancel after it reverts the draft (`'edit'` returns to view; a surface opened in
+  `'edit'` closes instead). Cancel _during_ a save aborts and fires nothing.
 - **`beforeSubmit`** — runs after validation, before persistence; throw to keep the
   form open. **`onSubmit`** — replace the persistence step entirely: it receives the
   validated, draft-applied entity plus `{ mode, signal, addOptions }` and the form
