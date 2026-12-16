@@ -103,7 +103,7 @@ type CellValue = string | number | Date | boolean;
 
 function textLength(value: CellValue): number {
   if (value instanceof Date) return 10; // yyyy-mm-dd
-  if (typeof value === "boolean") return 3; // "Yes"
+  if (typeof value === "boolean") return 5; // TRUE/FALSE
   return String(value).length;
 }
 
@@ -117,11 +117,13 @@ function cellXml(ref: string, value: CellValue, header: boolean): string {
     if (Number.isNaN(value.getTime())) return "";
     return `<c r="${ref}" s="${DATE_STYLE}"><v>${excelSerial(value)}</v></c>`;
   }
-  const text = typeof value === "boolean" ? (value ? "Yes" : "No") : value;
-  if (text === "") return "";
+  if (typeof value === "boolean") {
+    return `<c r="${ref}" t="b"><v>${value ? 1 : 0}</v></c>`;
+  }
+  if (value === "") return "";
   return (
     `<c r="${ref}"${header ? ` s="${HEADER_STYLE}"` : ""} t="inlineStr">` +
-    `<is><t xml:space="preserve">${escapeXml(text)}</t></is></c>`
+    `<is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`
   );
 }
 
