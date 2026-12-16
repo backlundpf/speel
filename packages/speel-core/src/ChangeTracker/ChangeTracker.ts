@@ -271,6 +271,49 @@ export class ChangeTracker {
   }
 
   /**
+   * Record self-fk navigations whose target has no persisted id yet. After pass 1 inserts
+   * assign those ids, the saved child's FK can be filled and sent in pass 2.
+   */
+  captureUnresolvedReferences(): { entry: EntityEntry; navName: string; fkName: string }[] {
+    const out: { entry: EntityEntry; navName: string; fkName: string }[] = [];
+    for (const entry of this.byEntity.values()) {
+      if (
+        entry.state === EntityState.Deleted ||
+        entry.state === EntityState.Detached
+      )
+        continue;
+      const e = entry.entity as Record<string, unknown>;
+      for (const nav of entry.entityType.navigations()) {
+        if (nav.readOnly || nav.storage === "inverse-fk") continue;
+        const value = e[nav.name];
+        if (value == null) continue;
+        const ids = navIdOf(value);
+        if (ids === null || (Array.isArray(ids) && ids.length === 0)) {
+          out.push({ entry, navName: nav.name, fkName: nav.foreignKey.propertyName });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Fill self-fk values whose new parent received its id during pass 1. */
+  fixupUnresolvedReferences(
+    pending: readonly { entry: EntityEntry; navName: string; fkName: string }[],
+  ): void {
+    for (const { entry, navName, fkName } of pending) {
+      if (
+        entry.state === EntityState.Deleted ||
+        entry.state === EntityState.Detached
+      )
+        continue;
+      const e = entry.entity as Record<string, unknown>;
+      const ids = navIdOf(e[navName]);
+      if (ids === null || (Array.isArray(ids) && ids.length === 0)) continue;
+      e[fkName] = ids;
+    }
+  }
+
+  /**
    * Snapshot every inverse-fk navigation's original member ids BEFORE the save flushes
    * (a flush calls reconcile → refreshSnapshot, overwriting the nav snapshot to the
    * post-save membership). `fixupInverseAsync` diffs against this captured map so an

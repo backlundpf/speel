@@ -108,8 +108,9 @@ export class SaveExecutor {
 
     let totalProcessed = 0;
 
-    // Capture inverse-collection originals BEFORE pass 1 — flushing a parent refreshes its
-    // snapshot, which would otherwise erase the membership the inverse pass diffs against.
+    // Capture unresolved self-fk references and inverse-collection originals BEFORE pass 1 —
+    // flushing a parent refreshes its snapshot and assigns the ids both passes need.
+    const unresolvedReferences = this.tracker.captureUnresolvedReferences();
     const inverseOriginals = this.tracker.captureInverseOriginals();
 
     // Pass 1 — self/parent entities (inserts assign the ids the inverse pass needs).
@@ -124,8 +125,10 @@ export class SaveExecutor {
       );
     }
 
-    // Pass 2 — re-parent inverse-collection children now that parent ids exist, then flush them.
+    // Pass 2 — fill self-fk references to newly inserted parents and re-parent
+    // inverse-collection children now that parent ids exist, then flush them.
     throwIfAborted(signal);
+    this.tracker.fixupUnresolvedReferences(unresolvedReferences);
     await this.tracker.fixupInverseAsync(inverseOriginals);
     this.tracker.detectChanges();
     const pass2 = this.tracker.entries().filter(isPending);
