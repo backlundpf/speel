@@ -850,9 +850,7 @@ export class SharePointProvider
       }));
       // Start settling every sub-request before execute(): a later rejection must not
       // escape as unhandled when the first failed entry is thrown in order below.
-      const settledPromise = Promise.allSettled(
-        pending.map((p) => p.promise),
-      );
+      const settledPromise = Promise.allSettled(pending.map((p) => p.promise));
       await execute();
       const settled = await settledPromise;
       for (let j = 0; j < pending.length; j++) {

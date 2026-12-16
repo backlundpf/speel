@@ -339,7 +339,10 @@ describe("SharePointProvider.executeReadBatchAsync", () => {
             clientToken: "b",
           },
         ]),
-      ).rejects.toMatchObject({ message: "first read failed", clientToken: "a" });
+      ).rejects.toMatchObject({
+        message: "first read failed",
+        clientToken: "a",
+      });
       await new Promise<void>((resolve) => setImmediate(resolve));
     } finally {
       process.off("unhandledRejection", onUnhandled);
