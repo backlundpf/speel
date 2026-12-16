@@ -173,6 +173,16 @@ export function diffSecurable(
   };
 }
 
+/** Revokes and grants sort by principal id, then role name: ordinal, so every runtime agrees. */
+function operationOrder(a: PlannedOperation, b: PlannedOperation): number {
+  const aId = a.principal?.Id ?? Number.MAX_SAFE_INTEGER;
+  const bId = b.principal?.Id ?? Number.MAX_SAFE_INTEGER;
+  if (aId !== bId) return aId - bId;
+  const aRole = a.role ?? "";
+  const bRole = b.role ?? "";
+  return aRole < bRole ? -1 : aRole > bRole ? 1 : 0;
+}
+
 /**
  * The exact operations an apply would stage, in order — what a confirmation dialog renders
  * is what runs. Pure, like the diff.
@@ -188,17 +198,6 @@ export function diffSecurable(
  * reset is never mixed with grants (the queue phase-orders resets last, which would discard
  * them).
  */
-function operationOrder(a: PlannedOperation, b: PlannedOperation): number {
-  const aId = a.principal?.Id ?? Number.MAX_SAFE_INTEGER;
-  const bId = b.principal?.Id ?? Number.MAX_SAFE_INTEGER;
-  if (aId !== bId) return aId - bId;
-  const aName = a.principal === undefined ? "" : nameOf(a.principal);
-  const bName = b.principal === undefined ? "" : nameOf(b.principal);
-  const byName = aName.localeCompare(bName);
-  if (byName !== 0) return byName;
-  return (a.role ?? "").localeCompare(b.role ?? "");
-}
-
 export function planOperations(
   actual: ISecurable,
   desired: DesiredPermissions,
