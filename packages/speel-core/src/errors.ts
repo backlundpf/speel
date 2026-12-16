@@ -50,6 +50,27 @@ export class DbUpdateConcurrencyException extends DbUpdateException {
   }
 }
 
+/**
+ * A write batch was sent but its reply could not be read, so the server MAY have
+ * applied every operation in it. The entries stay pending: retrying blindly can
+ * write the same rows twice, so the caller has to look before it retries.
+ */
+export class DbBatchOutcomeUnknownException extends Error {
+  public readonly entries: ReadonlyArray<unknown>;
+  public readonly innerError: unknown;
+
+  constructor(
+    message: string,
+    entries: ReadonlyArray<unknown>,
+    innerError: unknown,
+  ) {
+    super(message);
+    this.name = "DbBatchOutcomeUnknownException";
+    this.entries = entries;
+    this.innerError = innerError;
+  }
+}
+
 /** A save was aborted via ISaveChangesOptions.signal. Completed work was reconciled; remaining entries stay dirty. */
 export class SaveAbortedException extends Error {
   constructor(message = "SaveChangesAsync was aborted.") {

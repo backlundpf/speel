@@ -148,6 +148,11 @@ removed from the tracker entirely.
 - **`DbUpdateConcurrencyException`** — extends `DbUpdateException`; reserved for provider-level
   conflicts. Updates and deletes currently send a wildcard ETag (`'*'`), so it is not thrown
   today; it is exported for when conditional ETags are introduced.
+- **`DbBatchOutcomeUnknownException`** — a batch was sent but its reply could not be read
+  (for example PnPjs could not parse the multipart `$batch` response). SharePoint may already
+  have applied every operation in that chunk, so this is not a failure: `error.entries` lists
+  the affected entries, they stay pending, and `error.innerError` carries the provider error.
+  Check the list before retrying; a failed POST with an HTTP status stays an ordinary failure.
 
 ### Add, update, and delete
 
