@@ -417,6 +417,7 @@ export class SaveExecutor {
       }
       adoptSent(entry, p.sent, patch);
     } else if (p.operation.kind === "delete") {
+      this.tracker.forgetDeletedChild(entry);
       this.tracker.untrack(entry);
     }
   }

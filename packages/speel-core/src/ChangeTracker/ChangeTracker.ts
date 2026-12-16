@@ -215,6 +215,48 @@ export class ChangeTracker {
     }
   }
 
+  /**
+   * A flushed delete's row is gone, so drop it from every tracked inverse-fk
+   * navigation and from that navigation's original membership. Keeping the stale
+   * instance would look like an added child on the next save and fetch a missing row.
+   */
+  forgetDeletedChild(entry: EntityEntry): void {
+    const id = persistedId(entry.entity as object);
+    if (id === undefined) return;
+    const childCtor = entry.entityType.ctor;
+    const matches = (value: unknown): boolean =>
+      value === entry.entity ||
+      value === id ||
+      (typeof value === "object" &&
+        value !== null &&
+        (value as { Id?: unknown }).Id === id);
+    for (const parent of this.byEntity.values()) {
+      if (
+        parent === entry ||
+        parent.state === EntityState.Deleted ||
+        parent.state === EntityState.Detached
+      )
+        continue;
+      const e = parent.entity as Record<string, unknown>;
+      for (const nav of parent.entityType.navigations()) {
+        if (
+          nav.storage !== "inverse-fk" ||
+          nav.readOnly ||
+          nav.target.ctor !== childCtor
+        )
+          continue;
+        const value = e[nav.name];
+        if (Array.isArray(value)) {
+          const next = value.filter((v) => !matches(v));
+          if (next.length !== value.length) e[nav.name] = next;
+        } else if (matches(value)) {
+          e[nav.name] = null;
+        }
+        parent.forgetNavMember(nav.name, id);
+      }
+    }
+  }
+
   promoteKey(entry: EntityEntry, newId: number): void {
     const slots = this.slotsFor(entry.entityType.ctor as EntityCtor);
     if (slots.has(newId)) {
