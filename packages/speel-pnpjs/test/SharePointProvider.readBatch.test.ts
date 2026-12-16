@@ -17,6 +17,8 @@ interface IFakeOpts {
   records?: Record<number, Record<string, unknown>>;
   /** Envelope key the fake reports its continuation link under (default: none). */
   nextLinkKey?: "odata.nextLink" | "@odata.nextLink" | "none";
+  /** Point lookups that reject with these errors instead of reading a record. */
+  failIds?: Record<number, unknown>;
 }
 
 function fakeSpfi(opts: IFakeOpts) {
@@ -37,6 +39,7 @@ function fakeSpfi(opts: IFakeOpts) {
 
   const buildItem = (id: number) => {
     const item: any = async () => {
+      if (opts.failIds && id in opts.failIds) throw opts.failIds[id];
       if (!(id in records)) {
         const err = new Error("not found") as Error & { status: number };
         err.status = 404;
@@ -302,6 +305,46 @@ describe("SharePointProvider.executeReadBatchAsync", () => {
         },
       ]),
     ).rejects.toMatchObject({ clientToken: "u" });
+  });
+
+  it("observes every failed read in a batch so later rejections are not unhandled", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const { sp } = fakeSpfi({
+        records: {},
+        failIds: {
+          1: Object.assign(new Error("first read failed"), { status: 500 }),
+          2: Object.assign(new Error("second read failed"), { status: 500 }),
+        },
+      });
+      const provider = new SharePointProvider(sp);
+      await expect(
+        provider.executeReadBatchAsync([
+          {
+            kind: "itemsByIds",
+            source: blogs,
+            ids: [1],
+            fields: ["Id"],
+            clientToken: "a",
+          },
+          {
+            kind: "itemsByIds",
+            source: blogs,
+            ids: [2],
+            fields: ["Id"],
+            clientToken: "b",
+          },
+        ]),
+      ).rejects.toMatchObject({ message: "first read failed", clientToken: "a" });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+    expect(unhandled).toEqual([]);
   });
 
   it("makes no request for an empty operation list", async () => {
