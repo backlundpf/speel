@@ -25,10 +25,12 @@ export function FormFooter(props: {
   /** False drops the view-mode Edit button (read-only display form). Default true. */
   canEdit?: boolean;
   onClose?: () => void;
+  /** True when the surface opened directly in edit mode, so Cancel closes it. */
+  cancelToClose?: boolean;
   /** Caller notification, fired after Cancel's own reset/mode/close handling. */
   onCancel?: () => void;
 }): JSX.Element {
-  const { ef, mode, setMode, actions, onClose, onCancel } = props;
+  const { ef, mode, setMode, actions, onClose, onCancel, cancelToClose } = props;
   const canEdit = props.canEdit ?? true;
   const ui = useSpeelUI();
   const isSubmitting = useStore(
@@ -82,7 +84,7 @@ export function FormFooter(props: {
             return;
           }
           ef.reset();
-          if (mode === "edit") setMode("view");
+          if (mode === "edit" && !cancelToClose) setMode("view");
           else onClose?.();
           // Last, so the caller (a panel closing itself) sees a form that has
           // already reverted its draft.

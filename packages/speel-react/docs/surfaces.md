@@ -82,6 +82,8 @@ if (action === "submit") reloadTable();
 `SurfaceResult` resolves to `{ action: 'submit' | 'cancel'; entity: T }`. The promise
 settles when the surface closes: `action` is `'submit'` only after a successful
 `saveChangesAsync`; any dismissal, cancel button, or backdrop click resolves `'cancel'`.
+A form surface opened directly in `mode: 'edit'` closes on Cancel; if edit was entered
+from view, Cancel returns to view first and a later close resolves `'cancel'`.
 The surface is automatically removed from the DOM after settling.
 
 Multiple concurrent `showForm` calls stack — each renders its own surface and settles

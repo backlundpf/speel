@@ -77,6 +77,36 @@ describe("SurfaceManager.showForm", () => {
     );
   });
 
+  it("closes an edit surface on Cancel when it opened directly in edit mode", async () => {
+    const onResult = vi.fn();
+    mount(ctx(), onResult, {
+      entity: Object.assign(new Task(), { Id: 1, Title: "T" }),
+      mode: "edit",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "open" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(onResult).toHaveBeenCalledWith({
+        action: "cancel",
+        entity: expect.any(Object),
+      }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("returns to view when edit was entered from a view surface", () => {
+    const onResult = vi.fn();
+    mount(ctx(), onResult, {
+      entity: Object.assign(new Task(), { Id: 1, Title: "T" }),
+      mode: "view",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "open" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(onResult).not.toHaveBeenCalled();
+  });
+
   it("resolves submit after a successful save (modal, create)", async () => {
     const c = ctx();
     vi.spyOn(c.set(Task), "add").mockImplementation((e) => e as never);
