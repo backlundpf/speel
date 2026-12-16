@@ -118,7 +118,7 @@ function navToSpec(nav: INavigation): FieldSpec {
   };
   // A person column is a lookup whose target is provider-routed; SharePoint's
   // field type for it is User (the migrations FieldSpec keeps that vocabulary).
-  const showField = displayFieldColumn(nav.target, c.displayField);
+  const showField = displayFieldColumn(c.target, c.displayField);
   return c.target.source.kind === "provider"
     ? { ...base, kind: "User", showField, multi: c.multi }
     : {

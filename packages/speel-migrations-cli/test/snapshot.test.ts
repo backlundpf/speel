@@ -146,30 +146,30 @@ function documentModel() {
 
 describe("projectModel lookup displayField", () => {
   it("maps a self-lookup displayField property to the target column name", () => {
-    class AuditRequest {
+    class Order {
       Id?: number;
-      ReqNum?: string | null;
-      RelatedRequestsId?: number[] | null;
-      RelatedRequests?: AuditRequest[] | null;
+      OrderNumber?: string | null;
+      RelatedOrdersId?: number[] | null;
+      RelatedOrders?: Order[] | null;
     }
     const mb = new ModelBuilder();
-    mb.entity(AuditRequest, (b) => {
-      b.toList("Audit Requests");
-      b.property((r) => r.ReqNum).isText().hasColumnName("Title");
-      b.hasMany(AuditRequest, (r) => r.RelatedRequests)
+    mb.entity(Order, (b) => {
+      b.toList("Orders");
+      b.property((r) => r.OrderNumber)
+        .isText()
+        .hasColumnName("Title");
+      b.hasMany(Order, (r) => r.RelatedOrders)
         .withMany()
-        .hasForeignKey((r) => r.RelatedRequestsId)
-        .hasDisplayField((r) => r.ReqNum);
+        .hasForeignKey((r) => r.RelatedOrdersId)
+        .hasDisplayField((r) => r.OrderNumber);
     });
     const snap = projectModel(mb.build());
-    const fields = snap.entities.find(
-      (e) => e.list.title === "Audit Requests",
-    )!.fields;
-    expect(fields.find((f) => f.internalName === "RelatedRequests")).toEqual({
-      internalName: "RelatedRequests",
-      displayName: "RelatedRequests",
+    const fields = snap.entities.find((e) => e.list.title === "Orders")!.fields;
+    expect(fields.find((f) => f.internalName === "RelatedOrders")).toEqual({
+      internalName: "RelatedOrders",
+      displayName: "RelatedOrders",
       kind: "Lookup",
-      list: "Audit Requests",
+      list: "Orders",
       showField: "Title",
       multi: true,
     });
@@ -189,7 +189,9 @@ describe("projectModel lookup displayField", () => {
     const mb = new ModelBuilder();
     mb.entity(Person, (b) => {
       b.toProviderSource({ kind: "provider", key: "principals" });
-      b.property((p) => p.FullName).isText().hasColumnName("Title");
+      b.property((p) => p.FullName)
+        .isText()
+        .hasColumnName("Title");
     });
     mb.entity(Doc, (b) => {
       b.toList("Docs");
