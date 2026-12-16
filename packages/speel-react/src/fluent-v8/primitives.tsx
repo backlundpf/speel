@@ -1867,6 +1867,7 @@ export function V8Dropdown(p: DropdownProps): JSX.Element {
   const options: IDropdownOption[] = p.options.map((o) => ({
     key: o.key,
     text: String(o.text),
+    title: String(o.text),
   }));
   if (p.multiselect) {
     const cur = Array.isArray(p.value) ? (p.value as unknown[]) : [];
