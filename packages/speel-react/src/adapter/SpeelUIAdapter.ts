@@ -375,6 +375,8 @@ export interface PopoverTriggerProps {
   ariaHasPopup: "dialog";
   /** The popup's id while it is open; undefined while closed. */
   ariaControls: string | undefined;
+  /** Toggles open, so spreading these props on a button needs no click handler of its own. */
+  onClick: () => void;
 }
 
 export interface PopoverProps {

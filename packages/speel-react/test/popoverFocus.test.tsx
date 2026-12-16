@@ -30,7 +30,7 @@ function Harness(p: {
       }}
       trigger={(t) => {
         p.seen?.push(t);
-        return <Button text="Org" {...t} onClick={() => setOpen((o) => !o)} />;
+        return <Button text="Org" {...t} />;
       }}
     >
       {p.children ?? (
@@ -51,6 +51,7 @@ describe("usePopoverFocus (via fakeAdapter.Popover)", () => {
       ariaExpanded: false,
       ariaHasPopup: "dialog",
       ariaControls: undefined,
+      onClick: expect.any(Function),
     });
     const org = screen.getByRole("button", { name: "Org" });
     expect(org).toHaveAttribute("aria-expanded", "false");
