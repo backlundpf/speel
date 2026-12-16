@@ -173,6 +173,16 @@ export function diffSecurable(
   };
 }
 
+/** Revokes and grants sort by principal id, then role name: ordinal, so every runtime agrees. */
+function operationOrder(a: PlannedOperation, b: PlannedOperation): number {
+  const aId = a.principal?.Id ?? Number.MAX_SAFE_INTEGER;
+  const bId = b.principal?.Id ?? Number.MAX_SAFE_INTEGER;
+  if (aId !== bId) return aId - bId;
+  const aRole = a.role ?? "";
+  const bRole = b.role ?? "";
+  return aRole < bRole ? -1 : aRole > bRole ? 1 : 0;
+}
+
 /**
  * The exact operations an apply would stage, in order — what a confirmation dialog renders
  * is what runs. Pure, like the diff.
@@ -201,13 +211,15 @@ export function planOperations(
   if (!unique) {
     return [
       { kind: "break" },
-      ...desired.assignments.flatMap((wanted) =>
-        wanted.roles.map((role): PlannedOperation => ({
-          kind: "grant",
-          principal: wanted.member,
-          role,
-        })),
-      ),
+      ...desired.assignments
+        .flatMap((wanted) =>
+          wanted.roles.map((role): PlannedOperation => ({
+            kind: "grant",
+            principal: wanted.member,
+            role,
+          })),
+        )
+        .sort(operationOrder),
     ];
   }
 
@@ -234,7 +246,9 @@ export function planOperations(
     }
   }
 
-  return [...revokes, ...grants];
+  // Fixed order independent of SharePoint's read order, so comparing a freshly re-planned
+  // plan with one the user approved is stable.
+  return [...revokes.sort(operationOrder), ...grants.sort(operationOrder)];
 }
 
 /**
