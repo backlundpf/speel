@@ -1,5 +1,15 @@
 # @speel/pnpjs
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- 4a3103f: Observe every rejected read in a batched read so failures after the first do not escape as unhandled rejections.
+- Updated dependencies [cebd3f1]
+  - @speel/identity@0.1.0-beta.10
+  - @speel/core@0.1.0-beta.10
+  - @speel/migrations@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Minor Changes

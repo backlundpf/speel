@@ -1,5 +1,14 @@
 # @speel/migrations-cli
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- aa38100: Move the CLI implementation out of the bin entry so a config that imports `@speel/migrations-cli` from a physical `node_modules` install no longer fails with an ESM cycle error.
+- d6ecf50: Map a lookup navigation's displayField property to its target column name when projecting a model snapshot.
+- @speel/core@0.1.0-beta.10
+  - @speel/migrations@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Patch Changes

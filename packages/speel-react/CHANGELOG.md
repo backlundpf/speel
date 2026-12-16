@@ -1,5 +1,21 @@
 # @speel/react
 
+## 0.1.0-beta.10
+
+### Minor Changes
+
+- 3b04db6: Table columns can use `xlsxValue` to export a typed number, date, or boolean to Excel
+  while keeping formatted text for search, hover, CSV and print. Existing `exportValue`
+  overrides still take precedence.
+
+### Patch Changes
+
+- 08cea19: Include an onClick toggle in PopoverTriggerProps so a trigger function controls open as documented.
+- e15f8f7: Close a surface form on Cancel when it opened directly in edit mode, while returning to view after Edit.
+- Updated dependencies [cebd3f1]
+  - @speel/identity@0.1.0-beta.10
+  - @speel/core@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Minor Changes
