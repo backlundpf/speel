@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseArgs } from "../src/bin.js";
+import { parseArgs } from "../src/cli.js";
 
 describe("parseArgs", () => {
   it("parses add with a name and optional --config", () => {
