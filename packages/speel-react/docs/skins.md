@@ -128,8 +128,8 @@ and never navigates. Render `MessageBarProps.actions` (array or node; `multiline
 beside the text) with the exported `SpeelActionBar`.
 
 **Popover** — a `dialog` named by `label`. A function `trigger` gets `ariaExpanded`,
-`ariaHasPopup` and `ariaControls` to spread onto `ui.Button`/`ui.IconButton` (a menu trigger
-passes `"menu"`) and toggles `open` itself: a disclosure says expanded, never pressed —
+`ariaHasPopup`, `ariaControls` and an `onClick` that toggles `open` to spread onto
+`ui.Button`/`ui.IconButton` (a menu trigger passes `"menu"`) and toggles `open` itself: a disclosure says expanded, never pressed —
 `IconButtonProps.toggled` is for a real toggle, and renders `aria-pressed`. Tab past either
 end, Esc and an outside click close it; focus returns to the trigger unless the click put it on
 something else focusable.
