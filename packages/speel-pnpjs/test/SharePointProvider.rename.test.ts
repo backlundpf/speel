@@ -106,6 +106,24 @@ describe("SharePointProvider.renameFileAsync", () => {
     expect(calls.fileMoves).toHaveLength(0);
   });
 
+  it("turns a PnPjs wrapper into a readable error and keeps it as cause", async () => {
+    const original = {
+      status: 503,
+      message:
+        "Error making HttpClient request in queryable [503] Service Unavailable ::> <html>down</html>",
+    };
+    const { sp2 } = fakeSp({ moveError: original });
+    const provider = new SharePointProvider(sp2 as never);
+    let caught: (Error & { cause?: unknown }) | undefined;
+    try {
+      await provider.renameFileAsync(list, 7, "x.pdf");
+    } catch (e) {
+      caught = e as Error & { cause?: unknown };
+    }
+    expect(caught?.message).toBe("SharePoint is busy. Try again.");
+    expect(caught?.cause).toBe(original);
+  });
+
   it("propagates a move failure (e.g. a destination collision)", async () => {
     const { sp2 } = fakeSp({
       moveError: {

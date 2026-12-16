@@ -156,6 +156,11 @@ takes no overwrite flag at all, so a collision always fails, and the whole subtr
 
 ### Folder delete and check-in
 
+File and folder calls reject with a readable error: SharePoint's own message on the response
+when present, otherwise a short status sentence (access denied, not found, name already
+taken, busy). PnPjs's wrapper and raw response body stay on `cause`; transport failures keep
+their own message.
+
 `deleteFolderAsync` resolves the list root, then calls `SP.Folder.Recycle`, so the
 folder is recoverable rather than destroyed — matching the recycle default for
 items. It takes the whole subtree as one recycle-bin entry and accepts no emptiness

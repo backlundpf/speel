@@ -45,6 +45,62 @@ function serverErrorIn(wrapperMessage: string): {
  * PnPjs rejects loosely (an HttpRequestError, a plain object, sometimes a bare
  * value), so every field is read defensively.
  */
+const NAME_TAKEN_CODES = new Set([
+  "-2130245363", // folder name taken
+  "-2130575257", // file add/move/copy name taken
+  "-2130575293", // site group title taken
+]);
+
+function fallbackMessage(status: number | undefined, serverCode: string | undefined): string {
+  const code = serverCode?.split(",")[0]?.trim();
+  if (code !== undefined && NAME_TAKEN_CODES.has(code)) {
+    return "That name is already taken.";
+  }
+  switch (status) {
+    case 401:
+    case 403:
+      return "Access denied.";
+    case 404:
+      return "Not found.";
+    case 409:
+      return "That name is already taken.";
+    case 423:
+    case 429:
+    case 503:
+      return "SharePoint is busy. Try again.";
+    default:
+      return `SharePoint request failed (HTTP ${status ?? "unknown"}).`;
+  }
+}
+
+/**
+ * Make a thrown PnPjs error safe to show: SharePoint's own message when the response
+ * carries one, otherwise a short status sentence. PnPjs's wrapper (with the raw response
+ * body) and all other details stay available as `cause`; non-wrapper errors, including
+ * transport failures, pass through unchanged.
+ */
+export function safeHttpError(err: unknown): unknown {
+  if (typeof err !== "object" || err === null) return err;
+  const raw =
+    typeof (err as { message?: unknown }).message === "string"
+      ? (err as { message: string }).message
+      : "";
+  if (!raw.includes("Error making HttpClient request in queryable") && !raw.includes("::> ")) {
+    return err;
+  }
+  const facts = httpErrorFacts(err);
+  if (facts.status === undefined || facts.status <= 0) return err;
+  const server = serverErrorIn(raw);
+  const safe = new Error(
+    server.message ?? fallbackMessage(facts.status, facts.serverCode),
+  ) as Error & { cause?: unknown; status?: number; serverCode?: string };
+  safe.cause = err;
+  safe.status = facts.status;
+  if (facts.serverCode !== undefined) safe.serverCode = facts.serverCode;
+  if (err instanceof Error) safe.name = err.name;
+  return safe;
+}
+
 export function httpErrorFacts(err: unknown): {
   status?: number;
   message: string;

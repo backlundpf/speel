@@ -1,6 +1,6 @@
 // test/httpError.test.ts
 import { describe, it, expect } from "vitest";
-import { httpErrorFacts } from "../src/httpError.js";
+import { httpErrorFacts, safeHttpError } from "../src/httpError.js";
 
 // PnPjs 4.x HttpRequestError puts the raw response text after "::> " in its message.
 const wrapped = (status: number, body: string) => ({
@@ -86,5 +86,45 @@ describe("httpErrorFacts", () => {
       message: "network down",
       body: "network down",
     });
+  });
+});
+
+describe("safeHttpError", () => {
+  it("uses SharePoint's message and keeps the PnPjs error as cause", () => {
+    const original = wrapped(
+      500,
+      JSON.stringify({
+        "odata.error": {
+          code: "-2130245363, Microsoft.SharePoint.SPException",
+          message: { value: "The folder already exists." },
+        },
+      }),
+    );
+    const safe = safeHttpError(original) as Error & { cause?: unknown; status?: number; serverCode?: string };
+    expect(safe.message).toBe("The folder already exists.");
+    expect(safe.cause).toBe(original);
+    expect(safe.status).toBe(500);
+    expect(safe.serverCode).toContain("-2130245363");
+  });
+
+  it("explains raw response bodies by status and known name-taken code", () => {
+    const html = wrapped(503, "<html>Service Unavailable</html>");
+    expect((safeHttpError(html) as Error).message).toBe("SharePoint is busy. Try again.");
+    const denied = wrapped(403, "<html>Forbidden</html>");
+    expect((safeHttpError(denied) as Error).message).toBe("Access denied.");
+    const missing = wrapped(404, "<html>Not Found</html>");
+    expect((safeHttpError(missing) as Error).message).toBe("Not found.");
+    const taken = wrapped(
+      400,
+      JSON.stringify({ error: { code: "-2130575257, Microsoft.SharePoint.SPException" } }),
+    );
+    expect((safeHttpError(taken) as Error).message).toBe("That name is already taken.");
+  });
+
+  it("leaves transport failures and non-wrapper errors unchanged", () => {
+    const network = new Error("network down");
+    expect(safeHttpError(network)).toBe(network);
+    const plain = { status: 400, message: "The file is not checked out." };
+    expect(safeHttpError(plain)).toBe(plain);
   });
 });
