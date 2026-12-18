@@ -91,6 +91,11 @@ function fieldsFor(et: EntityType): FieldSpec[] {
   return fields;
 }
 
+// SharePoint stores the column name in showField; displayField names a property.
+function displayFieldColumn(target: EntityType, displayField: string): string {
+  return target.findProperty(displayField)?.columnName ?? displayField;
+}
+
 /** Project a self-FK navigation to its creatable Lookup/User field (named without the `Id`). */
 function navToSpec(nav: INavigation): FieldSpec {
   const c = nav.config;
@@ -113,13 +118,14 @@ function navToSpec(nav: INavigation): FieldSpec {
   };
   // A person column is a lookup whose target is provider-routed; SharePoint's
   // field type for it is User (the migrations FieldSpec keeps that vocabulary).
+  const showField = displayFieldColumn(c.target, c.displayField);
   return c.target.source.kind === "provider"
-    ? { ...base, kind: "User", showField: c.displayField, multi: c.multi }
+    ? { ...base, kind: "User", showField, multi: c.multi }
     : {
         ...base,
         kind: "Lookup",
         list: navTargetTitle(nav, c),
-        showField: c.displayField,
+        showField,
         multi: c.multi,
       };
 }
@@ -214,16 +220,18 @@ function fieldConfigToSpec(p: Property): FieldSpec {
         displayAs: c.radioButtons ? "RadioButtons" : "Dropdown",
       };
     }
-    case "Lookup":
+    case "Lookup": {
+      const showField = displayFieldColumn(c.target, c.displayField);
       return c.target.source.kind === "provider"
-        ? { ...base, kind: "User", showField: c.displayField, multi: c.multi }
+        ? { ...base, kind: "User", showField, multi: c.multi }
         : {
             ...base,
             kind: "Lookup",
             list: targetTitle(p, c),
-            showField: c.displayField,
+            showField,
             multi: c.multi,
           };
+    }
     case "Json":
       // On disk it is a Note column; the JSON inside it is core's business, not
       // the list schema's.

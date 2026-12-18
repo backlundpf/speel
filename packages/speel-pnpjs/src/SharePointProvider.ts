@@ -848,14 +848,18 @@ export class SharePointProvider
         clientToken: r.clientToken,
         promise: r.send(sp2),
       }));
+      // Start settling every sub-request before execute(): a later rejection must not
+      // escape as unhandled when the first failed entry is thrown in order below.
+      const settledPromise = Promise.allSettled(pending.map((p) => p.promise));
       await execute();
-      for (const p of pending) {
-        let result: { items: Record<string, unknown>[]; complete: boolean };
-        try {
-          result = await p.promise;
-        } catch (err) {
-          throw attributeReadError(err, p.clientToken);
+      const settled = await settledPromise;
+      for (let j = 0; j < pending.length; j++) {
+        const p = pending[j]!;
+        const outcome = settled[j]!;
+        if (outcome.status === "rejected") {
+          throw attributeReadError(outcome.reason, p.clientToken);
         }
+        const result = outcome.value;
         itemsByToken.get(p.clientToken)!.push(...result.items);
         if (!result.complete) incomplete.add(p.clientToken);
       }

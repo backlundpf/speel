@@ -108,7 +108,12 @@ class SharePointLikeFake extends FakeIdentityProvider {
       return { kind: "failure", clientToken, status: 500, body: "Boom" };
     }
     if (op.kind === "revoke" && this.failRevokesTo.has(op.principalId)) {
-      return { kind: "failure", clientToken, status: 500, body: "Cleanup denied" };
+      return {
+        kind: "failure",
+        clientToken,
+        status: 500,
+        body: "Cleanup denied",
+      };
     }
     if (held !== undefined) {
       const roles = held.get(op.principalId) ?? new Set<number>();
@@ -281,6 +286,33 @@ describe("planOperations", () => {
     const plan = planOperations(entity, wantAdaContribute);
     expect(plan).toEqual([
       { kind: "break" },
+      { kind: "grant", principal: ada, role: "Contribute" },
+    ]);
+  });
+
+  it("orders operations independently of SharePoint's assignment read order", async () => {
+    const { sp, ctx } = build();
+    const first = await seededContract(sp, ctx, {
+      unique: true,
+      assignments: [
+        { member: auditors, roles: ["Contribute", "Read"] },
+        { member: ada, roles: ["Read"] },
+      ],
+    });
+    const second = await seededContract(sp, ctx, {
+      unique: true,
+      assignments: [
+        { member: ada, roles: ["Read"] },
+        { member: auditors, roles: ["Read", "Contribute"] },
+      ],
+    });
+    const planA = planOperations(first, wantAdaContribute);
+    const planB = planOperations(second, wantAdaContribute);
+    expect(planB).toEqual(planA);
+    expect(planA).toEqual([
+      { kind: "revoke", principal: auditors, role: "Contribute" },
+      { kind: "revoke", principal: auditors, role: "Read" },
+      { kind: "revoke", principal: ada, role: "Read" },
       { kind: "grant", principal: ada, role: "Contribute" },
     ]);
   });

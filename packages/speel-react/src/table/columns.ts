@@ -44,8 +44,10 @@ export interface ColumnOptions<T> {
    * offered in the column chooser.
    */
   export?: false;
-  /** The text this column exports to CSV. Wins over everything the exporter can infer. */
+  /** Shared value override for search, hover, CSV, print and Excel. Takes precedence over `xlsxValue`. */
   exportValue?: (row: T) => string | number | Date | boolean | null | undefined;
+  /** Workbook-only value. Return null or undefined for a blank cell. */
+  xlsxValue?: (row: T) => string | number | Date | boolean | null | undefined;
 }
 export interface ColumnDescriptor<T> extends ColumnOptions<T> {
   key: string;
@@ -102,7 +104,8 @@ export interface ResolvedColumn<T> {
     fieldConfig?: FieldConfig;
     getValue: (row: T) => unknown;
   };
-  exportValue?: (row: T) => string | number | Date | boolean | null | undefined;
+  exportValue?: ColumnOptions<T>["exportValue"];
+  xlsxValue?: ColumnOptions<T>["xlsxValue"];
   /** Present when the column is backed by a model field — the exporter's last resort. */
   field?: { config: FieldConfig; raw: (row: T) => unknown };
 }
@@ -250,6 +253,7 @@ function descriptorColumn<T>(
     ...flexFor<T>(field?.config, d),
     ...(d.width !== undefined ? { width: d.width } : {}),
     ...(d.exportValue !== undefined ? { exportValue: d.exportValue } : {}),
+    ...(d.xlsxValue !== undefined ? { xlsxValue: d.xlsxValue } : {}),
     ...(d.wrap ? { wrap: true } : {}),
     ...(d.align !== undefined && d.align !== "start" ? { align: d.align } : {}),
     ...(d.cellTitle === false ? { cellTitle: false as const } : {}),

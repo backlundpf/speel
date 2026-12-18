@@ -144,6 +144,75 @@ function documentModel() {
   return mb.build();
 }
 
+describe("projectModel lookup displayField", () => {
+  it("maps a self-lookup displayField property to the target column name", () => {
+    class Order {
+      Id?: number;
+      OrderNumber?: string | null;
+      RelatedOrdersId?: number[] | null;
+      RelatedOrders?: Order[] | null;
+    }
+    const mb = new ModelBuilder();
+    mb.entity(Order, (b) => {
+      b.toList("Orders");
+      b.property((r) => r.OrderNumber)
+        .isText()
+        .hasColumnName("Title");
+      b.hasMany(Order, (r) => r.RelatedOrders)
+        .withMany()
+        .hasForeignKey((r) => r.RelatedOrdersId)
+        .hasDisplayField((r) => r.OrderNumber);
+    });
+    const snap = projectModel(mb.build());
+    const fields = snap.entities.find((e) => e.list.title === "Orders")!.fields;
+    expect(fields.find((f) => f.internalName === "RelatedOrders")).toEqual({
+      internalName: "RelatedOrders",
+      displayName: "RelatedOrders",
+      kind: "Lookup",
+      list: "Orders",
+      showField: "Title",
+      multi: true,
+    });
+  });
+
+  it("maps a User navigation displayField property to the target column name", () => {
+    class Person {
+      Id?: number;
+      FullName?: string | null;
+    }
+    class Doc {
+      Id?: number;
+      Title?: string;
+      OwnerId?: number | null;
+      Owner?: Person | null;
+    }
+    const mb = new ModelBuilder();
+    mb.entity(Person, (b) => {
+      b.toProviderSource({ kind: "provider", key: "principals" });
+      b.property((p) => p.FullName)
+        .isText()
+        .hasColumnName("Title");
+    });
+    mb.entity(Doc, (b) => {
+      b.toList("Docs");
+      b.property((d) => d.Title).isText();
+      b.hasOne(Person, (d) => d.Owner)
+        .withMany()
+        .hasForeignKey((d) => d.OwnerId)
+        .hasDisplayField((p) => p.FullName);
+    });
+    const snap = projectModel(mb.build());
+    const docs = snap.entities.find((e) => e.list.title === "Docs")!;
+    expect(docs.fields.find((f) => f.internalName === "Owner")).toEqual({
+      internalName: "Owner",
+      displayName: "Owner",
+      kind: "User",
+      showField: "Title",
+      multi: false,
+    });
+  });
+});
+
 describe("projectModel person columns", () => {
   it("provisions a lookup to a provider-source entity as a User field, and never the entity itself", () => {
     class Doc {

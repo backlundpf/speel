@@ -45,11 +45,11 @@ const sheetOf = (bytes: Uint8Array): string =>
   strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]!);
 
 describe("cellValue", () => {
-  it("keeps a typed exportValue as-is and reads null as an empty string", () => {
+  it("keeps legacy exportValue numbers, dates, Yes/No text and blanks", () => {
     expect(cellValue(columns[0]!, rows[0]!)).toBe(1);
     expect(cellValue(columns[2]!, rows[0]!)).toEqual(new Date(2026, 8, 15));
     expect(cellValue(columns[2]!, rows[1]!)).toBe("");
-    expect(cellValue(columns[3]!, rows[0]!)).toBe(true);
+    expect(cellValue(columns[3]!, rows[0]!)).toBe("Yes");
   });
   it("falls back to the rendered text when there is no exportValue", () => {
     expect(cellValue(columns[1]!, rows[0]!)).toBe("A & <B>");

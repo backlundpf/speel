@@ -76,12 +76,30 @@ export type ApplyResult =
 
 type OperationLabel = Pick<PlannedOperation, "kind" | "principal" | "role">;
 
+function fallbackLabel(op: IdentityOperation): OperationLabel {
+  switch (op.op) {
+    case "breakInheritance":
+      return { kind: "break" };
+    case "resetInheritance":
+      return { kind: "reset" };
+    case "grant":
+    case "revoke":
+      return {
+        kind: op.op,
+        ...(typeof op.principal === "object"
+          ? { principal: op.principal }
+          : {}),
+        ...(typeof op.role === "string" ? { role: op.role } : {}),
+      };
+    default:
+      throw new Error("Unexpected group operation in a securable plan");
+  }
+}
+
 function applyFailure(label: OperationLabel, error: Error): ApplyFailure {
   return {
     kind: label.kind,
-    ...(label.principal !== undefined
-      ? { principal: label.principal }
-      : {}),
+    ...(label.principal !== undefined ? { principal: label.principal } : {}),
     ...(label.role !== undefined ? { role: label.role } : {}),
     error: error.message,
   };
@@ -217,6 +235,16 @@ export function diffSecurable(
   };
 }
 
+/** Revokes and grants sort by principal id, then role name: ordinal, so every runtime agrees. */
+function operationOrder(a: PlannedOperation, b: PlannedOperation): number {
+  const aId = a.principal?.Id ?? Number.MAX_SAFE_INTEGER;
+  const bId = b.principal?.Id ?? Number.MAX_SAFE_INTEGER;
+  if (aId !== bId) return aId - bId;
+  const aRole = a.role ?? "";
+  const bRole = b.role ?? "";
+  return aRole < bRole ? -1 : aRole > bRole ? 1 : 0;
+}
+
 /**
  * The exact operations an apply would stage, in order — what a confirmation dialog renders
  * is what runs. Pure, like the diff.
@@ -245,13 +273,15 @@ export function planOperations(
   if (!unique) {
     return [
       { kind: "break" },
-      ...desired.assignments.flatMap((wanted) =>
-        wanted.roles.map((role): PlannedOperation => ({
-          kind: "grant",
-          principal: wanted.member,
-          role,
-        })),
-      ),
+      ...desired.assignments
+        .flatMap((wanted) =>
+          wanted.roles.map((role): PlannedOperation => ({
+            kind: "grant",
+            principal: wanted.member,
+            role,
+          })),
+        )
+        .sort(operationOrder),
     ];
   }
 
@@ -278,7 +308,9 @@ export function planOperations(
     }
   }
 
-  return [...revokes, ...grants];
+  // Fixed order independent of SharePoint's read order, so comparing a freshly re-planned
+  // plan with one the user approved is stable.
+  return [...revokes.sort(operationOrder), ...grants.sort(operationOrder)];
 }
 
 /**
@@ -326,9 +358,7 @@ async function saveAttributed(
   identity: SpeelIdentity,
   staged: readonly (readonly IdentityOperation[])[],
   labels: ReadonlyMap<IdentityOperation, OperationLabel>,
-): Promise<
-  { applied: number; failed: number; failures: ApplyFailure[] }[]
-> {
+): Promise<{ applied: number; failed: number; failures: ApplyFailure[] }[]> {
   try {
     await identity.saveChangesAsync();
     return staged.map((ops) => ({
@@ -345,9 +375,8 @@ async function saveAttributed(
       const failures: ApplyFailure[] = [];
       for (const op of ops) {
         const error = failedByOperation.get(op);
-        const label = labels.get(op);
-        if (error === undefined || label === undefined) continue;
-        failures.push(applyFailure(label, error));
+        if (error === undefined) continue;
+        failures.push(applyFailure(labels.get(op) ?? fallbackLabel(op), error));
       }
       return {
         applied: ops.length - failures.length,
@@ -395,9 +424,7 @@ export async function applySecurables(
       for (const op of entry.plan) {
         const label: OperationLabel = {
           kind: op.kind,
-          ...(op.principal !== undefined
-            ? { principal: op.principal }
-            : {}),
+          ...(op.principal !== undefined ? { principal: op.principal } : {}),
           ...(op.role !== undefined ? { role: op.role } : {}),
         };
         const beforeOp = identity.pendingChanges.length;
