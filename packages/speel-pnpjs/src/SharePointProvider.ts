@@ -8,7 +8,7 @@
 // register the invokable behaviours at runtime and contribute the fluent-type
 // augmentations (e.g. `.web.lists`, `.batched()`, `.rootFolder`) that the
 // method bodies compile against.
-import type { SPFI, ISPQueryable } from "@pnp/sp";
+import { spfi, type SPFI, type ISPQueryable } from "@pnp/sp";
 // The response row of the two validate-update APIs: every member optional, plus
 // HasException/ErrorMessage. This package's IFormValue (formValues.ts) is the
 // request row.
@@ -25,7 +25,7 @@ import "@pnp/sp/files/index.js";
 import "@pnp/sp/security/index.js";
 import "@pnp/sp/site-users/index.js";
 import "@pnp/sp/site-groups/index.js";
-import { JSONParse } from "@pnp/queryable";
+import { JSONParse, type Queryable } from "@pnp/queryable";
 import type {
   IStorageProvider,
   IFileSystem,
@@ -51,35 +51,6 @@ import type {
 import { BatchOutcomeUnknownError, containsContainerScope } from "@speel/core";
 import { BATCH_REQUEST_LIMIT } from "./batchLimits.js";
 
-/**
- * Messages PnPjs 4.20 uses when it cannot read a multipart `$batch` reply. Its
- * parser is @pnp/sp/batching.js; every one of these arrives as a plain `Error`
- * with no `status`, while a failed POST is an HttpRequestError that has one.
- */
-const UNREADABLE_BATCH_REPLY = [
-  "Could not properly parse responses to match requests in batch",
-  "Invalid response, line ",
-  "Invalid status, line ",
-  "Unexpected end of input",
-] as const;
-
-/**
- * True when PnPjs refused the batch's reply rather than the batch's request: the
- * POST was answered, its body could not be parsed, and the server may have
- * applied every operation it carried. A rejection carrying a status is an HTTP
- * failure of the POST and is NOT this case.
- */
-export function isUnreadableBatchReply(err: unknown): boolean {
-  if (!(err instanceof Error)) return false;
-  if (typeof (err as { status?: unknown }).status === "number") return false;
-  const message = err.message ?? "";
-  return (
-    message.startsWith(UNREADABLE_BATCH_REPLY[0]) ||
-    message.startsWith(UNREADABLE_BATCH_REPLY[1]) ||
-    message.startsWith(UNREADABLE_BATCH_REPLY[2]) ||
-    message.startsWith(UNREADABLE_BATCH_REPLY[3])
-  );
-}
 import { httpErrorFacts } from "./httpError.js";
 import {
   toJsonPayload,
@@ -1084,7 +1055,33 @@ export class SharePointProvider
       ),
     );
 
-    const [sp2, execute] = this.sp.batched({
+    // Scope the observer to this write. PnPjs replaces inherited parse
+    // handlers when constructing its batch, so attach during pre instead.
+    let receivedReply = false;
+    const watchReply = (instance: Queryable) => {
+      instance.on.pre(async function (url, init, result) {
+        if (url.split("?")[0]?.endsWith("/$batch")) {
+          receivedReply = false;
+          (this as Queryable).on.parse.prepend(
+            async (
+              request: URL,
+              response: Response,
+              parsed: unknown,
+            ): Promise<[URL, Response, unknown]> => {
+              receivedReply = response.ok;
+              return [request, response, parsed];
+            },
+          );
+        }
+        return [url, init, result];
+      });
+      return instance;
+    };
+    const scoped =
+      typeof this.sp.using === "function"
+        ? spfi(this.sp).using(watchReply)
+        : this.sp;
+    const [sp2, execute] = scoped.batched({
       maxRequests: BATCH_REQUEST_LIMIT,
     });
     const opPromises: Promise<IBatchOperationResult>[] = operations.map(
@@ -1173,14 +1170,12 @@ export class SharePointProvider
     try {
       await execute();
     } catch (err: unknown) {
-      // PnPjs rejects an unreadable multipart reply with a plain Error carrying one
-      // of these messages and no status. The POST itself succeeded, so SharePoint
-      // may have applied every operation in the batch: report that instead of a
-      // failure, and name the operations whose outcome is now unknown.
-      if (isUnreadableBatchReply(err)) {
+      // A successful batch response was received but could not be
+      // parsed or matched to the submitted operations.
+      if (receivedReply) {
         throw new BatchOutcomeUnknownError(
           `The $batch POST was answered but its reply could not be read ` +
-            `(${(err as Error).message}); SharePoint may have applied ` +
+            `(${err instanceof Error ? err.message : String(err)}); SharePoint may have applied ` +
             `${operations.length} operation${operations.length === 1 ? "" : "s"} in it.`,
         );
       }

@@ -3,11 +3,13 @@ import { describe, it, expect } from "vitest";
 import { SaveExecutor } from "../../../src/Save/SaveExecutor.js";
 import { ChangeTracker } from "../../../src/ChangeTracker/ChangeTracker.js";
 import { EntityState } from "../../../src/ChangeTracker/EntityEntry.js";
-import { Snapshot } from "../../../src/ChangeTracker/Snapshot.js";
 import { Model } from "../../../src/Metadata/Model.js";
 import { EntityType } from "../../../src/Metadata/EntityType.js";
 import { Property } from "../../../src/Metadata/Property.js";
-import { DbBatchOutcomeUnknownException } from "../../../src/errors.js";
+import {
+  DbBatchOutcomeUnknownException,
+  DbUpdateException,
+} from "../../../src/errors.js";
 import { BatchOutcomeUnknownError } from "../../../src/providers/ISharePointProvider.js";
 import { FakeStorageProvider } from "../fakes/FakeStorageProvider.js";
 
@@ -43,12 +45,12 @@ function setup() {
   const model = new Model([et]);
   const provider = new FakeStorageProvider();
   const tracker = new ChangeTracker(model);
-  return { model, provider, tracker, et };
+  return { model, provider, tracker };
 }
 
 describe("SaveExecutor when a batch outcome is unknown", () => {
   it("throws DbBatchOutcomeUnknownException with every affected entry left pending", async () => {
-    const { model, provider, tracker, et } = setup();
+    const { model, provider, tracker } = setup();
     const a = new Post();
     a.Title = "A";
     tracker.track(a, EntityState.Added);
@@ -63,6 +65,7 @@ describe("SaveExecutor when a batch outcome is unknown", () => {
       .saveChangesAsync({ batched: true })
       .catch((err: unknown) => err);
     expect(error).toBeInstanceOf(DbBatchOutcomeUnknownException);
+    expect(error).toBeInstanceOf(DbUpdateException);
     const ex = error as DbBatchOutcomeUnknownException;
     expect(ex.entries).toEqual([
       tracker.entries(Post)[0],

@@ -55,8 +55,7 @@ export class DbUpdateConcurrencyException extends DbUpdateException {
  * applied every operation in it. The entries stay pending: retrying blindly can
  * write the same rows twice, so the caller has to look before it retries.
  */
-export class DbBatchOutcomeUnknownException extends Error {
-  public readonly entries: ReadonlyArray<unknown>;
+export class DbBatchOutcomeUnknownException extends DbUpdateException {
   public readonly innerError: unknown;
 
   constructor(
@@ -64,9 +63,8 @@ export class DbBatchOutcomeUnknownException extends Error {
     entries: ReadonlyArray<unknown>,
     innerError: unknown,
   ) {
-    super(message);
+    super(message, entries, [innerError]);
     this.name = "DbBatchOutcomeUnknownException";
-    this.entries = entries;
     this.innerError = innerError;
   }
 }
