@@ -48,7 +48,7 @@ describe("deleted inverse child cleanup", () => {
 
     // Eager-load the collection while it is empty; later a re-query/re-attach can
     // put a server child in this collection without refreshing the original baseline.
-    await ctx.parents.expand((x) => x.Children).toArrayAsync();
+    await ctx.parents.include((x) => x.Children).toArrayAsync();
     expect(parent.Children ?? []).toEqual([]);
 
     const child = Object.assign(new Child(), {
@@ -58,10 +58,13 @@ describe("deleted inverse child cleanup", () => {
     ctx.children.add(child);
     await ctx.saveChangesAsync();
 
-    parent.Children = [child]; // current membership, original snapshot still empty
+    await ctx.parents.include((x) => x.Children).toArrayAsync();
+    const children = parent.Children;
+    expect(children?.map((c) => c.Id)).toEqual([child.Id]);
     ctx.children.remove(child);
     await ctx.saveChangesAsync();
-    expect(parent.Children).toEqual([]);
+    expect(parent.Children).toBe(children);
+    expect(children).toEqual([]);
 
     parent.Title = "P2";
     await ctx.saveChangesAsync();

@@ -226,7 +226,6 @@ export class ChangeTracker {
     const childCtor = entry.entityType.ctor;
     const matches = (value: unknown): boolean =>
       value === entry.entity ||
-      value === id ||
       (typeof value === "object" &&
         value !== null &&
         (value as { Id?: unknown }).Id === id);
@@ -247,8 +246,9 @@ export class ChangeTracker {
           continue;
         const value = e[nav.name];
         if (Array.isArray(value)) {
-          const next = value.filter((v) => !matches(v));
-          if (next.length !== value.length) e[nav.name] = next;
+          for (let i = value.length - 1; i >= 0; i--) {
+            if (matches(value[i])) value.splice(i, 1);
+          }
         } else if (matches(value)) {
           e[nav.name] = null;
         }

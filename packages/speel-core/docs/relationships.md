@@ -235,10 +235,9 @@ exists; the `Id` suffix is a scalar projection only ([migrations](../../speel-mi
 
 - **Explicit `expand` fields must include the target's key.** Only the default adds it;
   without its id a lookup value is listed twice by the picker and gives the save no FK.
-- **A flushed delete removes the child from tracked inverse collections.** After
-  `ctx.children.remove(child)` saves, the child's id is dropped from any tracked parent
-  collection and its original membership, so a later save cannot treat the stale reference
-  as a new member or fetch a row that is already gone.
+
+- **Saving a child deletion updates tracked inverse collections in place.**
+  A later save no longer treats the deleted child as a new member.
 
 - **No lazy loading.** Navs are `null`/`undefined` until loaded explicitly; reading never fetches.
 
