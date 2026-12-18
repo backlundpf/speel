@@ -90,6 +90,26 @@ describe("httpErrorFacts", () => {
 });
 
 describe("safeHttpError", () => {
+  it.each([
+    [409, "Save conflict"],
+    [423, "locked or checked out"],
+  ] as const)(
+    "handles status %i and preserves the response",
+    (status, text) => {
+      const response = { status };
+      const original = Object.assign(wrapped(status, "<html>error</html>"), {
+        response,
+        isHttpRequestError: true,
+      });
+      const error = safeHttpError(original);
+      expect(error).toMatchObject({
+        response,
+        isHttpRequestError: true,
+        cause: original,
+      });
+      expect((error as Error).message).toContain(text);
+    },
+  );
   it("uses SharePoint's message and keeps the PnPjs error as cause", () => {
     const original = wrapped(
       500,
@@ -100,7 +120,11 @@ describe("safeHttpError", () => {
         },
       }),
     );
-    const safe = safeHttpError(original) as Error & { cause?: unknown; status?: number; serverCode?: string };
+    const safe = safeHttpError(original) as Error & {
+      cause?: unknown;
+      status?: number;
+      serverCode?: string;
+    };
     expect(safe.message).toBe("The folder already exists.");
     expect(safe.cause).toBe(original);
     expect(safe.status).toBe(500);
@@ -109,16 +133,22 @@ describe("safeHttpError", () => {
 
   it("explains raw response bodies by status and known name-taken code", () => {
     const html = wrapped(503, "<html>Service Unavailable</html>");
-    expect((safeHttpError(html) as Error).message).toBe("SharePoint is busy. Try again.");
+    expect((safeHttpError(html) as Error).message).toBe(
+      "SharePoint is busy. Try again.",
+    );
     const denied = wrapped(403, "<html>Forbidden</html>");
     expect((safeHttpError(denied) as Error).message).toBe("Access denied.");
     const missing = wrapped(404, "<html>Not Found</html>");
     expect((safeHttpError(missing) as Error).message).toBe("Not found.");
     const taken = wrapped(
       400,
-      JSON.stringify({ error: { code: "-2130575257, Microsoft.SharePoint.SPException" } }),
+      JSON.stringify({
+        error: { code: "-2130575257, Microsoft.SharePoint.SPException" },
+      }),
     );
-    expect((safeHttpError(taken) as Error).message).toBe("That name is already taken.");
+    expect((safeHttpError(taken) as Error).message).toBe(
+      "That name is already taken.",
+    );
   });
 
   it("leaves transport failures and non-wrapper errors unchanged", () => {

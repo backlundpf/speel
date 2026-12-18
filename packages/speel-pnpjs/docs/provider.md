@@ -8,7 +8,7 @@ $batch, principal sources), `IFileSystem` (folders, uploads, renames, copies,
 check-in) and `IChangeFeed` (change-token reads) — everything needed to connect a
 `DbContext` to a live SharePoint site. You use it through `@speel/core`'s query and
 save surface; reach for this page when diagnosing SharePoint-specific behavior or
-dropping to raw PnPjs. Principals and person columns: [principals.md](principals.md).
+dropping to PnPjs. File errors keep their cause and show a readable message. See [principals.md](principals.md).
 
 ## Canonical example
 
@@ -155,11 +155,6 @@ within one library the item id, version history, and permissions survive the mov
 takes no overwrite flag at all, so a collision always fails, and the whole subtree moves.
 
 ### Folder delete and check-in
-
-File and folder calls reject with a readable error: SharePoint's own message on the response
-when present, otherwise a short status sentence (access denied, not found, name already
-taken, busy). PnPjs's wrapper and raw response body stay on `cause`; transport failures keep
-their own message.
 
 `deleteFolderAsync` resolves the list root, then calls `SP.Folder.Recycle`, so the
 folder is recoverable rather than destroyed — matching the recycle default for

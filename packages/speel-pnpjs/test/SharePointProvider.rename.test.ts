@@ -169,6 +169,21 @@ describe("SharePointProvider.renameFolderAsync", () => {
     ]);
   });
 
+  it("explains locked folders without losing the cause", async () => {
+    const moveError = Object.assign(
+      new Error("Error making HttpClient request in queryable ::> <html>"),
+      { status: 423 },
+    );
+    const { sp2 } = fakeSp({ moveError });
+    const provider = new SharePointProvider(sp2 as never);
+    await expect(
+      provider.renameFolderAsync(list, "a", "b"),
+    ).rejects.toMatchObject({
+      message: "The file is locked or checked out.",
+      cause: moveError,
+    });
+  });
+
   it("propagates a move failure", async () => {
     const { sp2 } = fakeSp({ moveError: { status: 400, message: "boom" } });
     const provider = new SharePointProvider(sp2 as never);
