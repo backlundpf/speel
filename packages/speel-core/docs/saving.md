@@ -148,6 +148,7 @@ removed from the tracker entirely.
 - **`DbUpdateConcurrencyException`** — extends `DbUpdateException`; reserved for provider-level
   conflicts. Updates and deletes currently send a wildcard ETag (`'*'`), so it is not thrown
   today; it is exported for when conditional ETags are introduced.
+- **`DbBatchOutcomeUnknownException`** extends `DbUpdateException`. Check pending entries on the server before retrying an unreadable batch reply.
 
 ### Add, update, and delete
 

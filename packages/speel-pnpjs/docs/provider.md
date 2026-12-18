@@ -190,8 +190,8 @@ All mutations go through `executeBatchAsync`, which batches operations using
 PnPjs's `.batched()` API (SharePoint `$batch` endpoint) in a single request —
 chunking happens upstream in the save executor (`maxBatchSize`, default 100).
 Results come back aligned to the input array by `clientToken`, each a success or a
-failure carrying the status and body. Batch semantics are **per-operation
-independent** — a partial-success response leaves committed operations committed.
+failure. An unreadable reply raises `BatchOutcomeUnknownError` because writes may have landed.
+A valid batch can still partially succeed.
 `getItemsByIdsAsync` also uses `$batch` (chunks of 100), 404s mapped to `null`.
 
 **Typed writes.** `insert` and `update` hand over `IWriteField`s — the model's own

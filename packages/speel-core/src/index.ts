@@ -15,6 +15,9 @@ export type {
   IFileUploadResult,
   IRenameResult,
 } from "./providers/ISharePointProvider.js";
+// The value form of the imported types above: a provider throws it when a batch
+// reply was unreadable, so the save can report an unknown outcome instead of a failure.
+export { BatchOutcomeUnknownError } from "./providers/ISharePointProvider.js";
 export { ModelBuilder } from "./ModelBuilder/ModelBuilder.js";
 export {
   EntityTypeBuilder,
@@ -155,6 +158,7 @@ export { codecFor } from "./Metadata/valueCodec.js";
 export {
   DbUpdateException,
   DbUpdateConcurrencyException,
+  DbBatchOutcomeUnknownException,
   SaveAbortedException,
   ModelConfigurationException,
   DataException,

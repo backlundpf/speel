@@ -8,7 +8,7 @@
 // register the invokable behaviours at runtime and contribute the fluent-type
 // augmentations (e.g. `.web.lists`, `.batched()`, `.rootFolder`) that the
 // method bodies compile against.
-import type { SPFI, ISPQueryable } from "@pnp/sp";
+import { spfi, type SPFI, type ISPQueryable } from "@pnp/sp";
 // The response row of the two validate-update APIs: every member optional, plus
 // HasException/ErrorMessage. This package's IFormValue (formValues.ts) is the
 // request row.
@@ -25,7 +25,7 @@ import "@pnp/sp/files/index.js";
 import "@pnp/sp/security/index.js";
 import "@pnp/sp/site-users/index.js";
 import "@pnp/sp/site-groups/index.js";
-import { JSONParse } from "@pnp/queryable";
+import { JSONParse, type Queryable } from "@pnp/queryable";
 import type {
   IStorageProvider,
   IFileSystem,
@@ -48,8 +48,9 @@ import type {
   IWriteField,
   Property,
 } from "@speel/core";
-import { containsContainerScope } from "@speel/core";
+import { BatchOutcomeUnknownError, containsContainerScope } from "@speel/core";
 import { BATCH_REQUEST_LIMIT } from "./batchLimits.js";
+
 import { httpErrorFacts } from "./httpError.js";
 import {
   toJsonPayload,
@@ -1058,7 +1059,33 @@ export class SharePointProvider
       ),
     );
 
-    const [sp2, execute] = this.sp.batched({
+    // Scope the observer to this write. PnPjs replaces inherited parse
+    // handlers when constructing its batch, so attach during pre instead.
+    let receivedReply = false;
+    const watchReply = (instance: Queryable) => {
+      instance.on.pre(async function (url, init, result) {
+        if (url.split("?")[0]?.endsWith("/$batch")) {
+          receivedReply = false;
+          (this as Queryable).on.parse.prepend(
+            async (
+              request: URL,
+              response: Response,
+              parsed: unknown,
+            ): Promise<[URL, Response, unknown]> => {
+              receivedReply = response.ok;
+              return [request, response, parsed];
+            },
+          );
+        }
+        return [url, init, result];
+      });
+      return instance;
+    };
+    const scoped =
+      typeof this.sp.using === "function"
+        ? spfi(this.sp).using(watchReply)
+        : this.sp;
+    const [sp2, execute] = scoped.batched({
       maxRequests: BATCH_REQUEST_LIMIT,
     });
     const opPromises: Promise<IBatchOperationResult>[] = operations.map(
@@ -1144,7 +1171,20 @@ export class SharePointProvider
       },
     );
 
-    await execute();
+    try {
+      await execute();
+    } catch (err: unknown) {
+      // A successful batch response was received but could not be
+      // parsed or matched to the submitted operations.
+      if (receivedReply) {
+        throw new BatchOutcomeUnknownError(
+          `The $batch POST was answered but its reply could not be read ` +
+            `(${err instanceof Error ? err.message : String(err)}); SharePoint may have applied ` +
+            `${operations.length} operation${operations.length === 1 ? "" : "s"} in it.`,
+        );
+      }
+      throw err;
+    }
     return Promise.all(opPromises);
   }
 
