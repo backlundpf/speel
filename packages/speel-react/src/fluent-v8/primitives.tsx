@@ -2244,6 +2244,7 @@ export function V8Combobox(p: ComboboxProps): JSX.Element {
   const options: IComboBoxOption[] = listed.map((o) => ({
     key: o.key,
     text: String(o.text),
+    title: String(o.text),
   }));
   const createState = p.create?.state;
   // A `create.state` that is not idle is only "ours" when it is still about the text
