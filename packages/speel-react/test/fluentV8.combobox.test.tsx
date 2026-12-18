@@ -26,6 +26,23 @@ const browse = (container: HTMLElement): void => {
 };
 
 describe("V8Combobox", () => {
+  it("exposes the full suggestion label on hover", async () => {
+    const text = "A long office label that does not fit in the field";
+    const { container } = render(
+      <V8Combobox
+        label="Office"
+        value={[]}
+        onChange={vi.fn()}
+        onResolveSuggestions={async () => [{ ...offices[0]!, text }]}
+      />,
+    );
+    browse(container);
+    expect(await screen.findByRole("option", { name: text })).toHaveAttribute(
+      "title",
+      text,
+    );
+  });
+
   it("is named by its label, like every other v8 field", () => {
     render(
       <V8Combobox
