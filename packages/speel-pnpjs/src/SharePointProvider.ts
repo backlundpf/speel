@@ -50,7 +50,7 @@ import type {
 } from "@speel/core";
 import { containsContainerScope } from "@speel/core";
 import { BATCH_REQUEST_LIMIT } from "./batchLimits.js";
-import { httpErrorFacts } from "./httpError.js";
+import { httpErrorFacts, safeHttpError } from "./httpError.js";
 import {
   toJsonPayload,
   toFormValues,
@@ -1261,11 +1261,21 @@ export class SharePointProvider
 
   // ---- IFileSystem: delegated to SharePointFileSystem ----
 
+  private async safeFileCall<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (err: unknown) {
+      throw safeHttpError(err);
+    }
+  }
+
   ensureFoldersAsync(
     list: IListHandle,
     listRelativePaths: readonly string[],
   ): Promise<ReadonlyMap<string, Result<string>>> {
-    return this.files.ensureFoldersAsync(list, listRelativePaths);
+    return this.safeFileCall(() =>
+      this.files.ensureFoldersAsync(list, listRelativePaths),
+    );
   }
 
   uploadFileAsync(
@@ -1273,7 +1283,9 @@ export class SharePointProvider
     folderServerRelativeUrl: string | null,
     request: IFileUploadRequest,
   ): Promise<IFileUploadResult> {
-    return this.files.uploadFileAsync(list, folderServerRelativeUrl, request);
+    return this.safeFileCall(() =>
+      this.files.uploadFileAsync(list, folderServerRelativeUrl, request),
+    );
   }
 
   renameFileAsync(
@@ -1281,7 +1293,9 @@ export class SharePointProvider
     itemId: number,
     newLeafName: string,
   ): Promise<IRenameResult> {
-    return this.files.renameFileAsync(list, itemId, newLeafName);
+    return this.safeFileCall(() =>
+      this.files.renameFileAsync(list, itemId, newLeafName),
+    );
   }
 
   copyFileAsync(
@@ -1291,12 +1305,14 @@ export class SharePointProvider
     destListRelativePath: string,
     newLeafName: string,
   ): Promise<IRenameResult> {
-    return this.files.copyFileAsync(
-      sourceList,
-      itemId,
-      destList,
-      destListRelativePath,
-      newLeafName,
+    return this.safeFileCall(() =>
+      this.files.copyFileAsync(
+        sourceList,
+        itemId,
+        destList,
+        destListRelativePath,
+        newLeafName,
+      ),
     );
   }
 
@@ -1304,7 +1320,9 @@ export class SharePointProvider
     list: IListHandle,
     listRelativePath: string,
   ): Promise<number | null> {
-    return this.files.getFolderIdAsync(list, listRelativePath);
+    return this.safeFileCall(() =>
+      this.files.getFolderIdAsync(list, listRelativePath),
+    );
   }
 
   renameFolderAsync(
@@ -1312,14 +1330,18 @@ export class SharePointProvider
     listRelativePath: string,
     newName: string,
   ): Promise<IRenameResult> {
-    return this.files.renameFolderAsync(list, listRelativePath, newName);
+    return this.safeFileCall(() =>
+      this.files.renameFolderAsync(list, listRelativePath, newName),
+    );
   }
 
   deleteFolderAsync(
     list: IListHandle,
     listRelativePath: string,
   ): Promise<void> {
-    return this.files.deleteFolderAsync(list, listRelativePath);
+    return this.safeFileCall(() =>
+      this.files.deleteFolderAsync(list, listRelativePath),
+    );
   }
 
   checkinFileAsync(
@@ -1327,7 +1349,9 @@ export class SharePointProvider
     itemId: number,
     comment: string,
   ): Promise<void> {
-    return this.files.checkinFileAsync(list, itemId, comment);
+    return this.safeFileCall(() =>
+      this.files.checkinFileAsync(list, itemId, comment),
+    );
   }
 
   // ---- IChangeFeed: delegated to SharePointChangeFeed ----
