@@ -119,8 +119,8 @@ operations:
 3. **Flush (pass 1)** — all `Added`, `Modified`, and `Deleted` entries are batched and
    sent to SharePoint. Within each batch, deletes are ordered before updates, and updates
    before adds — so deletes in a batch are applied before inserts into the same list.
-4. **Inverse collection fixup (pass 2)** — children are re-parented (FK columns
-   updated) after new parent ids are assigned.
+4. **Relationship fixup (pass 2)** — new self-FK references are filled and
+   inverse-collection children are re-parented after new parent ids are assigned.
 5. **Flush (pass 2)** — child FK changes are flushed.
 6. **Permission flush** — staged role-assignment changes are flushed last.
 
