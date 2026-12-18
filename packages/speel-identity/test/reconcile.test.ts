@@ -13,6 +13,7 @@ import {
   applySecurables,
   diffSecurable,
   planOperations,
+  type ApplyResult,
   type DesiredPermissions,
 } from "../src/reconcile.js";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
@@ -75,6 +76,8 @@ class SharePointLikeFake extends FakeIdentityProvider {
   readonly held = new Map<string, Map<number, Set<number>>>();
   /** Grants to these principals fail regardless, to model a part-applied securable. */
   readonly failGrantsTo = new Set<number>();
+  /** Revokes of these principals fail regardless, to model a failed cleanup save. */
+  readonly failRevokesTo = new Set<number>();
 
   override executeBatchAsync(
     ops: readonly IdentityBatchOperation[],
@@ -103,6 +106,14 @@ class SharePointLikeFake extends FakeIdentityProvider {
     }
     if (op.kind === "grant" && this.failGrantsTo.has(op.principalId)) {
       return { kind: "failure", clientToken, status: 500, body: "Boom" };
+    }
+    if (op.kind === "revoke" && this.failRevokesTo.has(op.principalId)) {
+      return {
+        kind: "failure",
+        clientToken,
+        status: 500,
+        body: "Cleanup denied",
+      };
     }
     if (held !== undefined) {
       const roles = held.get(op.principalId) ?? new Set<number>();
@@ -337,8 +348,20 @@ describe("applySecurables", () => {
     expect(results.map((r) => r.ok)).toEqual([true, false, true]);
     // break + grant, then the revoke of the caller's automatic Full Control
     expect(results[0]).toEqual({ ok: true, applied: 3 });
-    expect(results[1]!.applied).toBe(0);
-    expect((results[1] as { message: string }).message).toMatch(/failed/);
+    const failed = results[1] as Extract<ApplyResult, { ok: false }>;
+    expect(failed.applied).toBe(0);
+    expect(failed.failures).toEqual([
+      {
+        kind: "grant",
+        principal: ada,
+        role: "Read",
+        error:
+          "This Contract has no Id yet. Save it before setting permissions on it.",
+      },
+    ]);
+    expect(failed.message).toBe(
+      "0 of 1 operations applied, 1 failed: grant Read to Ada: This Contract has no Id yet. Save it before setting permissions on it.",
+    );
 
     // The plans' save, then one more for the callers' automatic assignments — which must
     // land after the grants. copyExisting: false rides the break.
@@ -437,6 +460,63 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     expect(ids.effective(`item:Contracts:${entity.Id}`)).toEqual([
       `${CALLER_ID}:${FULL_CONTROL_ID}`,
     ]);
+  });
+
+  it("returns the failed grant's SharePoint error alongside its counts", async () => {
+    const { sp, ctx, ids, identity } = buildSharePointLike();
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    ids.failGrantsTo.add(ada.Id);
+
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      applied: 1,
+      failures: [
+        {
+          kind: "grant",
+          principal: ada,
+          role: "Contribute",
+          error: "Boom (HTTP 500)",
+        },
+      ],
+      message:
+        "1 of 2 operations applied, 1 failed: grant Contribute to Ada: Boom (HTTP 500)",
+    });
+  });
+
+  it("lists a failed caller-cleanup revoke in failures and counts", async () => {
+    const { sp, ctx, ids, identity } = buildSharePointLike();
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    ids.failRevokesTo.add(CALLER_ID);
+
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      applied: 2,
+      failures: [
+        {
+          kind: "revoke",
+          principal: expect.objectContaining({
+            Id: CALLER_ID,
+            Title: "Test User",
+          }),
+          role: "Contrôle total",
+          error: "Cleanup denied (HTTP 500)",
+        },
+      ],
+      message:
+        "2 of 3 operations applied, 1 failed: revoke Contrôle total from Test User: Cleanup denied (HTTP 500)",
+    });
   });
 
   it("does not revoke the caller from a part-applied securable, so a re-run can still converge it", async () => {

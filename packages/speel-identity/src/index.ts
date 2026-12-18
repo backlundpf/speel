@@ -29,6 +29,7 @@ export {
   SYSTEM_ROLES,
 } from "./reconcile.js";
 export type {
+  ApplyFailure,
   ApplyResult,
   DesiredPermissions,
   PlannedOperation,
