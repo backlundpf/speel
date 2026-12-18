@@ -228,11 +228,10 @@ exists; the `Id` suffix is a scalar projection only ([migrations](../../speel-mi
 - **`PrincipalType` is not available via `expand`.** SharePoint rejects the field path in an
   inline `$expand`, so the provider drops it; load the nav with `.include` when you need it.
 
-- **Reference nav target gets its FK in Pass 2 when new.** Assigning a new object
-  (`project.Program = new Program()`) inserts the child with `ProgramId = null`, then fills
-  the FK once the parent's `Id` is assigned and flushes the update in the same save. Saving
-  the target first — in a [scope](scopes.md) if the context holds other pending work — avoids
-  that extra update.
+- **Add new lookup targets to the context explicitly.** Assigning a navigation does
+  not add the target. The second save pass fills in newly assigned IDs, including
+  in mixed multi-value lookups. Required lookups cannot be inserted with a null FK,
+  so save those targets first, using a [scope](scopes.md) to isolate pending work.
 
 - **Explicit `expand` fields must include the target's key.** Only the default adds it;
   without its id a lookup value is listed twice by the picker and gives the save no FK.

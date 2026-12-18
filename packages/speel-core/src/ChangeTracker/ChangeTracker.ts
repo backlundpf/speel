@@ -274,7 +274,11 @@ export class ChangeTracker {
    * Record self-fk navigations whose target has no persisted id yet. After pass 1 inserts
    * assign those ids, the saved child's FK can be filled and sent in pass 2.
    */
-  captureUnresolvedReferences(): { entry: EntityEntry; navName: string; fkName: string }[] {
+  captureUnresolvedReferences(): {
+    entry: EntityEntry;
+    navName: string;
+    fkName: string;
+  }[] {
     const out: { entry: EntityEntry; navName: string; fkName: string }[] = [];
     for (const entry of this.byEntity.values()) {
       if (
@@ -288,8 +292,17 @@ export class ChangeTracker {
         const value = e[nav.name];
         if (value == null) continue;
         const ids = navIdOf(value);
-        if (ids === null || (Array.isArray(ids) && ids.length === 0)) {
-          out.push({ entry, navName: nav.name, fkName: nav.foreignKey.propertyName });
+        if (
+          ids === null ||
+          (Array.isArray(value) &&
+            Array.isArray(ids) &&
+            ids.length < value.length)
+        ) {
+          out.push({
+            entry,
+            navName: nav.name,
+            fkName: nav.foreignKey.propertyName,
+          });
         }
       }
     }
