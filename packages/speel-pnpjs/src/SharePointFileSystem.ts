@@ -25,17 +25,13 @@ import type {
 import { Result } from "@speel/core";
 import type { SPFI } from "@pnp/sp";
 import { BATCH_REQUEST_LIMIT } from "./batchLimits.js";
-import { httpErrorFacts } from "./httpError.js";
+import {
+  FOLDER_NAME_TAKEN_CODE,
+  httpErrorFacts,
+  safeHttpError,
+} from "./httpError.js";
 import { toFormValues, type IFormValue } from "./formValues.js";
 import type { ISharePointHost } from "./ISharePointHost.js";
-
-/**
- * SharePoint's `odata.error.code` for AddSubFolderUsingPath on a name that is
- * already taken. Captured live 2026-11-12: HTTP 500, the same code whatever the
- * language (the message is localized — "…already exists." / "…ist bereits
- * vorhanden."), and the same code when a FILE holds the name.
- */
-const NAME_TAKEN_CODE = "-2130245363";
 
 // "Folder already exists" is success, so ensureFoldersAsync stays idempotent.
 // Matched per $batch sub-response on SharePoint's language-neutral error code;
@@ -49,7 +45,7 @@ function isFolderExistsError(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const { serverCode } = httpErrorFacts(err);
   if (serverCode !== undefined) {
-    return serverCode.split(",")[0]!.trim() === NAME_TAKEN_CODE;
+    return serverCode.split(",")[0]!.trim() === FOLDER_NAME_TAKEN_CODE;
   }
   const e = err as { message?: string; data?: { message?: string } };
   const msg = `${e.message ?? ""} ${e.data?.message ?? ""}`.toLowerCase();
@@ -78,9 +74,10 @@ function requestFailed(
   { withStatus = true }: { withStatus?: boolean } = {},
 ): IError {
   const { status, message } = httpErrorFacts(err);
+  const safe = safeHttpError(err);
   return {
     code: "requestFailed" satisfies FolderErrorCode,
-    message,
+    message: safe instanceof Error ? safe.message : message,
     ...(withStatus && status !== undefined ? { status } : {}),
     target,
     cause: err,

@@ -8,8 +8,8 @@ $batch, principal sources), `IFileSystem` (folders, uploads, renames, copies,
 check-in) and `IChangeFeed` (change-token reads) — everything needed to connect a
 `DbContext` to a live SharePoint site. You use it through `@speel/core`'s query and
 save surface; reach for this page when diagnosing SharePoint-specific behavior or
-dropping to raw PnPjs. Principals and person columns: [principals.md](principals.md);
-permissions: [identity.md](identity.md).
+dropping to raw PnPjs. File errors keep their cause and show a readable message. Principals
+and person columns: [principals.md](principals.md); permissions: [identity.md](identity.md).
 
 ## Canonical example
 
