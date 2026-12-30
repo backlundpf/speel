@@ -81,6 +81,29 @@ async function outcome<T>(work: Promise<T>): Promise<Outcome<T>> {
   }
 }
 
+/** Who holds which roles, by principal id. The same shape the checks read over REST. */
+export interface Held {
+  unique: boolean;
+  roles: Record<number, string[]>;
+}
+
+function held(securable: identityModule.ISecurable): Held {
+  const { HasUniqueRoleAssignments: unique, RoleAssignments: assignments } =
+    securable;
+  if (unique === undefined || assignments === undefined) {
+    throw new Error("This securable was not fully read.");
+  }
+  return { unique, roles: rolesOf(assignments) };
+}
+
+function rolesOf(
+  assignments: readonly identityModule.RoleAssignment[],
+): Held["roles"] {
+  return Object.fromEntries(
+    assignments.map(({ member, roles }) => [member.Id, [...roles].sort()]),
+  );
+}
+
 const live = {
   core,
   identity: identityModule,
@@ -89,6 +112,8 @@ const live = {
   Row,
   connect,
   outcome,
+  held,
+  rolesOf,
 };
 export type Live = typeof live;
 
