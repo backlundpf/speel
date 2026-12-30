@@ -1,5 +1,9 @@
 import { InvalidOperationException } from "@speel/core";
-import { IdentitySaveException } from "../errors.js";
+import {
+  IdentitySaveException,
+  OperationRefusedError,
+  type IdentityOperationFailure,
+} from "../errors.js";
 
 import type { Principal, SiteUser } from "@speel/core";
 import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
@@ -53,7 +57,14 @@ type AssignmentOperation = Extract<PlannedOperation, { principal: Principal }>;
 
 export type ApplyResult =
   | { ok: true; applied: number }
-  | { ok: false; applied: number; message: string };
+  | {
+      ok: false;
+      /** What is known to have landed. */
+      applied: number;
+      message: string;
+      /** Each operation that did not, or may not have; `outcome` says which. */
+      failures: readonly IdentityOperationFailure[];
+    };
 
 /** One securable and the operations that would converge it. */
 export interface SecurablePlan {
@@ -290,22 +301,54 @@ async function automaticAssignment(
   return { caller, role };
 }
 
-/** Per-entry results of one save, attributing failures back by operation identity. */
+/** Each entry's failures from one save, attributed back by operation identity. */
 async function saveAttributed(
   identity: SpeelIdentity,
   staged: readonly (readonly IdentityOperation[])[],
-): Promise<{ applied: number; failed: number }[]> {
+): Promise<IdentityOperationFailure[][]> {
   try {
     await identity.saveChangesAsync();
-    return staged.map((ops) => ({ applied: ops.length, failed: 0 }));
+    return staged.map(() => []);
   } catch (err) {
     if (!(err instanceof IdentitySaveException)) throw err;
-    const failed = new Set(err.failures.map((f) => f.operation));
-    return staged.map((ops) => {
-      const failures = ops.filter((op) => failed.has(op)).length;
-      return { applied: ops.length - failures, failed: failures };
-    });
+    const byOperation = new Map(err.failures.map((f) => [f.operation, f]));
+    return staged.map((ops) => ops.flatMap((op) => byOperation.get(op) ?? []));
   }
+}
+
+/**
+ * What to tell the person who ran the apply. Only a refusal suggests a missing permission: a
+ * lost connection or an unresolved reference says nothing about what they may do.
+ */
+function describeFailures(
+  applied: number,
+  total: number,
+  failures: readonly IdentityOperationFailure[],
+): string {
+  const count = (outcome: IdentityOperationFailure["outcome"]): number =>
+    failures.filter((f) => f.outcome === outcome).length;
+  const failed = count("failed");
+  const unknown = count("unknown");
+  const notSent = count("notSent");
+
+  let message = `${applied} of ${total} operations applied`;
+  if (failed > 0) message += `, ${failed} failed`;
+  message += ".";
+  if (failures.some((f) => f.error instanceof OperationRefusedError)) {
+    message +=
+      " You may not have permission to change permissions on this resource.";
+  }
+  const uncertain: string[] = [];
+  if (unknown > 0) {
+    uncertain.push(`${unknown} may or may not have been applied`);
+  }
+  if (notSent > 0) {
+    uncertain.push(`${notSent} ${notSent === 1 ? "was" : "were"} not sent`);
+  }
+  if (uncertain.length > 0) {
+    message += ` The connection failed: ${uncertain.join(", and ")}.`;
+  }
+  return message;
 }
 
 /**
@@ -313,11 +356,12 @@ async function saveAttributed(
  * inheritance and the provider names a `callerRoleOnBreak`, one more save for what the
  * platform did on its own.
  *
- * The queue already batches across resources ($batch chunks of up to 100), keeps each
- * resource's operations grouped and phase-ordered, and attributes failures per operation —
- * which is what makes one save honest per securable: the result array aligns with the
- * input, a securable with any failed operation reports `ok: false` with its partial count,
- * and its batchmates are unaffected. The save is still not atomic ACROSS securables;
+ * The queue already batches across resources, keeps each resource's operations grouped and
+ * phase-ordered, and attributes failures per operation — which is what makes one save honest
+ * per securable: the result array aligns with the input, and a securable reports `ok: false`
+ * with its partial count and `failures` when any of its operations failed, may not have
+ * applied, or was never sent. A refused operation leaves its batchmates unaffected; a lost
+ * request stops everything after it. The save is still not atomic ACROSS securables;
  * there is no such transaction.
  *
  * A no-copy break may not be the empty slate the plan assumes: a platform can give the CALLER
@@ -364,7 +408,7 @@ export async function applySecurables(
     return batch.map(() => ({ ok: true, applied: 0 }));
   }
 
-  const outcomes = await saveAttributed(identity, staged);
+  const failures = await saveAttributed(identity, staged);
 
   if (automatic !== undefined) {
     const { caller, role } = automatic;
@@ -376,30 +420,29 @@ export async function applySecurables(
           op.principal.Id === caller.Id &&
           op.role === role.Name,
       );
-      if (!breaks || wantsIt || outcomes[i]!.failed > 0) return [];
+      if (!breaks || wantsIt || failures[i]!.length > 0) return [];
       const before = identity.pendingChanges.length;
       identity.permissions.for(entry.resource).revoke(caller, role);
       return [...identity.pendingChanges.slice(before)];
     });
     if (cleanup.some((ops) => ops.length > 0)) {
       const cleaned = await saveAttributed(identity, cleanup);
-      cleaned.forEach((c, i) => {
-        outcomes[i]!.applied += c.applied;
-        outcomes[i]!.failed += c.failed;
+      cleaned.forEach((more, i) => {
+        failures[i]!.push(...more);
         staged[i]!.push(...cleanup[i]!);
       });
     }
   }
 
-  return outcomes.map(({ applied, failed }, i) => {
-    if (failed === 0) return { ok: true, applied };
-    const total = staged[i]!.length;
+  return staged.map((ops, i) => {
+    const entryFailures = failures[i]!;
+    const applied = ops.length - entryFailures.length;
+    if (entryFailures.length === 0) return { ok: true, applied };
     return {
       ok: false,
       applied,
-      message:
-        `${applied} of ${total} operations applied, ${failed} failed. ` +
-        "You may not have permission to change permissions on this resource.",
+      message: describeFailures(applied, ops.length, entryFailures),
+      failures: entryFailures,
     };
   });
 }

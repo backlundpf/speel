@@ -72,7 +72,15 @@ export type IdentityBatchResult =
       readonly clientToken: string;
       readonly status?: number;
       readonly body?: string;
-    };
+    }
+  /** The request carrying it failed, so it may or may not have applied. `body` says why. */
+  | {
+      readonly kind: "unknown";
+      readonly clientToken: string;
+      readonly body?: string;
+    }
+  /** Never sent, because the save was aborted or an earlier request was lost. */
+  | { readonly kind: "notSent"; readonly clientToken: string };
 
 /**
  * The groups a site comes with. Which ones there are is the platform's business, so the
@@ -186,11 +194,19 @@ export interface IIdentityProvider {
   getSecurableAsync(resource: ResolvedResource): Promise<ISecurable>;
 
   /**
-   * Applies wire-ready mutations, as few round trips as the transport allows, executing them
-   * in array order. One result per op, correlated by token; a failed op is a `failure`
-   * result, never a rejection, so one bad grant cannot hide the fate of the rest.
+   * Applies wire-ready mutations in array order, in as few requests as the transport allows,
+   * sent one after another. One result per op, correlated by token; a failed op is a
+   * `failure` result, never a rejection, so one bad grant cannot hide the fate of the rest.
+   *
+   * `signal` is checked before each request, the first included. Once aborted, whatever has
+   * not been sent is `notSent`; a request already sent completes and is reported.
+   *
+   * When a request itself fails, its ops are `unknown` and every later one is `notSent`. The
+   * implementation must stop there: if the lost request held a break, a later grant would
+   * land on the parent.
    */
   executeBatchAsync(
     ops: readonly IdentityBatchOperation[],
+    options?: { readonly signal?: AbortSignal },
   ): Promise<readonly IdentityBatchResult[]>;
 }

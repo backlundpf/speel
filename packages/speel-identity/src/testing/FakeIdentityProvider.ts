@@ -31,6 +31,14 @@ const asGroup = (rec: Rec): Rec => ({ PrincipalType: 8, ...rec });
 const copyAssignments = (from: readonly RoleAssignment[]): RoleAssignment[] =>
   from.map((a) => ({ member: { ...a.member }, roles: [...a.roles] }));
 
+const lostResult = ({
+  clientToken,
+}: IdentityBatchOperation): IdentityBatchResult => ({
+  kind: "unknown",
+  clientToken,
+  body: "The request was lost.",
+});
+
 /**
  * An in-memory `IIdentityProvider`. `calls` records the mutations, which is what lets a test
  * assert that staged work reached the wire — and, before a save, that it did not. `reads`
@@ -40,8 +48,16 @@ const copyAssignments = (from: readonly RoleAssignment[]): RoleAssignment[] =>
 export class FakeIdentityProvider implements IIdentityProvider {
   readonly calls: string[] = [];
   readonly reads: string[] = [];
-  /** Op count per executeBatchAsync call, so tests can assert chunking without disturbing `calls`. */
+  /** Op count per chunk sent, so tests can assert chunking without disturbing `calls`. */
   readonly batches: number[] = [];
+  /** Operations per chunk. Unlimited, so a save is one chunk unless a test says otherwise. */
+  chunkSize = Infinity;
+  /**
+   * The 0-based chunk whose request is lost within the next `executeBatchAsync` call: its
+   * operations come back `unknown`, later ones `notSent`, and none of them apply. Cleared by
+   * that call.
+   */
+  loseChunk?: number;
   /** Unset, as for a platform whose break adds nothing; set it to test the cleanup. */
   callerRoleOnBreak?: RoleKind;
 
@@ -173,15 +189,33 @@ export class FakeIdentityProvider implements IIdentityProvider {
 
   executeBatchAsync(
     ops: readonly IdentityBatchOperation[],
+    options: { readonly signal?: AbortSignal } = {},
   ): Promise<readonly IdentityBatchResult[]> {
-    this.batches.push(ops.length);
-    return Promise.resolve(
-      ops.map((op) => {
-        const result = this.#applyBatchOp(op);
-        if (result.kind === "success") this.#applyPermissionOp(op);
-        return result;
-      }),
-    );
+    const { loseChunk } = this;
+    delete this.loseChunk;
+    const results: IdentityBatchResult[] = [];
+    let lost = false;
+    for (let sent = 0; results.length < ops.length; sent += 1) {
+      if (lost || options.signal?.aborted) {
+        for (const { clientToken } of ops.slice(results.length)) {
+          results.push({ kind: "notSent", clientToken });
+        }
+        break;
+      }
+      const chunk = ops.slice(results.length, results.length + this.chunkSize);
+      this.batches.push(chunk.length);
+      lost = sent === loseChunk;
+      for (const op of chunk) {
+        results.push(lost ? lostResult(op) : this.#apply(op));
+      }
+    }
+    return Promise.resolve(results);
+  }
+
+  #apply(op: IdentityBatchOperation): IdentityBatchResult {
+    const result = this.#applyBatchOp(op);
+    if (result.kind === "success") this.#applyPermissionOp(op);
+    return result;
   }
 
   /** One op at a time, pushing the SAME `calls` strings the per-op methods always did. */

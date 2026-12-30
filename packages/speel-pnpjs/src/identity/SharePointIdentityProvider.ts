@@ -29,19 +29,13 @@ import type {
   RoleDefinitionChanges,
   RoleKind,
 } from "@speel/identity";
+import { BATCH_REQUEST_LIMIT } from "../batchLimits.js";
 import { kindsIn, maskFor, withKinds } from "./permissionMask.js";
 import { toRoleRecord } from "./roleKind.js";
 import { ROLE_ASSIGNMENT_PATHS, toSecurable } from "./securable.js";
 import { searchDirectoryUsers, type GraphGet } from "./graphPeopleSearch.js";
 
 type Rec = Record<string, unknown>;
-
-/**
- * SharePoint caps an OData $batch at 100 sub-requests. PnPjs defaults
- * `maxRequests` to 20 and issues one sequential POST per chunk, so this must be
- * passed explicitly or a 100-op batch silently becomes 5 requests.
- */
-const BATCH_REQUEST_LIMIT = 100;
 
 /**
  * The people picker's own vocabulary — DisplayText, Key, EntityData — mapped onto the shape
@@ -304,75 +298,94 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     return resource.kind === "source" ? list : list.items.getById(resource.id);
   }
 
+  /**
+   * One $batch per BATCH_REQUEST_LIMIT operations, each sent and judged before the next is
+   * built: PnPjs binds a request to its batch when it is invoked, so a later chunk's requests
+   * must not exist until it is known that they should be sent.
+   */
   async executeBatchAsync(
     ops: readonly IdentityBatchOperation[],
+    options: { readonly signal?: AbortSignal } = {},
   ): Promise<readonly IdentityBatchResult[]> {
-    if (ops.length === 0) return [];
-
-    const [sp2, execute] = this.sp.batched({
-      maxRequests: BATCH_REQUEST_LIMIT,
-    });
-    const ok = (clientToken: string): IdentityBatchResult => ({
-      kind: "success",
-      clientToken,
-    });
-    const opPromises: Promise<IdentityBatchResult>[] = ops.map((op) => {
-      switch (op.kind) {
-        case "addGroupMember":
-          return sp2.web.siteGroups
-            .getById(op.groupId)
-            .users.add(op.loginName)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "removeGroupMember":
-          return sp2.web.siteGroups
-            .getById(op.groupId)
-            .users.removeById(op.userId)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "breakInheritance":
-          return this.#securable(sp2, op.resource)
-            .breakRoleInheritance(op.copyExisting, op.resetDescendants)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "resetInheritance":
-          return this.#securable(sp2, op.resource)
-            .resetRoleInheritance()
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "grant":
-          return this.#securable(sp2, op.resource)
-            .roleAssignments.add(op.principalId, op.roleDefinitionId)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "revoke":
-          return this.#securable(sp2, op.resource)
-            .roleAssignments.remove(op.principalId, op.roleDefinitionId)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
+    const results: IdentityBatchResult[] = [];
+    let lost = false;
+    for (let i = 0; i < ops.length; i += BATCH_REQUEST_LIMIT) {
+      // After a lost chunk nothing more may go: if it held a break, a later grant would land
+      // on the parent.
+      if (lost || options.signal?.aborted) {
+        for (const { clientToken } of ops.slice(i)) {
+          results.push({ kind: "notSent", clientToken });
+        }
+        break;
       }
-    });
-
-    await execute();
-    return Promise.all(opPromises);
+      const chunk = ops.slice(i, i + BATCH_REQUEST_LIMIT);
+      const [sp2, execute] = this.sp.batched({
+        maxRequests: BATCH_REQUEST_LIMIT,
+      });
+      // Both handlers go on now, because a lost chunk's promises are abandoned below.
+      const settled = chunk.map((op) =>
+        this.#send(sp2, op).then(
+          (): IdentityBatchResult => ({
+            kind: "success",
+            clientToken: op.clientToken,
+          }),
+          (err: unknown): IdentityBatchResult => ({
+            kind: "failure",
+            clientToken: op.clientToken,
+            ...errorDetail(err),
+          }),
+        ),
+      );
+      const batchErr = await execute().then(
+        () => null,
+        (err: unknown) => err ?? new Error("The batch request failed."),
+      );
+      if (batchErr === null) {
+        results.push(...(await Promise.all(settled)));
+        continue;
+      }
+      // When the $batch POST itself fails, PnPjs never settles the requests in it, so
+      // awaiting `settled` would hang.
+      lost = true;
+      const { body } = errorDetail(batchErr);
+      for (const { clientToken } of chunk) {
+        results.push({ kind: "unknown", clientToken, body });
+      }
+    }
+    return results;
   }
 
-  /**
-   * PnP throws HttpRequestError-ish objects; keep the status and the most readable message.
-   * Duplicated from SharePointProvider rather than shared — small enough that a new export
-   * across the seam is not yet worth it.
-   */
-  #toFailure(clientToken: string, err: unknown): IdentityBatchResult {
-    let status: number | undefined;
-    let body = err instanceof Error ? err.message : String(err);
-    if (typeof err === "object" && err !== null) {
-      const e = err as { status?: number; message?: string };
-      if (typeof e.status === "number") status = e.status;
-      if (e.message) body = e.message;
+  /** Invokes its request before returning, which is what enrolls it in `sp`'s batch. */
+  async #send(sp: SPFI, op: IdentityBatchOperation): Promise<void> {
+    switch (op.kind) {
+      case "addGroupMember":
+        await sp.web.siteGroups.getById(op.groupId).users.add(op.loginName);
+        return;
+      case "removeGroupMember":
+        await sp.web.siteGroups.getById(op.groupId).users.removeById(op.userId);
+        return;
+      case "breakInheritance":
+        await this.#securable(sp, op.resource).breakRoleInheritance(
+          op.copyExisting,
+          op.resetDescendants,
+        );
+        return;
+      case "resetInheritance":
+        await this.#securable(sp, op.resource).resetRoleInheritance();
+        return;
+      case "grant":
+        await this.#securable(sp, op.resource).roleAssignments.add(
+          op.principalId,
+          op.roleDefinitionId,
+        );
+        return;
+      case "revoke":
+        await this.#securable(sp, op.resource).roleAssignments.remove(
+          op.principalId,
+          op.roleDefinitionId,
+        );
+        return;
     }
-    return status !== undefined
-      ? { kind: "failure", clientToken, status, body }
-      : { kind: "failure", clientToken, body };
   }
 
   async getEffectivePermissionsAsync(
@@ -397,6 +410,21 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       .expand(...ROLE_ASSIGNMENT_PATHS)();
     return toSecurable(rec as Rec);
   }
+}
+
+/**
+ * PnP throws HttpRequestError-ish objects; keep the status and the most readable message.
+ * Duplicated from SharePointProvider rather than shared — small enough that a new export
+ * across the seam is not yet worth it.
+ */
+function errorDetail(err: unknown): { status?: number; body: string } {
+  const { status, message } = (
+    typeof err === "object" && err !== null ? err : {}
+  ) as { status?: unknown; message?: unknown };
+  return {
+    ...(typeof status === "number" ? { status } : {}),
+    body: typeof message === "string" && message ? message : String(err),
+  };
 }
 
 /** A request that neither reads nor writes the browser's HTTP cache. */

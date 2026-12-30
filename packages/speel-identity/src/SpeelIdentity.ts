@@ -16,6 +16,7 @@ import {
 } from "./Save/IdentityChangeQueue.js";
 import {
   IdentitySaveException,
+  OperationRefusedError,
   type IdentityOperationFailure,
   type IdentitySaveResult,
 } from "./errors.js";
@@ -33,30 +34,73 @@ import {
 } from "./Settings/userSettingsStore.js";
 
 export interface IIdentitySaveOptions {
-  /** Operations per batch round trip. Default 100, matching core. 1 is the sequential escape hatch. */
-  readonly maxBatchSize?: number;
   /**
-   * Cooperative abort, checked before each batch. Fired requests complete; on abort every
-   * operation that did not land is re-staged and `SaveAbortedException` is thrown.
+   * Cooperative abort, checked before each request the provider sends. Fired requests
+   * complete; on abort every operation that did not land is re-staged and
+   * `SaveAbortedException` is thrown.
    */
   readonly signal?: AbortSignal;
 }
-
-const DEFAULT_MAX_BATCH = 100;
 
 function newToken(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-function resultError(result: IdentityBatchResult | undefined): Error {
-  if (result === undefined)
-    return new Error("The provider returned no result for this operation.");
-  if (result.kind === "failure") {
-    const status =
-      result.status !== undefined ? ` (HTTP ${result.status})` : "";
-    return new Error(`${result.body ?? "Identity operation failed"}${status}`);
+/** What a result that is not a success, or is missing, says about its operation. */
+function toFailure(
+  operation: IdentityOperation,
+  result: Exclude<IdentityBatchResult, { kind: "success" }> | undefined,
+): IdentityOperationFailure {
+  // Nothing says it did not apply, so it cannot be called failed.
+  if (result === undefined) {
+    return {
+      operation,
+      outcome: "unknown",
+      error: new Error(
+        "The provider returned no result, so this may or may not have been applied.",
+      ),
+    };
   }
-  return new Error("Unexpected batch result.");
+  switch (result.kind) {
+    case "failure": {
+      const status =
+        result.status !== undefined ? ` (HTTP ${result.status})` : "";
+      return {
+        operation,
+        outcome: "failed",
+        error: new OperationRefusedError(
+          `${result.body ?? "Identity operation failed"}${status}`,
+        ),
+      };
+    }
+    case "unknown":
+      return {
+        operation,
+        outcome: "unknown",
+        error: new Error(
+          "The request failed, so this may or may not have been applied" +
+            (result.body !== undefined ? `: ${result.body}` : "."),
+        ),
+      };
+    case "notSent":
+      return {
+        operation,
+        outcome: "notSent",
+        error: new Error("Not sent, because an earlier request failed."),
+      };
+  }
+}
+
+/** An operation whose reference did not resolve, so it was never handed to the provider. */
+function unresolved(
+  operation: IdentityOperation,
+  e: unknown,
+): IdentityOperationFailure {
+  return {
+    operation,
+    outcome: "failed",
+    error: e instanceof Error ? e : new Error(String(e)),
+  };
 }
 
 /**
@@ -214,23 +258,24 @@ export class SpeelIdentity {
   }
 
   /**
-   * Applies staged work in batches: operations are grouped by resource and phase-ordered
-   * first (see `#order`), every distinct reference is resolved once, and the wire-ready
-   * operations go to the provider `maxBatchSize` at a time. Chunks run sequentially and a
-   * batch executes in order, so the ordering guarantees are exactly the sequential ones —
-   * groups run in the order they were first touched, not every operation in staging order.
+   * Applies staged work: operations are grouped by resource and phase-ordered first (see
+   * `#order`), every distinct reference is resolved once, and the wire-ready operations go to
+   * the provider in one call. How many fit in a request is the provider's business; it applies
+   * them in order, so the ordering guarantees are exactly the sequential ones — groups run in
+   * the order they were first touched, not every operation in staging order.
    *
-   * The queue is emptied whether or not everything succeeded: SharePoint offers no transaction
-   * across securables, so a part-applied save is a real outcome, and re-running the whole batch
-   * on retry would repeat what already landed. A caller that wants the failures retried
-   * re-stages them from `IdentitySaveException.failures`. The exception is an abort, which is
-   * a cancellation rather than an outcome: everything that did not land goes back on the queue.
+   * The queue is emptied whether or not everything succeeded: no transaction spans securables,
+   * so a part-applied save is a real outcome, and re-running the whole batch on retry would
+   * repeat what already landed. A caller that wants the failures retried re-stages them from
+   * `IdentitySaveException.failures`, whose `outcome` says which may have applied. The
+   * exception is an abort, which is a cancellation rather than an outcome: everything that did
+   * not land goes back on the queue. A request lost along the way outranks the abort, because
+   * repeating an operation that may have applied is the caller's decision.
    */
   async saveChangesAsync(
     options: IIdentitySaveOptions = {},
   ): Promise<IdentitySaveResult> {
-    const maxBatchSize = Math.max(1, options.maxBatchSize ?? DEFAULT_MAX_BATCH);
-    const signal = options.signal;
+    const { signal } = options;
     if (signal?.aborted) throw new SaveAbortedException();
 
     const taken = this.#queue.takeAll();
@@ -254,39 +299,37 @@ export class SpeelIdentity {
           batchOp: await this.#toBatchOp(op, resolutions),
         });
       } catch (e) {
-        failures.push({
-          operation: op,
-          error: e instanceof Error ? e : new Error(String(e)),
-        });
+        failures.push(unresolved(op, e));
       }
     }
 
+    const results =
+      pending.length > 0
+        ? await this.#provider.executeBatchAsync(
+            pending.map((p) => p.batchOp),
+            signal ? { signal } : {},
+          )
+        : [];
+    const byToken = new Map(results.map((r) => [r.clientToken, r]));
     const appliedOps = new Set<IdentityOperation>();
-    for (let i = 0; i < pending.length; i += maxBatchSize) {
-      if (signal?.aborted) {
-        this.#queue.restore(taken.filter((op) => !appliedOps.has(op)));
-        throw new SaveAbortedException();
-      }
-      const chunk = pending.slice(i, i + maxBatchSize);
-      const results = await this.#provider.executeBatchAsync(
-        chunk.map((p) => p.batchOp),
-      );
-      const byToken = new Map(results.map((r) => [r.clientToken, r]));
-      for (const p of chunk) {
-        const result = byToken.get(p.batchOp.clientToken);
-        if (result?.kind === "success") {
-          appliedOps.add(p.operation);
-        } else {
-          failures.push({ operation: p.operation, error: resultError(result) });
-        }
-      }
+    for (const { operation, batchOp } of pending) {
+      const result = byToken.get(batchOp.clientToken);
+      if (result?.kind === "success") appliedOps.add(operation);
+      else failures.push(toFailure(operation, result));
     }
     const applied = appliedOps.size;
+    const lost = failures.some((f) => f.outcome === "unknown");
 
-    // The save has just changed what the cached permissions say; serving the old answers back is
-    // worse than the round trip to fetch them again.
-    if (applied > 0) this.authorization.clearCache();
+    // The save has changed what the cached permissions say, or may have; serving the old
+    // answers back is worse than the round trip to fetch them again.
+    if (applied > 0 || lost) this.authorization.clearCache();
 
+    // Work goes unsent for two reasons, a lost request or an abort, so without a loss it was
+    // the abort.
+    if (!lost && failures.some((f) => f.outcome === "notSent")) {
+      this.#queue.restore(taken.filter((op) => !appliedOps.has(op)));
+      throw new SaveAbortedException();
+    }
     if (failures.length > 0) throw new IdentitySaveException(applied, failures);
     return { applied };
   }
@@ -418,10 +461,7 @@ export class SpeelIdentity {
         const key = resourceKey(this.#resources.resolve(op.resource));
         entries.push({ op, group: groupIndex(key), phase: PHASE[op.op] ?? 0 });
       } catch (e) {
-        failures.push({
-          operation: op,
-          error: e instanceof Error ? e : new Error(String(e)),
-        });
+        failures.push(unresolved(op, e));
       }
     });
 

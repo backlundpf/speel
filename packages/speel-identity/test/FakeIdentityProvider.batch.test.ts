@@ -95,4 +95,30 @@ describe("FakeIdentityProvider.executeBatchAsync", () => {
     ]);
     expect((await p.getUserGroupsAsync(7)).map((g) => g.Id)).toEqual([3]);
   });
+
+  it("loses the chunk asked for, once, applying nothing from it on", async () => {
+    const p = new FakeIdentityProvider();
+    p.seedUser({ Id: 7, Title: "Ada", LoginName: "ada" });
+    for (const Id of [3, 4, 5]) p.seedGroup({ Id });
+    const ops = [3, 4, 5].map((groupId): IdentityBatchOperation => ({
+      kind: "addGroupMember",
+      groupId,
+      loginName: "ada",
+      clientToken: `t${groupId}`,
+    }));
+    p.chunkSize = 1;
+    p.loseChunk = 1;
+
+    expect(await p.executeBatchAsync(ops)).toEqual([
+      { kind: "success", clientToken: "t3" },
+      { kind: "unknown", clientToken: "t4", body: "The request was lost." },
+      { kind: "notSent", clientToken: "t5" },
+    ]);
+    expect(p.batches).toEqual([1, 1]); // the lost request was sent; the third was not
+    expect(p.calls).toEqual(["addGroupMember:3:ada"]);
+    expect((await p.getUserGroupsAsync(7)).map((g) => g.Id)).toEqual([3]);
+
+    const again = await p.executeBatchAsync(ops);
+    expect(again.map((r) => r.kind)).toEqual(Array<string>(3).fill("success"));
+  });
 });

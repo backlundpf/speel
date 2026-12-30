@@ -471,6 +471,130 @@ describe("applySecurables", () => {
   });
 });
 
+describe("applySecurables when operations do not land", () => {
+  it("reports a lost request as a connection failure, not a missing permission", async () => {
+    const { sp, ctx, ids, identity } = build();
+    ids.callerRoleOnBreak = "administrator";
+    ids.chunkSize = 2;
+    ids.loseChunk = 1;
+    const entities = [
+      await seededContract(sp, ctx, { assignments: [] }),
+      await seededContract(sp, ctx, { assignments: [] }),
+      await seededContract(sp, ctx, { assignments: [] }),
+    ];
+
+    const results = await applySecurables(
+      identity,
+      entities.map((resource) => ({
+        resource,
+        plan: planOperations(resource, wantAdaContribute, options),
+      })),
+    );
+
+    // Only the first landed whole, so only its caller's automatic role is revoked.
+    expect(results[0]).toEqual({ ok: true, applied: 3 });
+    expect(ids.calls.filter((c) => c.startsWith("removeRole"))).toEqual([
+      `removeRole:row:title:Contracts:${entities[0]!.Id}:${CALLER_ID}:${FULL_CONTROL_ID}`,
+    ]);
+
+    const [, lost, unsent] = results;
+    if (lost!.ok || unsent!.ok) throw new Error("expected both to fail");
+    expect(lost!.applied).toBe(0);
+    expect(lost!.failures.map((f) => f.outcome)).toEqual([
+      "unknown",
+      "unknown",
+    ]);
+    expect(lost!.message).toBe(
+      "0 of 2 operations applied. The connection failed: 2 may or may not have been applied.",
+    );
+    expect(unsent!.failures.map((f) => f.outcome)).toEqual([
+      "notSent",
+      "notSent",
+    ]);
+    expect(unsent!.message).toBe(
+      "0 of 2 operations applied. The connection failed: 2 were not sent.",
+    );
+    expect(identity.hasChanges).toBe(false);
+  });
+
+  it("counts what is uncertain and what was not sent separately", async () => {
+    const { sp, ctx, ids, identity } = build();
+    ids.chunkSize = 1;
+    ids.loseChunk = 1;
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const result = await applySecurable(identity, entity, [
+      { kind: "break" },
+      { kind: "grant", principal: ada, role: "Contribute" },
+      { kind: "grant", principal: ada, role: "Read" },
+    ]);
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.applied).toBe(1);
+    expect(result.failures[0]!.outcome).toBe("unknown");
+    expect(result.message).toBe(
+      "1 of 3 operations applied. The connection failed: 1 may or may not have been applied, and 1 was not sent.",
+    );
+  });
+
+  it("reports a loss in the save that revokes the caller's automatic role", async () => {
+    const { sp, ctx, ids, identity } = build();
+    ids.callerRoleOnBreak = "administrator";
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const execute = ids.executeBatchAsync.bind(ids);
+    vi.spyOn(ids, "executeBatchAsync").mockImplementationOnce(
+      async (ops, opts) => {
+        const results = await execute(ops, opts);
+        ids.loseChunk = 0; // the next save's only request
+        return results;
+      },
+    );
+
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute, options),
+    );
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.applied).toBe(2);
+    expect(result.failures).toHaveLength(1);
+    expect(result.failures[0]).toMatchObject({
+      outcome: "unknown",
+      operation: { op: "revoke" },
+    });
+    expect(result.message).not.toMatch(/permission/i);
+    expect(result.message).toMatch(/^2 of 3 operations applied\./);
+  });
+
+  it("suggests a missing permission when the platform refused an operation", async () => {
+    const { sp, ctx, ids, identity } = buildSharePointLike();
+    ids.failGrantsTo.add(ada.Id);
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute, options),
+    );
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.failures.map((f) => f.outcome)).toEqual(["failed"]);
+    expect(result.message).toContain("1 of 2 operations applied, 1 failed.");
+    expect(result.message).toContain("You may not have permission");
+    expect(result.message).not.toContain("connection");
+  });
+
+  it("does not blame permissions for a reference that did not resolve", async () => {
+    const { sp, ctx, identity } = build();
+    const entity = await seededContract(sp, ctx, {
+      unique: true,
+      assignments: [],
+    });
+    const result = await applySecurable(identity, entity, [
+      { kind: "grant", principal: ada, role: "No Such Role" },
+    ]);
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.failures.map((f) => f.outcome)).toEqual(["failed"]);
+    expect(result.message).toBe("0 of 1 operations applied, 1 failed.");
+  });
+});
+
 describe("applySecurables after a no-copy break (SharePoint adds the caller)", () => {
   const me = { Id: CALLER_ID, Title: "Test User", PrincipalType: 1 };
 
