@@ -41,19 +41,26 @@ export function redact(text: string, secrets: readonly Secret[]): string {
   );
 }
 
-/** Redacts whole lines, so a secret split between two chunks of output is still caught. */
+/** Colour codes. A test failure's diff puts them in the middle of the text it compares. */
+const COLOURS = /\u001b\[[\d;]*m/g;
+
+/**
+ * Redacts whole lines without their colours, so a secret split by a code, or between two chunks of
+ * output, is still caught.
+ */
 export function redactLines(secrets: readonly Secret[]): Transform {
   const decoder = new StringDecoder("utf8");
+  const clean = (text: string) => redact(text.replace(COLOURS, ""), secrets);
   let rest = "";
   return new Transform({
     transform(chunk: Buffer, _encoding, done) {
       const text = rest + decoder.write(chunk);
       const end = text.lastIndexOf("\n") + 1;
       rest = text.slice(end);
-      done(null, redact(text.slice(0, end), secrets));
+      done(null, clean(text.slice(0, end)));
     },
     flush(done) {
-      done(null, redact(rest + decoder.end(), secrets));
+      done(null, clean(rest + decoder.end()));
     },
   });
 }

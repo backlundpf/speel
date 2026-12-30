@@ -1,10 +1,45 @@
-import { expect, LANDING, test } from "../fixtures/session.ts";
+import { expect, test } from "../fixtures/live.ts";
 
-test("the account is signed in to the site", async ({ page, config }) => {
-  await page.goto(config.siteUrl + LANDING, { waitUntil: "domcontentloaded" });
-  const status = await page.evaluate(
-    async (url) => (await fetch(url, { cache: "no-store" })).status,
-    `${config.siteUrl}/_api/web/currentuser`,
+test("speel reads, writes and batches from inside a SharePoint page", async ({
+  live,
+  rest,
+  scratch,
+}) => {
+  const list = await scratch.list("smoke");
+  const batches: string[] = [];
+  live.on("request", (request) => {
+    if (/\/\$batch$/i.test(request.url())) batches.push(request.url());
+  });
+
+  const seen = await live.evaluate(async (title) => {
+    const { db, rows } = speelLive.connect(title);
+    for (const name of ["one", "two"]) {
+      rows.add(Object.assign(new speelLive.Row(), { Title: name }));
+    }
+    await db.saveChangesAsync();
+    return (await rows.toArrayAsync()).map((row) => row.Title);
+  }, list.title);
+
+  expect(seen).toEqual(["one", "two"]);
+  expect(batches).toHaveLength(1);
+  const stored = await rest.get<{ value: { Title: string }[] }>(
+    `web/lists/getByTitle('${list.title}')/items?$select=Title`,
   );
-  expect(status).toBe(200);
+  expect(stored.value.map((row) => row.Title)).toEqual(["one", "two"]);
+});
+
+test("the page refuses to change permissions on the web", async ({ live }) => {
+  // Blocked here as well, so that a broken guard fails this check instead of changing the site.
+  const escaped: string[] = [];
+  await live.route(/\/\$batch$/i, (route) => {
+    escaped.push(route.request().postData() ?? "");
+    return route.abort();
+  });
+  const result = await live.evaluate((title) => {
+    const { identity } = speelLive.connect(title);
+    identity.permissions.for(speelLive.pnpjs.web()).resetInheritance();
+    return speelLive.outcome(identity.saveChangesAsync());
+  }, "unused");
+  expect(result).toMatchObject({ ok: false, applied: 0 });
+  expect(escaped).toEqual([]);
 });

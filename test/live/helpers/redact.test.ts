@@ -60,4 +60,14 @@ describe("redactLines", () => {
     await ended;
     expect(out.join("")).toBe("typed <password>\nthen <user>");
   });
+
+  it("catches a secret with a colour code in the middle, and drops the code", async () => {
+    const stream = redactLines(secrets);
+    const out: string[] = [];
+    stream.on("data", (chunk: Buffer) => out.push(chunk.toString()));
+    const ended = new Promise((resolve) => stream.on("end", resolve));
+    stream.end("\u001b[31mp&ss \u001b[7mw0\u001b[27mrd\u001b[39m\n");
+    await ended;
+    expect(out.join("")).toBe("<password>\n");
+  });
 });
