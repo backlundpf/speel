@@ -1,6 +1,11 @@
 import type { BasePermissions } from "../Permissions/permissionTypes.js";
 import type { PermissionKind } from "../Permissions/PermissionKind.js";
 import type { ResolvedResource } from "../Permissions/resources.js";
+import type {
+  RoleDefinitionChanges,
+  RoleDefinitionCloneSpec,
+  RoleDefinitionSpec,
+} from "../Roles/roleDefinitions.js";
 
 /**
  * What SharePoint exposes and speel's storage provider does not.
@@ -73,37 +78,6 @@ export interface AssociatedGroupRecords {
   owners?: Record<string, unknown> | null;
   members?: Record<string, unknown> | null;
   visitors?: Record<string, unknown> | null;
-}
-
-/** A permission level to create: its name, its display extras, and what it permits. */
-export interface RoleDefinitionSpec {
-  name: string;
-  description?: string;
-  order?: number;
-  permissions: readonly PermissionKind[];
-}
-
-/** A level to create from another's mask, with the difference expressed in names. */
-export interface RoleDefinitionCloneSpec {
-  name: string;
-  description?: string;
-  order?: number;
-  add?: readonly PermissionKind[];
-  remove?: readonly PermissionKind[];
-}
-
-/**
- * What to change on a level. `permissions` replaces the whole set; `add`/`remove` adjust
- * what is there. Identity refuses a caller that passes both before the call is made — the
- * two have no combined meaning — so an implementation may treat them as exclusive.
- */
-export interface RoleDefinitionChanges {
-  name?: string;
-  description?: string;
-  order?: number;
-  permissions?: readonly PermissionKind[];
-  add?: readonly PermissionKind[];
-  remove?: readonly PermissionKind[];
 }
 
 export interface IIdentityProvider {

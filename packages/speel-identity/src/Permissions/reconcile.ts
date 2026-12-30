@@ -4,8 +4,8 @@ import { asRoleAssignments } from "./securableExpand.js";
 
 import type { IEntity } from "@speel/core";
 import type { Principal, SiteUser } from "@speel/core";
-import type { RoleAssignment } from "./PermissionManager.js";
-import type { ISecurable, RoleDefinition } from "./permissionTypes.js";
+import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
+import type { RoleDefinition } from "../Roles/roleDefinitions.js";
 import type { ResourceRef } from "./resources.js";
 import type { SpeelIdentity } from "../SpeelIdentity.js";
 import type { IdentityOperation } from "../Save/IdentityChangeQueue.js";

@@ -143,6 +143,22 @@ describe("PermissionManager", () => {
     expect(h.identity.hasChanges).toBe(false);
   });
 
+  it("reads assignments whose bindings arrive wrapped in { results }", async () => {
+    const h = ready();
+    h.ids.seedRoleAssignments({ kind: "list", list: "Contracts" }, [
+      {
+        Member: { Id: 7, Title: "Ada" },
+        RoleDefinitionBindings: { results: [{ Id: 1, Name: "Read" }] },
+      },
+    ]);
+
+    const found = await h.identity.permissions
+      .for(list("Contracts"))
+      .assignments();
+
+    expect(found.map((a) => [a.member.Id, a.roles])).toEqual([[7, ["Read"]]]);
+  });
+
   it("reports an assignment with no expanded member as an empty principal, not a crash", async () => {
     const h = ready();
     h.ids.seedRoleAssignments({ kind: "list", list: "Contracts" }, [

@@ -1,25 +1,15 @@
-import { toPrincipal } from "../Principals/mapPrincipal.js";
-import { materializeSPRoleAssignments } from "./securableExpand.js";
+import {
+  asRoleAssignments,
+  materializeSPRoleAssignments,
+} from "./securableExpand.js";
 
 import type { IEntity } from "@speel/core";
-import type { Principal } from "@speel/core";
 import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
-import type { ISecurable } from "./permissionTypes.js";
+import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
 import type { IdentityChangeQueue } from "../Save/IdentityChangeQueue.js";
 import type { PrincipalRef, RoleRef } from "../refs.js";
 import type { ResourceResolver } from "./ResourceResolver.js";
 import { item, type ResourceRef } from "./resources.js";
-
-/**
- * Who holds which roles on a resource. The member is a `Principal` because a role assignment
- * names either a user or a group and the caller must be able to tell which — `PrincipalType`
- * carries that (1 = user, 8 = SharePoint group).
- */
-export interface RoleAssignment {
-  member: Principal;
-  /** Role definition names — 'Full Control', 'Contribute'. */
-  roles: string[];
-}
 
 export interface BreakInheritanceOptions {
   /** Keep the assignments inherited from the parent as a starting point. Default true. */
@@ -84,16 +74,7 @@ export class ResourcePermissions {
     return this.provider
       .getRoleAssignmentsAsync(this.resolver.resolve(this.resource))
       .then((records) =>
-        records.map((rec) => ({
-          member: toPrincipal(
-            (rec.Member as Record<string, unknown> | undefined) ?? {},
-          ),
-          roles: Array.isArray(rec.RoleDefinitionBindings)
-            ? (rec.RoleDefinitionBindings as { Name?: unknown }[])
-                .map((b) => b.Name)
-                .filter((n): n is string => typeof n === "string")
-            : [],
-        })),
+        asRoleAssignments(materializeSPRoleAssignments(records)),
       );
   }
 

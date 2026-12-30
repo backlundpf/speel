@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { RoleUpdate } from "../src/Roles/RoleManager.js";
+import type { RoleDefinitionChanges } from "../src/index.js";
 import { build } from "./harness.js";
 
 const CONTRIBUTE = 1073741827;
@@ -156,7 +156,7 @@ describe("roles.update", () => {
       h.identity.roles.update(custom.Id, {
         permissions: ["manageWeb"],
         add: ["approveItems"],
-      } as unknown as RoleUpdate),
+      } as unknown as RoleDefinitionChanges),
     ).rejects.toThrow("not both");
   });
 

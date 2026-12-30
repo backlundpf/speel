@@ -1,21 +1,25 @@
-// SharePoint item-level permission data shapes — wire-accurate, PascalCase, exactly as
-// the REST expand hands them over. The library's own dialect (`RoleAssignment` with
-// `{ member, roles }`) lives in PermissionManager; `asRoleAssignments` bridges the two.
+// SharePoint item-level permission shapes. `SPRoleAssignment`, `BasePermissions` and
+// `ISecurable` are wire-accurate: PascalCase, exactly as the REST expand hands them over.
+// `RoleAssignment` is the library's own dialect; `asRoleAssignments` bridges the two.
 
 import type { Principal } from "@speel/core";
-
-/** A role definition ("Full Control", "Edit", "Read", …). */
-export interface RoleDefinition {
-  Id: number;
-  Name?: string;
-  Description?: string;
-  RoleTypeKind?: number;
-}
+import type { RoleDefinition } from "../Roles/roleDefinitions.js";
 
 /** One item-level role assignment as SharePoint reports it: a principal plus its bindings. */
 export interface SPRoleAssignment {
   Member: Principal;
   RoleDefinitionBindings: RoleDefinition[];
+}
+
+/**
+ * Who holds which roles on a resource. The member is a `Principal` because a role assignment
+ * names either a user or a group and the caller must be able to tell which — `PrincipalType`
+ * carries that (1 = user, 8 = SharePoint group).
+ */
+export interface RoleAssignment {
+  member: Principal;
+  /** Role definition names — 'Full Control', 'Contribute'. */
+  roles: string[];
 }
 
 /** SharePoint 64-bit permission mask, split into two 32-bit halves. */

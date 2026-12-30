@@ -27,23 +27,25 @@ export {
 
 // Roles
 export { RoleManager } from "./Roles/RoleManager.js";
-export type { RoleUpdate } from "./Roles/RoleManager.js";
 export { RoleDefinitionSet } from "./Roles/RoleDefinitionSet.js";
+export type {
+  RoleDefinition,
+  RoleDefinitionChanges,
+  RoleDefinitionCloneSpec,
+  RoleDefinitionSpec,
+} from "./Roles/roleDefinitions.js";
 
 // Permissions
 export {
   PermissionManager,
   ResourcePermissions,
 } from "./Permissions/PermissionManager.js";
-export type {
-  BreakInheritanceOptions,
-  RoleAssignment,
-} from "./Permissions/PermissionManager.js";
+export type { BreakInheritanceOptions } from "./Permissions/PermissionManager.js";
 export type { PermissionKind } from "./Permissions/PermissionKind.js";
 export type {
   BasePermissions,
   ISecurable,
-  RoleDefinition,
+  RoleAssignment,
   SPRoleAssignment,
 } from "./Permissions/permissionTypes.js";
 export {
@@ -113,7 +115,4 @@ export type {
   IIdentityProvider,
   IdentityBatchOperation,
   IdentityBatchResult,
-  RoleDefinitionChanges,
-  RoleDefinitionCloneSpec,
-  RoleDefinitionSpec,
 } from "./providers/IIdentityProvider.js";
