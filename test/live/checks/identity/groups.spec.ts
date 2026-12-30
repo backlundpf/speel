@@ -28,6 +28,8 @@ test("associated() gives the web's three groups", async ({ live, rest }) => {
   );
 });
 
+// Fails until https://github.com/backlundpf/speel/issues/172 is fixed: SharePoint answers 200 to the
+// change of owner and makes none.
 test("a group can be created with another group as its owner", async ({
   live,
   rest,
