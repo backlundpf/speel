@@ -24,7 +24,8 @@ function registerGadget(mb: ModelBuilder): void {
   });
 }
 
-const FANCY = { kind: "provider", key: "fancy" } as const;
+// A key the fake serves in an expand; the seam itself is indifferent to which.
+const FANCY = { kind: "provider", key: "roleAssignments" } as const;
 
 /** A synthetic handler: the source the provider answers from, and its own materializer. */
 function fancyExpand() {

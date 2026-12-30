@@ -223,6 +223,32 @@ const PRINCIPAL_SOURCE_KEYS: readonly PrincipalSourceKey[] = [
 ];
 
 /**
+ * The provider keys an expand may name: a person column's target, and the role assignments
+ * `@speel/identity` expands. Any other is refused, as the contract asks: ignoring a misspelled
+ * key would read as a row with nothing there.
+ */
+const EXPAND_SOURCE_KEYS: readonly string[] = [
+  ...PRINCIPAL_SOURCE_KEYS,
+  "roleAssignments",
+];
+
+function assertExpandSources(
+  expand: readonly IExpandClause[] | undefined,
+): void {
+  for (const { source } of expand ?? []) {
+    if (
+      source?.kind === "provider" &&
+      !EXPAND_SOURCE_KEYS.includes(source.key)
+    ) {
+      throw new Error(
+        `FakeStorageProvider: unknown provider source '${source.key}' in an expand. ` +
+          `An expand can use: ${EXPAND_SOURCE_KEYS.join(", ")}.`,
+      );
+    }
+  }
+}
+
+/**
  * A value of a person field that names a principal — null/undefined and non-numeric
  * values name none. The same rule as @speel/pnpjs's `principalIdOf`: a `null` clear
  * is not "principal 0".
@@ -1024,6 +1050,7 @@ export class FakeStorageProvider
         return p ? this.projectPrincipal(key, p, fields) : null;
       });
     }
+    assertExpandSources(opts?.expand);
     const m = this.store(source);
     return ids.map((id) => {
       const item = m.get(id);
@@ -1053,6 +1080,7 @@ export class FakeStorageProvider
     if (source.kind === "provider") {
       return this.principalsPaged(source, fields, pageSize, cursor, options);
     }
+    assertExpandSources(options?.expand);
     let all = Array.from(this.store(source).values()).sort(
       (a, b) => (a.ID as number) - (b.ID as number),
     );
@@ -1142,6 +1170,7 @@ export class FakeStorageProvider
     deletedIds: number[];
     newToken: string;
   }> {
+    assertExpandSources(expand);
     const k = listKey(list);
     const sinceSeq = token === "" ? -1 : Number(token);
     const store = this.store(list);

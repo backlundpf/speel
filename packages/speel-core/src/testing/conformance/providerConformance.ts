@@ -6,6 +6,7 @@ import type {
   IProviderSource,
   IWriteField,
   IBatchOperationResult,
+  IExpandClause,
   IGetItemsOptions,
 } from "../../providers/ISharePointProvider.js";
 import type { Property } from "../../Metadata/Property.js";
@@ -1411,6 +1412,47 @@ export function providerConformanceCases(
             fn,
             undefined,
             `${what} on an unknown key`,
+          );
+          assertTrue(
+            err.message.includes("nope"),
+            `${what}: error does not name the key: ${err.message}`,
+          );
+        }
+      },
+    },
+    {
+      name: "an expand sourced from an unknown provider key rejects loudly, naming the key",
+      async run() {
+        // Ignored, the expand would read as "nothing there": an answer nobody gave.
+        const expand: readonly IExpandClause[] = [
+          {
+            navColumn: "Nope",
+            selectFields: [],
+            source: { kind: "provider", key: "nope" },
+          },
+        ];
+        for (const [what, fn] of [
+          [
+            "paged",
+            () =>
+              h.provider.getItemsPagedAsync(h.list, ["Id"], 10, undefined, {
+                expand,
+              }),
+          ],
+          [
+            "by-id",
+            () => h.provider.getItemByIdAsync(h.list, 1, ["Id"], { expand }),
+          ],
+          [
+            "by-ids",
+            () =>
+              h.provider.getItemsByIdsAsync(h.list, [1], ["Id"], { expand }),
+          ],
+        ] as const) {
+          const err = await assertRejects(
+            fn,
+            undefined,
+            `${what} expanding from an unknown key`,
           );
           assertTrue(
             err.message.includes("nope"),
