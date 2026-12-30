@@ -52,6 +52,7 @@ export function resourceKey(resource: ResolvedResource): string {
     case "source":
       return sourceKey(resource.source);
     case "row":
-      return `${sourceKey(resource.source)}:${resource.id}`;
+      // Prefixed, because a title can itself end in a colon and a number.
+      return `row:${sourceKey(resource.source)}:${resource.id}`;
   }
 }

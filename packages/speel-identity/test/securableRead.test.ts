@@ -101,8 +101,8 @@ describe("permissions.for(resource).securable()", () => {
     expect(diffSecurable(after, desired, options).status).toBe("matches");
     expect(planOperations(after, desired, options)).toEqual([]);
     expect(ids.reads.filter((r) => r.startsWith("securable:"))).toEqual([
-      "securable:title:Tasks:12",
-      "securable:title:Tasks:12",
+      "securable:row:title:Tasks:12",
+      "securable:row:title:Tasks:12",
     ]);
   });
 

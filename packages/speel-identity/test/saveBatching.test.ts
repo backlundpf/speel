@@ -71,7 +71,7 @@ describe("saveChangesAsync batching", () => {
     expect(principalReads).toBe(1);
     expect(h.ids.calls).toEqual(
       [1, 2, 3, 4, 5].map(
-        (i) => `addRole:title:Contracts:${i}:7:${CONTRIBUTE}`,
+        (i) => `addRole:row:title:Contracts:${i}:7:${CONTRIBUTE}`,
       ),
     );
   });

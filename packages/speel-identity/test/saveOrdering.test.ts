@@ -97,8 +97,8 @@ describe("save ordering", () => {
 
     // Item 5's break must NOT be hoisted ahead of item 4's grant: different resources.
     expect(h.ids.calls).toEqual([
-      `addRole:title:Contracts:4:7:${CONTRIBUTE}`,
-      "breakInheritance:title:Contracts:5:true:false",
+      `addRole:row:title:Contracts:4:7:${CONTRIBUTE}`,
+      "breakInheritance:row:title:Contracts:5:true:false",
     ]);
   });
 

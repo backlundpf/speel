@@ -50,7 +50,9 @@ describe("permissions.for(entity)", () => {
     identity.permissions.for(contract).grant(7, CONTRIBUTE);
     await identity.saveChangesAsync();
 
-    expect(ids.calls).toEqual([`addRole:title:Contracts:4:7:${CONTRIBUTE}`]);
+    expect(ids.calls).toEqual([
+      `addRole:row:title:Contracts:4:7:${CONTRIBUTE}`,
+    ]);
   });
 
   it("accepts an entity type and applies against its list", async () => {

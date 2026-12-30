@@ -3,6 +3,7 @@ import {
   row,
   type AuthorizationService,
   type PermissionManager,
+  type UserRef,
 } from "../src/index.js";
 
 // A row that has not loaded must not be answered as if the root were asked about, so leaving
@@ -17,6 +18,7 @@ declare const auth: AuthorizationService;
 declare const permissions: PermissionManager;
 declare const contract: Contract;
 declare const maybe: Contract | undefined;
+declare const maybeUser: UserRef | undefined;
 
 void auth.hasPermission("read");
 void auth.effectivePermissions();
@@ -29,6 +31,10 @@ void auth.hasPermission("update", root());
 void auth.hasPermission("update", contract, "ada");
 void auth.effectivePermissions(contract);
 void auth.authorize("Publish", contract, "ada");
+// An undefined user is the current user, which is who a caller without one means.
+void auth.hasPermission("update", contract, maybeUser);
+void auth.effectivePermissions(contract, maybeUser);
+void auth.authorize("Publish", contract, maybeUser);
 void permissions.for(Contract);
 void permissions.for(contract);
 

@@ -92,6 +92,32 @@ describe("AuthorizationService", () => {
     expect(await auth.hasPermission("update", Contract)).toBe(false);
   });
 
+  it("does not share an answer between a row and a source titled like its key", async () => {
+    const { identity, ids } = build();
+    ids.seedPermissions(rowIn("Contracts", 4), ["update"]);
+    ids.seedPermissions(source("Contracts:4"), ["read"]);
+    const auth = identity.authorization;
+    expect(await auth.hasPermission("update", row(Contract, 4))).toBe(true);
+    expect(await auth.hasPermission("update", source("Contracts:4"))).toBe(
+      false,
+    );
+    expect(ids.reads).toHaveLength(2);
+  });
+
+  it("takes an undefined user to mean the current one", async () => {
+    const { identity, ids } = build({
+      Publish: (p) => p.requirePermission("create"),
+    });
+    ids.seedPermissions(CONTRACTS, ["create"]);
+    const auth = identity.authorization;
+    expect(await auth.hasPermission("create", CONTRACTS, undefined)).toBe(true);
+    expect(await auth.authorize("Publish", CONTRACTS, undefined)).toBe(true);
+    expect(
+      (await auth.effectivePermissions(CONTRACTS, undefined)).has("create"),
+    ).toBe(true);
+    expect(ids.reads).toEqual(["title:Contracts|"]);
+  });
+
   it("refuses an explicit undefined resource instead of answering for the root", async () => {
     const { identity, ids } = build({
       Publish: (p) => p.requirePermission("update"),

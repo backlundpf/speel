@@ -20,7 +20,7 @@ import {
  * not. It is passed on, and the resolver refuses it.
  */
 function askedAbout(
-  on: [] | [resource: ResourceRef, user?: UserRef],
+  on: [] | [resource: ResourceRef, user?: UserRef | undefined],
   fallback: ResourceRef,
 ): readonly [resource: ResourceRef, user: UserRef | undefined] {
   return on.length === 0 ? [fallback, undefined] : [on[0], on[1]];
@@ -47,30 +47,16 @@ export class AuthorizationService {
   /** Omit the resource to ask about the root, and the user to ask about the current one. */
   async hasPermission(
     kind: PermissionKind,
-    ...on: [] | [resource: ResourceRef, user?: UserRef]
+    ...on: [] | [resource: ResourceRef, user?: UserRef | undefined]
   ): Promise<boolean> {
-    return this.#allows(kind, ...askedAbout(on, root()));
+    return (await this.effectivePermissions(...on)).has(kind);
   }
 
   /** The whole set, for surfaces that display capability rather than branch on one name. */
   async effectivePermissions(
-    ...on: [] | [resource: ResourceRef, user?: UserRef]
+    ...on: [] | [resource: ResourceRef, user?: UserRef | undefined]
   ): Promise<ReadonlySet<PermissionKind>> {
-    return this.#permissionsOn(...askedAbout(on, root()));
-  }
-
-  async #allows(
-    kind: PermissionKind,
-    resource: ResourceRef,
-    user: UserRef | undefined,
-  ): Promise<boolean> {
-    return (await this.#permissionsOn(resource, user)).has(kind);
-  }
-
-  async #permissionsOn(
-    resource: ResourceRef,
-    user: UserRef | undefined,
-  ): Promise<ReadonlySet<PermissionKind>> {
+    const [resource, user] = askedAbout(on, root());
     const resolved = this.resources.resolve(resource);
     const login =
       user === undefined ? undefined : await this.principals.userLogin(user);
@@ -98,7 +84,7 @@ export class AuthorizationService {
    */
   async authorize(
     name: string,
-    ...on: [] | [resource: ResourceRef, user?: UserRef]
+    ...on: [] | [resource: ResourceRef, user?: UserRef | undefined]
   ): Promise<boolean> {
     const policy = this.policies.get(name);
     if (policy === undefined) {
@@ -112,14 +98,14 @@ export class AuthorizationService {
     const ctx: PolicyContext = {
       user,
       resource: this.resources.resolve(resource),
-      hasPermission: (kind) => this.#allows(kind, resource, user),
+      hasPermission: (kind) => this.hasPermission(kind, resource, user),
       isMember: (group) => this.groups.isMember(group, user),
     };
 
     for (const requirement of policy.requirements) {
       const met =
         requirement.kind === "permission"
-          ? await this.#allows(requirement.permission, resource, user)
+          ? await this.hasPermission(requirement.permission, resource, user)
           : requirement.kind === "group"
             ? await this.groups.isMember(requirement.group, user)
             : await requirement.predicate(ctx);

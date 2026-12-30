@@ -10,7 +10,7 @@ describe("resource descriptors", () => {
   it("keys the three scopes, a source by core's own source key", () => {
     expect(resourceKey(root())).toBe("root");
     expect(resourceKey(source("Contracts"))).toBe("title:Contracts");
-    expect(resourceKey(rowIn("Contracts", 4))).toBe("title:Contracts:4");
+    expect(resourceKey(rowIn("Contracts", 4))).toBe("row:title:Contracts:4");
     expect(
       resourceKey({ kind: "source", source: { kind: "id", value: "a-guid" } }),
     ).toBe("id:a-guid");
@@ -21,6 +21,13 @@ describe("resource descriptors", () => {
     // one row's inheritance break before the other's grants.
     expect(resourceKey(rowIn("Contracts", 4))).not.toBe(
       resourceKey(rowIn("Contracts", 5)),
+    );
+  });
+
+  it("distinguishes a row from a source whose title ends in the row's id", () => {
+    // Sharing a key would answer for one with the other's cached permissions.
+    expect(resourceKey(rowIn("Contracts", 4))).not.toBe(
+      resourceKey(source("Contracts:4")),
     );
   });
 
