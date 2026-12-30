@@ -6,6 +6,7 @@ import {
   initSpeelIdentity,
   root,
   row,
+  type PermissionKind,
   type ResolvedResource,
   type ResourceRef,
 } from "@speel/identity";
@@ -352,6 +353,55 @@ describe("a resource that is still loading", () => {
     await view.settles(granted);
     expect(view.change(site(2))).toBe(unknown);
     await view.settles(denied);
+  });
+
+  it("asks again when a new entity gets its id", async () => {
+    const { ctx, identity } = setup((p) =>
+      p.seedPermissions(rowOf("Things", 1), ["update"]),
+    );
+    const unsaved = new Thing();
+    const view = probe(identity, ctx, useUpdate, unsaved);
+    await view.settles(denied);
+    // What a save does: the same object, now naming a row.
+    unsaved.Id = 1;
+    expect(view.change(unsaved)).toBe(unknown);
+    await view.settles(granted);
+  });
+
+  it("treats null like undefined, for a caller the types do not reach", async () => {
+    const { ctx, identity, ids } = setup((p) =>
+      p.seedPermissions(root(), ["update"]),
+    );
+    function useBoth(on: ResourceRef | undefined) {
+      const permission = usePermission("update", on);
+      const policy = useAuthorized("Publish", on);
+      return {
+        allowed: permission.allowed || policy.allowed,
+        ready: permission.ready || policy.ready,
+      };
+    }
+    const view = probe(identity, ctx, useBoth, null as never);
+    await flush();
+    expect(new Set(view.renders)).toEqual(new Set([unknown]));
+    expect(ids.reads).toEqual([]);
+  });
+
+  it("ignores an earlier question's answer that arrives late", async () => {
+    const { ctx, identity, ids } = setup();
+    const pending: ((granted: ReadonlySet<PermissionKind>) => void)[] = [];
+    ids.getEffectivePermissionsAsync = () =>
+      new Promise((resolve) => pending.push(resolve));
+    const view = probe(identity, ctx, useUpdate, row(Thing, 1));
+    await flush();
+    view.change(row(Thing, 2));
+    await flush();
+    expect(pending).toHaveLength(2);
+
+    await act(async () => pending[1]!(new Set<PermissionKind>(["update"])));
+    await view.settles(granted);
+    await act(async () => pending[0]!(new Set()));
+    await flush();
+    expect(view.renders.at(-1)).toBe(granted);
   });
 
   it("answers for the root when no resource is named", async () => {

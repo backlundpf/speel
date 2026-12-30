@@ -1,5 +1,10 @@
 import { useContext, useEffect, useMemo, useState } from "react";
-import { sourceKey, type EntityCtor, type IListHandle } from "@speel/core";
+import {
+  sourceKey,
+  type EntityCtor,
+  type IEntity,
+  type IListHandle,
+} from "@speel/core";
 import type {
   PermissionKind,
   ResourceRef,
@@ -89,15 +94,17 @@ function useAsyncDecision(
  *
  * `row(Contract, 7)` builds a fresh object every render, which is exactly how a caller would
  * naturally write it — and a raw object in a dependency array would re-run the effect forever.
- * Descriptors compare by value; an entity or an entity type compares by its own reference,
- * which is stable for as long as it is the same tracked entity.
+ * Descriptors compare by value and an entity type by its own reference. An entity compares by
+ * reference and Id: a save gives a new one its Id in place, and that is a new question.
  */
 function resourceDeps(
   on: [] | [resource: ResourceRef | undefined],
 ): readonly [unknown, unknown, unknown] {
-  const [resource] = on;
+  // A caller the types do not reach may hand over null for a row still loading.
+  const resource = on[0] ?? undefined;
   // The prototype check is what keeps an entity with a `kind` column from passing for a
-  // descriptor.
+  // descriptor. Identity's `isDescriptor` (ResourceResolver) draws the same line; keep the two
+  // in step.
   if (
     resource !== undefined &&
     Object.getPrototypeOf(resource) === Object.prototype
@@ -116,7 +123,9 @@ function resourceDeps(
     }
   }
   // Naming no resource asks about the root; naming one that is still undefined asks nothing.
-  return [resource, on.length, undefined];
+  const id =
+    typeof resource === "object" ? (resource as IEntity).Id : undefined;
+  return [resource, on.length, id];
 }
 
 /**
@@ -129,7 +138,7 @@ export function useAuthorized(
   ...on: [] | [resource: ResourceRef | undefined]
 ): { allowed: boolean; ready: boolean } {
   const identity = useIdentity();
-  const [resource] = on;
+  const resource = on[0] ?? undefined;
   let decide: (() => Promise<boolean>) | undefined;
   if (identity && on.length === 0) {
     decide = () => identity.authorization.authorize(policy);
@@ -149,7 +158,7 @@ export function usePermission(
   ...on: [] | [resource: ResourceRef | undefined]
 ): { allowed: boolean; ready: boolean } {
   const identity = useIdentity();
-  const [resource] = on;
+  const resource = on[0] ?? undefined;
   let decide: (() => Promise<boolean>) | undefined;
   if (identity && on.length === 0) {
     decide = () => identity.authorization.hasPermission(kind);

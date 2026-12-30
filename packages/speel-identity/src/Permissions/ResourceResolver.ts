@@ -10,7 +10,8 @@ type ResourceDescriptor = Extract<ResourceRef, { kind: string }>;
 
 /**
  * Descriptors are plain objects; entities are instances of their class. The prototype has to
- * be checked, because an entity may well have a `kind` column of its own.
+ * be checked, because an entity may well have a `kind` column of its own. The permission hooks
+ * in @speel/react (`resourceDeps`, useIdentity) draw the same line; keep the two in step.
  */
 function isDescriptor(ref: ResourceRef): ref is ResourceDescriptor {
   if (Object.getPrototypeOf(ref) !== Object.prototype) return false;
