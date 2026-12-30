@@ -102,8 +102,10 @@ group whose membership is hidden answers 403 alone and yields no rows, never fai
 others. By-id reads on every principal key are chunked `Id eq … or …` filters sized by the
 query-string budget, not one request per id.
 
-An unknown key throws, naming the keys served. The same principal reads
-identically from every key that carries it — the conformance suite pins that.
+An unknown key throws, naming the keys served. A fifth, `roleAssignments`, answers an expand and
+never a query: it is what `@speel/identity`'s `.expand((x) => x.RoleAssignments)` names.
+
+The same principal reads identically from every key that carries it — the conformance suite pins that.
 The Carries column lists what is translated or refused; any other endpoint column
 (`IsSiteAdmin`, `UserPrincipalName`, …) passes through untranslated — the endpoint
 decides whether it exists, which is what lets a `SiteUser` subclass declare one.
@@ -199,8 +201,7 @@ rest of the batch is sent. A `null` value names no principal and is never resolv
 Nothing creates a principal through a provider source. `SharePointIdentityProvider`
 implements `IIdentityProvider.ensureUserAsync(loginName)` over `web.ensureUser`,
 returning the site-user row in model spelling; `identity.users.ensure` is its
-surface. `useSharePointIdentity(context)` wires it up — see `@speel/identity`'s
-[identity page](../../speel-identity/docs/identity.md).
+surface. `useSharePointIdentity(context)` wires it up — see [identity.md](identity.md).
 
 ## Boundaries & gotchas
 

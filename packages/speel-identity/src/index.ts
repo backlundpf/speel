@@ -1,87 +1,114 @@
 import "./augmentation.js";
 
-export type {
-  IIdentityProvider,
-  AssociatedGroupRecords,
-  IdentityBatchOperation,
-  IdentityBatchResult,
-  RoleDefinitionSpec,
-  RoleDefinitionCloneSpec,
-  RoleDefinitionChanges,
-} from "./IIdentityProvider.js";
-export type {
-  BasePermissions,
-  ISecurable,
-  RoleDefinition,
-  SPRoleAssignment,
-} from "./permissionTypes.js";
-export {
-  asRoleAssignments,
-  materializeSPRoleAssignments,
-  SECURABLE_EXPAND,
-  securableExpand,
-} from "./securableExpand.js";
-export {
-  applySecurable,
-  applySecurables,
-  diffSecurable,
-  planOperations,
-  SYSTEM_ROLES,
-} from "./reconcile.js";
-export type {
-  ApplyResult,
-  DesiredPermissions,
-  PlannedOperation,
-  SecurableDifference,
-  SecurablePlan,
-  SecurableReport,
-} from "./reconcile.js";
-export { RoleDefinitionSet } from "./RoleDefinitionSet.js";
-// The principal shapes are core's canonical entities; identity declares the sets over them.
-export { Principal, SiteUser, SiteGroup, SiteGroupMember } from "@speel/core";
-export { toPrincipal, toSiteGroup, toSiteUser } from "./mapPrincipal.js";
-export type { GroupRef, UserRef } from "./refs.js";
 export { initSpeelIdentity } from "./initSpeelIdentity.js";
 export { SpeelIdentity } from "./SpeelIdentity.js";
 export type { IIdentitySaveOptions } from "./SpeelIdentity.js";
 export { IdentityOptionsBuilder } from "./IdentityOptionsBuilder.js";
 export type { IIdentityOptions } from "./IdentityOptionsBuilder.js";
-export { UserManager } from "./UserManager.js";
-export { GroupManager } from "./GroupManager.js";
-export type { GroupMembership, AssociatedGroups } from "./GroupManager.js";
-export { PrincipalResolver } from "./PrincipalResolver.js";
-export { RoleManager } from "./RoleManager.js";
-export type { RoleUpdate } from "./RoleManager.js";
-export { IdentityChangeQueue } from "./IdentityChangeQueue.js";
-export type { IdentityOperation } from "./IdentityChangeQueue.js";
+export { IdentityDbContext } from "./IdentityDbContext.js";
 export { GroupOwnerNotSetException, IdentitySaveException } from "./errors.js";
 export type { IdentityOperationFailure, IdentitySaveResult } from "./errors.js";
-export type { PermissionKind } from "./PermissionKind.js";
-export { item, itemIn, list, resourceKey, web } from "./resources.js";
-export type { ResolvedResource, ResourceRef } from "./resources.js";
-export { ResourceResolver } from "./ResourceResolver.js";
-export { PermissionManager, ResourcePermissions } from "./PermissionManager.js";
+export type { GroupRef, PrincipalRef, RoleRef, UserRef } from "./refs.js";
+
+// Principals. The shapes are core's canonical entities; identity declares the sets over them.
+export { Principal, SiteUser, SiteGroup, SiteGroupMember } from "@speel/core";
+export { UserManager } from "./Principals/UserManager.js";
+export { GroupManager } from "./Principals/GroupManager.js";
 export type {
-  BreakInheritanceOptions,
+  AssociatedGroups,
+  GroupMembership,
+} from "./Principals/GroupManager.js";
+export { PrincipalResolver } from "./Principals/PrincipalResolver.js";
+export {
+  toPrincipal,
+  toSiteGroup,
+  toSiteUser,
+} from "./Principals/mapPrincipal.js";
+
+// Roles
+export { RoleManager } from "./Roles/RoleManager.js";
+export { RoleDefinitionSet } from "./Roles/RoleDefinitionSet.js";
+export type {
+  RoleDefinition,
+  RoleDefinitionChanges,
+  RoleDefinitionCloneSpec,
+  RoleDefinitionSpec,
+  RoleKind,
+  RoleKindNames,
+} from "./Roles/roleDefinitions.js";
+
+// Permissions
+export {
+  PermissionManager,
+  ResourcePermissions,
+} from "./Permissions/PermissionManager.js";
+export type { BreakInheritanceOptions } from "./Permissions/PermissionManager.js";
+export type {
+  PermissionKind,
+  PermissionNames,
+} from "./Permissions/PermissionKind.js";
+export type {
+  ISecurable,
   RoleAssignment,
-} from "./PermissionManager.js";
-export type { PrincipalRef, RoleRef } from "./refs.js";
-export { isResourceOperation } from "./IdentityChangeQueue.js";
-export type { ResourceOperation } from "./IdentityChangeQueue.js";
-export { AuthorizationService } from "./AuthorizationService.js";
-export { PolicyBuilder } from "./PolicyBuilder.js";
+} from "./Permissions/permissionTypes.js";
+export { resourceKey, root, row } from "./Permissions/resources.js";
+export type { ResolvedResource, ResourceRef } from "./Permissions/resources.js";
+export { ResourceResolver } from "./Permissions/ResourceResolver.js";
+export {
+  SECURABLE_EXPAND,
+  securableExpand,
+} from "./Permissions/securableExpand.js";
+export {
+  applySecurable,
+  applySecurables,
+  diffSecurable,
+  planOperations,
+} from "./Permissions/reconcile.js";
+export type {
+  ApplyResult,
+  DesiredPermissions,
+  DiffOptions,
+  PlannedOperation,
+  SecurableDifference,
+  SecurablePlan,
+  SecurableReport,
+} from "./Permissions/reconcile.js";
+
+// Authorization
+export { AuthorizationService } from "./Authorization/AuthorizationService.js";
+export { PolicyBuilder } from "./Authorization/PolicyBuilder.js";
 export type {
   Policy,
   PolicyContext,
   PolicyRequirement,
-} from "./PolicyBuilder.js";
-export { UserSetting, USER_SETTINGS_LIST } from "./UserSetting.js";
+} from "./Authorization/PolicyBuilder.js";
+
+// Staged changes
+export {
+  IdentityChangeQueue,
+  isResourceOperation,
+} from "./Save/IdentityChangeQueue.js";
+export type {
+  IdentityOperation,
+  ResourceOperation,
+} from "./Save/IdentityChangeQueue.js";
+
+// User settings
+export { UserSetting, USER_SETTINGS_LIST } from "./Settings/UserSetting.js";
 export {
   createLocalUserSettingsStore,
   createEntityUserSettingsStore,
-} from "./userSettingsStore.js";
+} from "./Settings/userSettingsStore.js";
 export type {
-  UserSettingsStore,
   EntityUserSettingsStoreOptions,
-} from "./userSettingsStore.js";
-export { IdentityDbContext } from "./IdentityDbContext.js";
+  UserSettingsStore,
+} from "./Settings/userSettingsStore.js";
+
+// Provider seam
+export type {
+  AssociatedGroupNames,
+  AssociatedGroupRecords,
+  IIdentityProvider,
+  IdentityBatchOperation,
+  IdentityBatchResult,
+} from "./providers/IIdentityProvider.js";

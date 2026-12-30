@@ -114,8 +114,11 @@ inline `$expand` of such a navigation carries the target's source on `IExpandCla
 the implementation knows it is projecting a person column and answers what the wire can
 (`@speel/pnpjs`: `Id`, `Title`, `LoginName`, `Email`) rather than failing the query. Core's
 canonical `Principal`/`SiteUser`/`SiteGroup` are declared against `principals`, `siteUsers` and
-`siteGroups` — the keys `@speel/pnpjs` serves — and `SpeelEntity`'s `Author`/`Editor` navigate to
-`SiteUser`, so their `.include()` is an `itemsByIds` read on `siteUsers`. Core knows nothing else
+`siteGroups` — keys `@speel/pnpjs` serves — and `SpeelEntity`'s `Author`/`Editor` navigate to
+`SiteUser`, so their `.include()` is an `itemsByIds` read on `siteUsers`. An expand
+registered with `ModelBuilder.addSpecialExpand` names a source of its own on the same member:
+the implementation reads whatever that takes and puts the answer in the record under
+`navColumn`. `@speel/identity`'s `roleAssignments` is one. Core knows nothing else
 about what a key means: a provider source cannot be provisioned or cached, and the entity API
 never inserts into it. Four rules bind every implementation — the conformance suite pins the
 first three, the type pins the fourth:
@@ -189,7 +192,7 @@ exactly as `@speel/pnpjs` would — and through a person navigation's `.include(
 
 **The conformance suite** is how two implementations of one contract stay in agreement, and it
 is the reason provider logic no longer creeps into core to get tested. `@speel/core/testing`
-exports `providerConformanceCases(harness)`, which returns 27 named cases — each an
+exports `providerConformanceCases(harness)`, which returns 37 named cases — each an
 `IConformanceCase` with a name and a `run()` — with no test-framework dependency, so one runner
 drives them under vitest and another inside a browser page. The `IProviderConformanceHarness`
 supplies a provider implementing all three interfaces (the suite exercises them all) and what
@@ -200,8 +203,8 @@ cases cover the four rules, both insert paths, cold and warm principal resolutio
 principal failing its own operation, a small-page drain of `siteGroups`, typed upload metadata,
 and the typed boundary itself (a `Date`, a boolean and arrays round-tripped; a typed update with
 a `null` clear; a multi-value clear). `FakeStorageProvider` passes in core's unit suite;
-`SharePointProvider` passes live, run from an SPFx page against a SharePoint site (36/36 on
-2026-12-15). Do both.
+`SharePointProvider` passes live, inside a SharePoint page (37/37 on 2026-12-30), as part of the
+repo's own check: `npm run test:live`, described in `test/live/README.md`. Do both.
 
 ## Boundaries & gotchas
 
@@ -229,11 +232,8 @@ accepts the result, and core refuses the operations the missing ones would have 
 you hand to core are core's: return fresh objects, never rows a cache of your own still holds.
 `SpeelEntity.Author`/`Editor` and `SpeelDocument.CheckedOutBy` are typed `SiteUser` (core's
 class); the interface they used to be typed as and the principals source-key constant are gone;
-a navigation re-declared by name now replaces the inherited one instead of throwing. Earlier
-rounds (pre-publish, no shims): writes are typed `insert`/`update`/`delete` operations carrying
-`IWriteField`s, reads take `properties` and an `ISourceHandle`, and the principal methods left
-the contract for provider sources and `IIdentityProvider`. Callers through the entity API see
-none of this.
+a navigation re-declared by name now replaces the inherited one instead of throwing. Callers
+through the entity API see none of this.
 
 **Caches written before typed values are dropped.** `IndexedDbCacheProvider` opens its database
 at version 2 and deletes stores written by earlier versions on upgrade — they hold wire-shaped

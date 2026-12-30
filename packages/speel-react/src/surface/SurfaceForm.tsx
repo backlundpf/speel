@@ -33,6 +33,7 @@ export function SurfaceForm<T extends IEntity>(
   props: SurfaceFormProps<T>,
 ): JSX.Element {
   const [mode, setRawMode] = useState<FormMode>(props.mode ?? "edit");
+  const [openedInEdit] = useState(() => (props.mode ?? "edit") === "edit");
   const canEdit = resolveAllowEdit(props.allowEdit, props.entity);
   const setMode = (m: FormMode): void => {
     if (m === "edit" && !canEdit) return;
@@ -46,6 +47,7 @@ export function SurfaceForm<T extends IEntity>(
       mode={mode}
       setMode={setMode}
       canEdit={canEdit}
+      cancelToClose={openedInEdit}
     />
   );
 }
@@ -55,6 +57,7 @@ function Inner<T extends IEntity>(
     mode: FormMode;
     setMode: (m: FormMode) => void;
     canEdit: boolean;
+    cancelToClose: boolean;
   },
 ): JSX.Element {
   const {
@@ -131,6 +134,7 @@ function Inner<T extends IEntity>(
           mode={mode}
           setMode={setMode}
           canEdit={p.canEdit}
+          cancelToClose={p.cancelToClose}
           onClose={() => onOpenChange(false)}
         />
       }

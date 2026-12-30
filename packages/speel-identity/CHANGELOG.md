@@ -1,5 +1,12 @@
 # @speel/identity
 
+## 0.1.0-beta.10
+
+### Patch Changes
+
+- cebd3f1: Sort planOperations revokes and grants by principal and role so plans are independent of SharePoint's assignment read order.
+- @speel/core@0.1.0-beta.10
+
 ## 0.1.0-beta.9
 
 ### Minor Changes

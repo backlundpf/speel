@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { initSpeelDbContext, SiteUser } from "@speel/core";
 import { FakeStorageProvider } from "@speel/core/testing";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
-import { UserSetting } from "../src/UserSetting.js";
+import { UserSetting } from "../src/Settings/UserSetting.js";
 
 class Ctx extends IdentityDbContext {}
 

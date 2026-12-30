@@ -2,7 +2,10 @@ import { describe, it, expect } from "vitest";
 import { DbContext, initSpeelDbContext, type ModelBuilder } from "@speel/core";
 import { FakeStorageProvider } from "@speel/core/testing";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
-import { UserSetting, USER_SETTINGS_LIST } from "../src/UserSetting.js";
+import {
+  UserSetting,
+  USER_SETTINGS_LIST,
+} from "../src/Settings/UserSetting.js";
 
 class AppContext extends IdentityDbContext {}
 class Thing {

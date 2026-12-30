@@ -1,3 +1,4 @@
+import "./platform.js";
 import { initSpeelDbContext } from "@speel/core";
 import { FakeStorageProvider } from "@speel/core/testing";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";

@@ -122,7 +122,6 @@ operations:
 4. **Inverse collection fixup (pass 2)** — children are re-parented (FK columns
    updated) after new parent ids are assigned.
 5. **Flush (pass 2)** — child FK changes are flushed.
-6. **Permission flush** — staged role-assignment changes are flushed last.
 
 After a successful flush, added entities have their `Id` set from the server response and
 return to `Unchanged`; updated entries have their snapshot refreshed; deleted entries are

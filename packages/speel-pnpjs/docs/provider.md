@@ -8,7 +8,8 @@ $batch, principal sources), `IFileSystem` (folders, uploads, renames, copies,
 check-in) and `IChangeFeed` (change-token reads) — everything needed to connect a
 `DbContext` to a live SharePoint site. You use it through `@speel/core`'s query and
 save surface; reach for this page when diagnosing SharePoint-specific behavior or
-dropping to PnPjs. File errors keep their cause and show a readable message. See [principals.md](principals.md).
+dropping to raw PnPjs. File errors keep their cause and show a readable message. Principals
+and person columns: [principals.md](principals.md); permissions: [identity.md](identity.md).
 
 ## Canonical example
 
@@ -79,8 +80,8 @@ semantics: [../../speel-core/docs/querying.md](../../speel-core/docs/querying.md
   the PnPjs fluent chain; `take` sets `.top(n)`; `skip` only when greater than zero.
 
 `$select` carries the entity's column names plus one path per expanded field,
-built from the `IExpandClause` descriptor — nested paths such as
-`RoleAssignments/Member` included; the `expand` vs `include` split is core's.
+built from the `IExpandClause` descriptor; the `expand` vs `include` split is core's. The
+`roleAssignments` source gets its nested paths and comes back reshaped ([identity.md](identity.md)).
 SharePoint will not project a path-shaped select unless the owning navigation is
 also expanded, so **the provider derives `$expand` from any column containing a
 `/`** — `$select=File/Length` always ships with `$expand=File`, which is what makes
@@ -179,16 +180,15 @@ containers are included and nothing is filtered; otherwise it iterates `Id`-only
 SharePoint's three principal endpoints are served as `@speel/core` provider sources
 (`principals`, `siteUsers`, `siteGroups`) in model spelling, `PrincipalType` derived where
 the endpoint has none — the reads behind core's `Principal`/`SiteUser`/`SiteGroup`,
-`@speel/identity`'s sets and a person nav's `.include()` (`SpeelEntity.Author`'s `.include()`
-reads `web/siteusers`). An inline person `$expand` selects `Id`/`Title`/`Name`/`EMail` and comes
-back renamed; person-column ids are validated and resolved on every write API through a
-per-instance login cache. All of it: [principals.md](principals.md).
+`@speel/identity`'s sets and a person nav's `.include()`. An inline person `$expand` selects
+`Id`/`Title`/`Name`/`EMail` and comes back renamed; person-column ids are validated and resolved
+on every write API through a per-instance login cache. All of it: [principals.md](principals.md).
 
 ### $batch writes and chunking
 
 All mutations go through `executeBatchAsync`, which batches operations using
 PnPjs's `.batched()` API (SharePoint `$batch` endpoint) in a single request —
-chunking happens upstream in the save executor (`maxBatchSize`, default 100).
+chunking happens upstream in core's save executor (`maxBatchSize`, default 100).
 Results come back aligned to the input array by `clientToken`, each a success or a
 failure carrying the status and body. Batch semantics are **per-operation
 independent** — a partial-success response leaves committed operations committed.

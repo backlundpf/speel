@@ -81,6 +81,35 @@ All hooks below require `SpeelProvider` in the tree:
 - **`usePeopleSearch()`** — returns the `PeopleSearch` resolver, or `undefined` when
   none was supplied. Used internally by the people picker.
 
+### Permission hooks
+
+With an `identity` on the provider, `usePermission` asks about one permission and
+`useAuthorized` about a named policy, each at a resource: an entity, an entity type, a
+descriptor such as `row(Contract, 7)`, or nothing for the root (for `useAuthorized`, the
+policy's own scope first).
+
+```tsx
+function ContractActions({ contract }: { contract: Contract | undefined }) {
+  const edit = usePermission("update", contract);
+  const add = usePermission("create", Contract);
+  const publish = useAuthorized("PublishViews");
+  if (!edit.ready) return <Skeleton />;
+  return (
+    <Toolbar
+      canEdit={edit.allowed}
+      canAdd={add.allowed}
+      canPublish={publish.allowed}
+    />
+  );
+}
+```
+
+**An undefined resource means "still loading"**, not the root: the answer is
+`{ allowed: false, ready: false }` until the row arrives. `allowed` is also false while a new
+question is being asked, so a row's answer never shows for the next row, and an error reads as
+a denial. `useCurrentUser` returns `{ user, ready }`. What the names mean is on identity's
+[permissions page](../../speel-identity/docs/permissions.md).
+
 ### Layer stack (`layers.ts`)
 
 `@speel/react` defines a fixed stacking order for its portaled overlays in `layers.ts`:

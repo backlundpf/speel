@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { FilterNode } from "@speel/core";
 import {
+  isPersonSource,
   principalSourceKey,
   servesPrincipalSource,
   selectFor,
@@ -40,6 +41,19 @@ describe("principalSourceKey", () => {
     );
     expect(servesPrincipalSource({ kind: "provider", key: "nope" })).toBe(
       false,
+    );
+  });
+});
+
+describe("isPersonSource", () => {
+  it("accepts a principal source, and leaves a list or no source alone", () => {
+    expect(isPersonSource({ kind: "provider", key: "principals" })).toBe(true);
+    expect(isPersonSource({ kind: "title", value: "Programs" })).toBe(false);
+    expect(isPersonSource(undefined)).toBe(false);
+  });
+  it("refuses any other key, naming it and what an expand can use", () => {
+    expect(() => isPersonSource({ kind: "provider", key: "nope" })).toThrow(
+      /'nope'.*: principals, siteUsers, siteGroups, roleAssignments\.$/,
     );
   });
 });

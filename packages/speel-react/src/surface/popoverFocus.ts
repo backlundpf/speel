@@ -40,6 +40,7 @@ export function usePopoverFocus({
     ariaExpanded: open,
     ariaHasPopup: "dialog",
     ariaControls: open ? contentId : undefined,
+    onClick: () => onOpenChange(!open),
   };
   return {
     anchorRef,

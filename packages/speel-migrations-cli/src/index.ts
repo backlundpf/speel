@@ -10,4 +10,4 @@ export { runAdd } from "./commands/add.js";
 export { runList } from "./commands/list.js";
 export { runRemove } from "./commands/remove.js";
 export type { ListResult } from "./commands/list.js";
-export { parseArgs, main } from "./bin.js";
+export { parseArgs, main } from "./cli.js";

@@ -4,8 +4,8 @@
 
 A table can hand its rows to something other than the screen: a CSV file, a typed Excel
 workbook, or a printed report. All three read the same thing — every row the current filters
-and search match, not just the rendered page, and only the visible columns, with each cell
-as it is displayed. Reach here when users need to take a table's contents elsewhere, or when
+and search match, not just the rendered page, and only the visible columns. They use
+displayed text by default. Reach here when users need to take a table's contents elsewhere, or when
 an exported value must be a raw number or date rather than formatted text.
 
 ## Canonical example
@@ -54,11 +54,11 @@ is how you emit a raw number or ISO date for a file something else will parse.
 
 `exportXlsx` is the spreadsheet sibling: the same matched rows and visible columns as the
 CSV, written as a real `.xlsx` workbook — one sheet, a bold header row, and columns sized to
-their content. The difference that matters is that cells are **typed**: a column with an
-`exportValue` returning a number arrives as a number Excel can sum, a `Date` as a real date
-cell, a boolean as Yes/No, and an empty value as a genuinely blank cell. Columns without an
-`exportValue` still export their displayed text, exactly as the CSV does. Name the file and
-the sheet with `exportXlsx={{ fileNamePrefix: 'requests', sheetName: 'Open requests' }}`, or
+their content. A column can supply **typed** values through `xlsxValue` or `exportValue`.
+A number arrives as a number Excel can sum, a `Date` as a date cell, and an empty value as
+a blank cell. `xlsxValue` writes a boolean as an Excel boolean. The existing `exportValue`
+option still writes booleans as Yes/No text. With neither accessor the workbook reads the
+same text as the CSV. Name the file and sheet with `exportXlsx={{ fileNamePrefix: 'requests', sheetName: 'Open requests' }}`, or
 fire it yourself with `ref.current.exportXlsx()`.
 
 `print` is the paper sibling: it adds a Print button that opens a plain black-on-white report
@@ -71,8 +71,14 @@ it from your own control. Cells read exactly as they do in the CSV, `exportValue
 
 A cell exports the text its column renders — a masked column exports the mask, a currency
 column its formatted amount. `exportValue` on a column replaces that text with a value of your
-choosing: a string, number, `Date`, boolean, or empty. In the CSV every value becomes text; in
-the workbook the type survives. Print reads cells exactly as the CSV does.
+choosing: a string, number, `Date`, boolean, or empty. It also supplies the search and hover
+text. Print reads cells exactly as the CSV does.
+
+Use `xlsxValue` to change only the workbook. For example,
+`r.Amount.with({ xlsxValue: (row) => row.Amount })` writes a numeric amount to Excel while
+retaining the formatted currency for display, search, hover, CSV and print. Use it on a
+column descriptor or through `.with(...)`. `exportValue` takes precedence when both
+accessors are set. `null` and `undefined` produce blank workbook cells.
 
 A column of controls has nothing to export: `export: false` leaves it out of all three
 outputs while it still renders, sorts, filters, is searched, and is offered in the column
@@ -105,7 +111,7 @@ prop's toolbar row. A grouped table exports in grouped order, without group head
   appears in the CSV only.
 
 - **`$1,234.00` is text in a spreadsheet too.** A typed xlsx cell is only as typed as its
-  source: without an `exportValue` the writer receives the rendered string, and a column of
-  formatted currency lands as text Excel will not sum. If the workbook is meant to be
-  calculated on rather than read, give those columns an `exportValue` returning the raw
-  number or `Date`.
+  source. Use `xlsxValue` for numbers and dates when the workbook needs to calculate with
+  the values and the other outputs need the formatted text. An explicit accessor can
+  replace the text from a custom render, including a mask. Supply only values that should
+  be visible in the workbook.

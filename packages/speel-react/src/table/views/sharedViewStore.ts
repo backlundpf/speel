@@ -20,10 +20,10 @@ export interface SharedTableViewStore extends TableViewStore {
 
 export interface EntitySharedViewStoreOptions {
   /**
-   * Whether the current user may write to the shared list. speel has no effective-permissions
-   * API, so the app answers — from pnp's `effectiveBasePermissions`, a group check, or
-   * whatever it already knows. Omitted, nobody can publish: hiding the action is a better
-   * failure than offering one that 403s.
+   * Whether the current user may write to the shared list. The store has no identity to ask,
+   * so the app answers — from `identity.authorization.hasPermission("create", SharedTableView)`,
+   * a group check, or whatever it already knows. Omitted, nobody can publish: hiding the action
+   * is a better failure than offering one that 403s.
    */
   canPublish?: () => Promise<boolean>;
 }

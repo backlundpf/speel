@@ -6,8 +6,8 @@ const CONTRIBUTE = 1073741827;
 function seeded(): FakeIdentityProvider {
   const ids = new FakeIdentityProvider();
   ids.seedRoleDefinition(
-    { Id: CONTRIBUTE, Name: "Contribute", RoleTypeKind: 3 },
-    ["viewListItems", "addListItems"],
+    { Id: CONTRIBUTE, Name: "Contribute", Kind: "contributor" },
+    ["read", "create"],
   );
   return ids;
 }
@@ -17,15 +17,12 @@ describe("FakeIdentityProvider role-definition writes", () => {
     const ids = seeded();
     const rec = await ids.createRoleDefinitionAsync({
       name: "Reviewer",
-      permissions: ["viewListItems", "approveItems"],
+      permissions: ["read", "delete"],
     });
 
     expect(rec.Name).toBe("Reviewer");
-    expect(rec.RoleTypeKind).toBe(0); // anything created is custom
-    expect(ids.roleKinds(rec.Id as number).sort()).toEqual([
-      "approveItems",
-      "viewListItems",
-    ]);
+    expect(rec.Kind).toBeUndefined(); // anything created is custom
+    expect(ids.roleKinds(rec.Id as number).sort()).toEqual(["delete", "read"]);
     expect(ids.calls).toContain("createRole:Reviewer");
   });
 
@@ -34,7 +31,7 @@ describe("FakeIdentityProvider role-definition writes", () => {
     await expect(
       ids.createRoleDefinitionAsync({
         name: "Contribute",
-        permissions: ["viewListItems"],
+        permissions: ["read"],
       }),
     ).rejects.toThrow("already exists");
   });
@@ -44,12 +41,12 @@ describe("FakeIdentityProvider role-definition writes", () => {
     const rec = await ids.cloneRoleDefinitionAsync(CONTRIBUTE, {
       name: "Contribute + Manage Permissions",
       add: ["managePermissions"],
-      remove: ["addListItems"],
+      remove: ["create"],
     });
 
     expect(ids.roleKinds(rec.Id as number).sort()).toEqual([
       "managePermissions",
-      "viewListItems",
+      "read",
     ]);
   });
 
@@ -63,21 +60,18 @@ describe("FakeIdentityProvider role-definition writes", () => {
   it("replaces a permission set on update", async () => {
     const ids = seeded();
     await ids.updateRoleDefinitionAsync(CONTRIBUTE, {
-      permissions: ["manageWeb"],
+      permissions: ["managePermissions"],
     });
-    expect(ids.roleKinds(CONTRIBUTE)).toEqual(["manageWeb"]);
+    expect(ids.roleKinds(CONTRIBUTE)).toEqual(["managePermissions"]);
   });
 
   it("applies a delta on update, remove winning over add", async () => {
     const ids = seeded();
     await ids.updateRoleDefinitionAsync(CONTRIBUTE, {
-      add: ["manageWeb", "approveItems"],
-      remove: ["manageWeb", "addListItems"],
+      add: ["managePermissions", "delete"],
+      remove: ["managePermissions", "create"],
     });
-    expect(ids.roleKinds(CONTRIBUTE).sort()).toEqual([
-      "approveItems",
-      "viewListItems",
-    ]);
+    expect(ids.roleKinds(CONTRIBUTE).sort()).toEqual(["delete", "read"]);
   });
 
   it("updates the fields it is given and returns the record", async () => {

@@ -43,6 +43,29 @@ describe("V8Popover", () => {
     expect(org).toHaveAttribute("aria-controls", dialog.id);
   });
 
+  it("a trigger function toggles open without its own click handler", () => {
+    function ToggleHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <V8Popover
+          label="Contact"
+          open={open}
+          onOpenChange={setOpen}
+          trigger={(t) => <V8Button text="Toggle" {...t} />}
+        >
+          <span>content</span>
+        </V8Popover>
+      );
+    }
+    render(<ToggleHarness />);
+    const button = screen.getByRole("button", { name: "Toggle" });
+    fireEvent.click(button);
+    expect(screen.getByRole("dialog", { name: "Contact" })).toBeInTheDocument();
+    fireEvent.mouseDown(button);
+    fireEvent.click(button);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("Tab past the last element closes and focuses the trigger", () => {
     const onOpenChange = vi.fn();
     render(<Harness onOpenChange={onOpenChange} />);

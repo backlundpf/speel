@@ -1,42 +1,74 @@
-import type { BasePermissions } from "../permissionTypes.js";
 import type {
+  ISecurable,
+  RoleAssignment,
+} from "../Permissions/permissionTypes.js";
+import type {
+  AssociatedGroupNames,
+  AssociatedGroupRecords,
   IIdentityProvider,
   IdentityBatchOperation,
   IdentityBatchResult,
-  RoleDefinitionSpec,
-  RoleDefinitionCloneSpec,
+} from "../providers/IIdentityProvider.js";
+import type {
   RoleDefinitionChanges,
-} from "../IIdentityProvider.js";
-import type { PermissionKind } from "../PermissionKind.js";
-import { resourceKey, type ResolvedResource } from "../resources.js";
-import type { RoleAssignment } from "../PermissionManager.js";
+  RoleDefinitionCloneSpec,
+  RoleDefinitionSpec,
+  RoleKind,
+} from "../Roles/roleDefinitions.js";
+import type { PermissionKind } from "../Permissions/PermissionKind.js";
+import { toPrincipal } from "../Principals/mapPrincipal.js";
+import {
+  resourceKey,
+  type ResolvedResource,
+} from "../Permissions/resources.js";
 
 type Rec = Record<string, unknown>;
+
+/** A provider's group records say they are groups. */
+const asGroup = (rec: Rec): Rec => ({ PrincipalType: 8, ...rec });
+
+/** Copied on the way in and out, so applied operations change the fake's state alone. */
+const copyAssignments = (from: readonly RoleAssignment[]): RoleAssignment[] =>
+  from.map((a) => ({ member: { ...a.member }, roles: [...a.roles] }));
+
+const lostResult = ({
+  clientToken,
+}: IdentityBatchOperation): IdentityBatchResult => ({
+  kind: "unknown",
+  clientToken,
+  body: "The request was lost.",
+});
 
 /**
  * An in-memory `IIdentityProvider`. `calls` records the mutations, which is what lets a test
  * assert that staged work reached the wire — and, before a save, that it did not. `reads`
  * records effective-permission fetches separately, so asserting the cache does not disturb
  * assertions about mutation ordering.
- *
- * Permissions are modelled as **names, not bits**. A fake that reimplemented the mask
- * encoding would agree with itself and pass while the real encoding was wrong; here the
- * mask is an opaque token and `hasPermission` looks up what was seeded against it.
  */
 export class FakeIdentityProvider implements IIdentityProvider {
   readonly calls: string[] = [];
   readonly reads: string[] = [];
-  /** Op count per executeBatchAsync call, so tests can assert chunking without disturbing `calls`. */
+  /** Op count per chunk sent, so tests can assert chunking without disturbing `calls`. */
   readonly batches: number[] = [];
+  /** Operations per chunk. Unlimited, so a save is one chunk unless a test says otherwise. */
+  chunkSize = Infinity;
+  /**
+   * The 0-based chunk whose request is lost within the next `executeBatchAsync` call: its
+   * operations come back `unknown`, later ones `notSent`, and none of them apply. Cleared by
+   * that call.
+   */
+  loseChunk?: number;
+  /** Called with each chunk's 0-based index as it is sent; aborting here still completes it. */
+  onChunk?: (chunk: number) => void;
+  /** Unset, as for a platform whose break adds nothing; set it to test the cleanup. */
+  callerRoleOnBreak?: RoleKind;
 
   readonly #granted = new Map<string, Set<PermissionKind>>();
-  readonly #masks = new Map<string, BasePermissions>();
-  readonly #maskKinds = new WeakMap<BasePermissions, Set<PermissionKind>>();
-  readonly #assignments = new Map<string, Rec[]>();
+  readonly #assignments = new Map<string, RoleAssignment[]>();
   #currentUser: Rec = {
     Id: 1,
     Title: "Test User",
-    LoginName: "i:0#.f|membership|test@x.com",
+    LoginName: "test@x.com",
   };
   readonly #users = new Map<number, Rec>();
   readonly #groups = new Map<number, Rec>();
@@ -47,22 +79,24 @@ export class FakeIdentityProvider implements IIdentityProvider {
     if (typeof rec.Id === "number") this.#users.set(rec.Id, rec);
   }
 
-  #associated: { owners?: Rec; members?: Rec; visitors?: Rec } = {};
+  #associated: AssociatedGroupRecords | undefined;
 
-  /** Defaults to none, so a test that does not care is unaffected. */
+  /** Every name must be given: `null` for a group the site is meant to lack. */
   seedAssociatedGroups(groups: {
-    owners?: Rec;
-    members?: Rec;
-    visitors?: Rec;
+    [K in keyof AssociatedGroupNames]: Rec | null;
   }): void {
-    this.#associated = groups;
+    this.#associated = Object.fromEntries(
+      Object.entries(groups as Record<string, Rec | null>).map(
+        ([name, rec]) => [name, rec && asGroup(rec)],
+      ),
+    ) as AssociatedGroupRecords;
   }
 
   seedUser(rec: Rec): void {
     this.#users.set(rec.Id as number, rec);
   }
   seedGroup(rec: Rec): void {
-    this.#groups.set(rec.Id as number, rec);
+    this.#groups.set(rec.Id as number, asGroup(rec));
   }
 
   seedMembership(groupId: number, userId: number): void {
@@ -101,16 +135,13 @@ export class FakeIdentityProvider implements IIdentityProvider {
     return Promise.resolve(out);
   }
 
-  getAssociatedGroupsAsync(): Promise<{
-    owners?: Rec | null;
-    members?: Rec | null;
-    visitors?: Rec | null;
-  }> {
-    return Promise.resolve({
-      owners: this.#associated.owners ?? null,
-      members: this.#associated.members ?? null,
-      visitors: this.#associated.visitors ?? null,
-    });
+  /** Rejects until `seedAssociatedGroups`: the fake cannot know the names to answer with. */
+  getAssociatedGroupsAsync(): Promise<AssociatedGroupRecords> {
+    return this.#associated
+      ? Promise.resolve(this.#associated)
+      : Promise.reject(
+          new Error("Call seedAssociatedGroups before reading them."),
+        );
   }
 
   createGroupAsync(title: string, description?: string): Promise<Rec> {
@@ -124,7 +155,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
       );
     }
     const id = Math.max(0, ...[...this.#groups.keys()]) + 1;
-    const rec: Rec = { Id: id, Title: title };
+    const rec: Rec = asGroup({ Id: id, Title: title });
     if (description !== undefined) rec.Description = description;
     this.#groups.set(id, rec);
     return Promise.resolve(rec);
@@ -160,15 +191,34 @@ export class FakeIdentityProvider implements IIdentityProvider {
 
   executeBatchAsync(
     ops: readonly IdentityBatchOperation[],
+    options: { readonly signal?: AbortSignal } = {},
   ): Promise<readonly IdentityBatchResult[]> {
-    this.batches.push(ops.length);
-    return Promise.resolve(
-      ops.map((op) => {
-        const result = this.#applyBatchOp(op);
-        if (result.kind === "success") this.#applyPermissionOp(op);
-        return result;
-      }),
-    );
+    const { loseChunk } = this;
+    delete this.loseChunk;
+    const results: IdentityBatchResult[] = [];
+    let lost = false;
+    for (let sent = 0; results.length < ops.length; sent += 1) {
+      if (lost || options.signal?.aborted) {
+        for (const { clientToken } of ops.slice(results.length)) {
+          results.push({ kind: "notSent", clientToken });
+        }
+        break;
+      }
+      const chunk = ops.slice(results.length, results.length + this.chunkSize);
+      this.batches.push(chunk.length);
+      this.onChunk?.(sent);
+      lost = sent === loseChunk;
+      for (const op of chunk) {
+        results.push(lost ? lostResult(op) : this.#apply(op));
+      }
+    }
+    return Promise.resolve(results);
+  }
+
+  #apply(op: IdentityBatchOperation): IdentityBatchResult {
+    const result = this.#applyBatchOp(op);
+    if (result.kind === "success") this.#applyPermissionOp(op);
+    return result;
   }
 
   /** One op at a time, pushing the SAME `calls` strings the per-op methods always did. */
@@ -197,7 +247,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
         return { kind: "success", clientToken };
       case "breakInheritance":
         this.calls.push(
-          `breakInheritance:${resourceKey(op.resource)}:${op.copyExisting}:${op.clearSubscopes}`,
+          `breakInheritance:${resourceKey(op.resource)}:${op.copyExisting}:${op.resetDescendants}`,
         );
         return { kind: "success", clientToken };
       case "resetInheritance":
@@ -238,14 +288,17 @@ export class FakeIdentityProvider implements IIdentityProvider {
     this.#granted.set(`${resourceKey(resource)}|${loginName}`, new Set(kinds));
   }
 
-  seedRoleAssignments(resource: ResolvedResource, assignments: Rec[]): void {
-    this.#assignments.set(resourceKey(resource), assignments);
+  seedRoleAssignments(
+    resource: ResolvedResource,
+    assignments: readonly RoleAssignment[],
+  ): void {
+    this.#assignments.set(resourceKey(resource), copyAssignments(assignments));
   }
 
   readonly #unique = new Map<string, boolean>();
 
   /**
-   * State a resource's permission snapshot, in the library's simple shape — what
+   * State a resource's permission snapshot — what
    * `permissions.for(resource).securable()` and `assignments()` then read. Applied
    * break/grant/revoke/reset operations update it, so a second diff reads what the first
    * apply left. Unseeded resources inherit and hold nothing.
@@ -254,23 +307,13 @@ export class FakeIdentityProvider implements IIdentityProvider {
     resource: ResolvedResource,
     state: { unique?: boolean; assignments: readonly RoleAssignment[] },
   ): void {
-    const key = resourceKey(resource);
-    this.#unique.set(key, state.unique === true);
-    this.#assignments.set(
-      key,
-      state.assignments.map((a) => ({
-        Member: { ...a.member },
-        RoleDefinitionBindings: a.roles.map((name) => ({
-          Id: this.#roleIdByName(name),
-          Name: name,
-        })),
-      })),
-    );
+    this.#unique.set(resourceKey(resource), state.unique === true);
+    this.seedRoleAssignments(resource, state.assignments);
   }
 
-  #roleIdByName(name: string): number {
-    for (const [id, r] of this.#roleDefsById) if (r.Name === name) return id;
-    return 0;
+  /** Operations carry role ids and assignments hold names; an unseeded role is named by its id. */
+  #roleName(id: number): string {
+    return (this.#roleDefsById.get(id)?.Name as string | undefined) ?? `#${id}`;
   }
 
   #principalRec(id: number): Rec {
@@ -303,34 +346,25 @@ export class FakeIdentityProvider implements IIdentityProvider {
         this.#assignments.set(key, []);
         return;
       case "grant": {
-        const role = this.#roleDefsById.get(op.roleDefinitionId);
-        const binding = { Id: op.roleDefinitionId, Name: role?.Name };
-        const existing = held.find(
-          (a) => (a.Member as Rec | undefined)?.Id === op.principalId,
-        );
+        const role = this.#roleName(op.roleDefinitionId);
+        const existing = held.find((a) => a.member.Id === op.principalId);
         if (existing) {
-          const bindings = existing.RoleDefinitionBindings as Rec[];
-          if (!bindings.some((b) => b.Id === op.roleDefinitionId)) {
-            bindings.push(binding);
-          }
+          if (!existing.roles.includes(role)) existing.roles.push(role);
         } else {
           held.push({
-            Member: this.#principalRec(op.principalId),
-            RoleDefinitionBindings: [binding],
+            member: toPrincipal(this.#principalRec(op.principalId)),
+            roles: [role],
           });
         }
         this.#assignments.set(key, held);
         return;
       }
       case "revoke": {
+        const role = this.#roleName(op.roleDefinitionId);
         const next = held.flatMap((a) => {
-          if ((a.Member as Rec | undefined)?.Id !== op.principalId) return [a];
-          const bindings = (a.RoleDefinitionBindings as Rec[]).filter(
-            (b) => b.Id !== op.roleDefinitionId,
-          );
-          return bindings.length > 0
-            ? [{ ...a, RoleDefinitionBindings: bindings }]
-            : [];
+          if (a.member.Id !== op.principalId) return [a];
+          const roles = a.roles.filter((r) => r !== role);
+          return roles.length > 0 ? [{ ...a, roles }] : [];
         });
         this.#assignments.set(key, next);
         return;
@@ -338,17 +372,14 @@ export class FakeIdentityProvider implements IIdentityProvider {
     }
   }
 
-  getSecurableAsync(resource: ResolvedResource): Promise<Rec> {
+  getSecurableAsync(resource: ResolvedResource): Promise<ISecurable> {
     const key = resourceKey(resource);
     this.reads.push(`securable:${key}`);
     const failure = this.#takeFailure("getSecurable");
     if (failure) return Promise.reject(failure);
     return Promise.resolve({
       HasUniqueRoleAssignments: this.#unique.get(key) ?? false,
-      RoleAssignments: (this.#assignments.get(key) ?? []).map((a) => ({
-        ...a,
-        RoleDefinitionBindings: [...(a.RoleDefinitionBindings as Rec[])],
-      })),
+      RoleAssignments: copyAssignments(this.#assignments.get(key) ?? []),
     });
   }
 
@@ -357,7 +388,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
 
   /**
    * Seed a role definition resolvable via identity.roles / role-name refs. `kinds` is what
-   * the level permits — names, never bits, for the reason the class comment gives.
+   * the level permits.
    */
   seedRoleDefinition(
     rd: Rec & { Id: number },
@@ -378,7 +409,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
     extras: { description?: string; order?: number },
   ): Rec {
     const id = Math.max(1073741900, ...this.#roleDefsById.keys()) + 1;
-    const rec: Rec = { Id: id, Name: name, RoleTypeKind: 0 };
+    const rec: Rec = { Id: id, Name: name };
     if (extras.description !== undefined) rec.Description = extras.description;
     if (extras.order !== undefined) rec.Order = extras.order;
     this.#roleDefsById.set(id, rec);
@@ -459,30 +490,10 @@ export class FakeIdentityProvider implements IIdentityProvider {
   getEffectivePermissionsAsync(
     resource: ResolvedResource,
     loginName?: string,
-  ): Promise<BasePermissions> {
+  ): Promise<ReadonlySet<PermissionKind>> {
     const key = resourceKey(resource);
     this.reads.push(`${key}|${loginName ?? ""}`);
     const exact = this.#granted.get(`${key}|${loginName ?? "*"}`);
-    const kinds =
-      exact ?? this.#granted.get(`${key}|*`) ?? new Set<PermissionKind>();
-
-    // A stable token per resource-and-user: identity holds onto it, and hasPermission
-    // recognises it by identity rather than by decoding anything.
-    const maskKey = `${key}|${loginName ?? "*"}`;
-    let mask = this.#masks.get(maskKey);
-    if (mask === undefined) {
-      mask = { High: 0, Low: 0 };
-      this.#masks.set(maskKey, mask);
-    }
-    this.#maskKinds.set(mask, kinds);
-    return Promise.resolve(mask);
-  }
-
-  hasPermission(mask: BasePermissions, kind: PermissionKind): boolean {
-    return this.#maskKinds.get(mask)?.has(kind) ?? false;
-  }
-
-  getRoleAssignmentsAsync(resource: ResolvedResource): Promise<Rec[]> {
-    return Promise.resolve(this.#assignments.get(resourceKey(resource)) ?? []);
+    return Promise.resolve(new Set(exact ?? this.#granted.get(`${key}|*`)));
   }
 }

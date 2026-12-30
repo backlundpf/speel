@@ -9,6 +9,11 @@ coverage/
 .vscode/*
 !.vscode/extensions.json
 scratch/
+# The live SharePoint check: credentials, saved sessions and failure files
+.env
+.auth/
+playwright-report/
+test-results/
 # Empty mount-point placeholders the Claude Code sandbox creates at the repo root
 /.bash_profile
 /.bashrc

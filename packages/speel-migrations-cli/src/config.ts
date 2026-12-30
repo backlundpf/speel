@@ -87,8 +87,8 @@ export async function loadConfig(configPath: string): Promise<ResolvedConfig> {
   // nativeModules: load the already-built @speel packages natively rather than
   // re-transforming their (deep) module graphs. This keeps the call stack shallow,
   // shares the single @speel/core instance (so the decorator ENTITY_REGISTRY matches),
-  // and — critically — avoids re-evaluating @speel/migrations-cli, whose bin.js entry
-  // guard would otherwise re-run main() and recurse when invoked via the CLI.
+  // and avoids a second, transformed copy of @speel/migrations-cli (its index never
+  // imports the bin entry, so the native import cannot cycle back into it).
   const jiti = createJiti(import.meta.url, {
     transform: swcDecoratorTransform,
     fsCache: false,

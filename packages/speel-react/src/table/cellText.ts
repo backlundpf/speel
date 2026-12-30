@@ -68,11 +68,8 @@ export function cellText<T>(col: ResolvedColumn<T>, row: T): string {
 }
 
 /**
- * The typed value one cell exports — what a spreadsheet cell should HOLD, not just say.
- *
- * A column's `exportValue` wins as-is: a number stays a number, a Date a date, so Excel can
- * sum and sort them. Every other source goes through `cellText`, since text is all a
- * rendered node can offer. CSV keeps reading `cellText`; only the xlsx writer needs types.
+ * The workbook cell value. Keep the legacy override first, including its Yes/No labels.
+ * Otherwise use the workbook-only accessor or fall back to the shared rendered text.
  */
 export function cellValue<T>(
   col: ResolvedColumn<T>,
@@ -80,7 +77,7 @@ export function cellValue<T>(
 ): string | number | Date | boolean {
   if (col.exportValue) {
     const v = col.exportValue(row);
-    return v === null || v === undefined ? "" : v;
+    return typeof v === "boolean" ? scalarText(v) : (v ?? "");
   }
-  return cellText(col, row);
+  return col.xlsxValue ? (col.xlsxValue(row) ?? "") : cellText(col, row);
 }
