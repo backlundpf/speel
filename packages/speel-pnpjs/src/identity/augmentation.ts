@@ -40,6 +40,12 @@ declare module "@speel/identity" {
     enumeratePermissions: true;
   }
 
+  interface AssociatedGroupNames {
+    owners: true;
+    members: true;
+    visitors: true;
+  }
+
   interface RoleKindNames {
     guest: true;
     reader: true;

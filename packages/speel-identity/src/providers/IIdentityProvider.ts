@@ -73,12 +73,16 @@ export type IdentityBatchResult =
       readonly body?: string;
     };
 
-/** Raw records for the web's associated groups; a key is absent or null when the web has none. */
-export interface AssociatedGroupRecords {
-  owners?: Record<string, unknown> | null;
-  members?: Record<string, unknown> | null;
-  visitors?: Record<string, unknown> | null;
-}
+/**
+ * The groups a site comes with. Which ones there are is the platform's business, so the
+ * interface is empty here and a provider package names them by augmenting `@speel/identity`.
+ */
+export interface AssociatedGroupNames {}
+
+/** Raw records for the associated groups; a key is absent or null when the site has none. */
+export type AssociatedGroupRecords = {
+  [K in keyof AssociatedGroupNames]?: Record<string, unknown> | null;
+};
 
 export interface IIdentityProvider {
   getCurrentUserAsync(): Promise<Record<string, unknown>>;
@@ -92,8 +96,9 @@ export interface IIdentityProvider {
   /**
    * The groups a user belongs to. Group membership in the other direction — a group's
    * members — is not here: it reads through the storage provider's `siteGroupMembers`
-   * source. The records are the endpoint's own; `GroupManager` reads the same groups
-   * through the `siteGroups` set for `OwnerId` and `CanCurrentUserViewMembership`.
+   * source. The records are the endpoint's own, and like every group record this interface
+   * returns they carry their own `PrincipalType`; `GroupManager` reads the same groups from
+   * the `siteGroups` source for `OwnerId` and `CanCurrentUserViewMembership`.
    */
   getUserGroupsAsync(userId: number): Promise<Record<string, unknown>[]>;
 
@@ -113,9 +118,8 @@ export interface IIdentityProvider {
   setGroupOwnerAsync(groupId: number, ownerPrincipalId: number): Promise<void>;
 
   /**
-   * The web's Owners, Members, and Visitors groups. Each may be absent: some templates never
-   * create a visitor group, and an administrator can clear one. One call, because the caller
-   * that wants any of them almost always wants the set.
+   * The groups the site comes with, keyed by `AssociatedGroupNames`; a group the site lacks is
+   * null. One call, because the caller that wants any of them almost always wants the set.
    */
   getAssociatedGroupsAsync(): Promise<AssociatedGroupRecords>;
 

@@ -192,15 +192,23 @@ describe("GroupManager", () => {
     );
   });
 
-  it("returns the web's three associated groups in one call", async () => {
+  it("returns the associated groups the provider names, in one group read", async () => {
     const h = build();
     h.ids.seedAssociatedGroups({
       owners: { Id: 3, Title: "Site Owners" },
       members: { Id: 4, Title: "Site Members" },
       visitors: { Id: 5, Title: "Site Visitors" },
     });
+    const reads: (readonly number[])[] = [];
+    const byIds = h.sp.getItemsByIdsAsync.bind(h.sp);
+    h.sp.getItemsByIdsAsync = (source, ids, fields, opts) => {
+      reads.push(ids);
+      return byIds(source, ids, fields, opts);
+    };
 
     const associated = await h.identity.groups.associated();
+
+    expect(reads).toEqual([[3, 4, 5]]);
 
     expect(associated.owners?.Id).toBe(3);
     expect(associated.owners?.Title).toBe("Site Owners");
@@ -208,23 +216,30 @@ describe("GroupManager", () => {
     expect(associated.visitors?.Title).toBe("Site Visitors");
   });
 
-  it("reports a group the web does not have as null, without disturbing the others", async () => {
+  it("reports a group there is none of as null, without disturbing the others", async () => {
     const h = build();
     h.ids.seedAssociatedGroups({
       owners: { Id: 3, Title: "Site Owners" },
       members: { Id: 4, Title: "Site Members" },
+      visitors: null,
     });
 
     const associated = await h.identity.groups.associated();
 
     expect(associated.owners?.Title).toBe("Site Owners");
     expect(associated.members?.Title).toBe("Site Members");
-    // A web can genuinely lack one; that is a fact to report, not an error.
+    // A site can genuinely lack one; that is a fact to report, not an error.
     expect(associated.visitors).toBeNull();
   });
 
-  it("returns all nulls for a web with no associated groups rather than throwing", async () => {
+  it("returns all nulls, reading no groups, when there are none", async () => {
     const h = build();
+    h.ids.seedAssociatedGroups({
+      owners: null,
+      members: null,
+      visitors: null,
+    });
+    h.sp.getItemsByIdsAsync = () => Promise.reject(new Error("read"));
 
     const associated = await h.identity.groups.associated();
 
@@ -269,28 +284,29 @@ describe("GroupManager — owner and membership flag come from siteGroups", () =
 
     expect(groups.map((g) => g.Title)).toEqual(["Auditors", "Just Deleted"]);
     expect(groups[1]!.CanCurrentUserViewMembership).toBeUndefined();
+    expect(groups[1]!.PrincipalType).toBe(8);
   });
 
-  it("groupsFor reads siteGroups in chunks a query string can hold", async () => {
+  it("groupsFor reads its groups by id in one call", async () => {
     const h = build();
     seedUser(h, { Id: 7, Title: "Ada", LoginName: "ada" });
     for (let id = 100; id < 220; id++) {
       seedGroup(h, { Id: id, Title: `g${id}`, OwnerId: 7 });
       seedMembership(h, id, 7);
     }
-    const sizes: number[] = [];
-    const paged = h.sp.getItemsPagedAsync.bind(h.sp);
-    h.sp.getItemsPagedAsync = (source, fields, pageSize, cursor, options) => {
-      const f = options?.filter;
-      if (f?.kind === "in") sizes.push(f.values.length);
-      return paged(source, fields, pageSize, cursor, options);
+    const reads: number[] = [];
+    const byIds = h.sp.getItemsByIdsAsync.bind(h.sp);
+    h.sp.getItemsByIdsAsync = (source, ids, fields, opts) => {
+      reads.push(ids.length);
+      return byIds(source, ids, fields, opts);
     };
+    h.sp.getItemsPagedAsync = () => Promise.reject(new Error("paged read"));
 
     const groups = await h.identity.groups.groupsFor(7);
 
-    expect(groups).toHaveLength(120);
+    expect(reads).toEqual([120]);
     expect(groups.every((g) => g.OwnerId === 7)).toBe(true);
-    expect(Math.max(...sizes)).toBeLessThanOrEqual(50);
+    expect(groups).toHaveLength(120);
   });
 
   it("isMember answers from the user's groups alone, without reading siteGroups", async () => {
@@ -306,7 +322,10 @@ describe("GroupManager — owner and membership flag come from siteGroups", () =
   it("associated carries the membership flag on the groups the web has", async () => {
     const h = build();
     seedGroup(h, { Id: 3, Title: "Site Owners", OwnerId: 3 });
-    h.ids.seedAssociatedGroups({ owners: { Id: 3, Title: "Site Owners" } });
+    h.ids.seedAssociatedGroups({
+      owners: { Id: 3, Title: "Site Owners" },
+      members: null,
+    });
 
     const associated = await h.identity.groups.associated();
 
@@ -323,6 +342,7 @@ describe("GroupManager — owner and membership flag come from siteGroups", () =
     const created = await h.identity.groups.create("New Auditors");
 
     expect(created.Title).toBe("New Auditors");
+    expect(created.PrincipalType).toBe(8);
     expect(h.ids.calls).toContain("createGroup:New Auditors");
   });
 });

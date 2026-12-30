@@ -3,6 +3,7 @@ import type {
   RoleAssignment,
 } from "../Permissions/permissionTypes.js";
 import type {
+  AssociatedGroupRecords,
   IIdentityProvider,
   IdentityBatchOperation,
   IdentityBatchResult,
@@ -20,6 +21,9 @@ import {
 } from "../Permissions/resources.js";
 
 type Rec = Record<string, unknown>;
+
+/** A provider's group records say they are groups. */
+const asGroup = (rec: Rec): Rec => ({ PrincipalType: 8, ...rec });
 
 /** Copied on the way in and out, so applied operations change the fake's state alone. */
 const copyAssignments = (from: readonly RoleAssignment[]): RoleAssignment[] =>
@@ -53,22 +57,25 @@ export class FakeIdentityProvider implements IIdentityProvider {
     if (typeof rec.Id === "number") this.#users.set(rec.Id, rec);
   }
 
-  #associated: { owners?: Rec; members?: Rec; visitors?: Rec } = {};
+  #associated: AssociatedGroupRecords = {};
 
-  /** Defaults to none, so a test that does not care is unaffected. */
-  seedAssociatedGroups(groups: {
-    owners?: Rec;
-    members?: Rec;
-    visitors?: Rec;
-  }): void {
-    this.#associated = groups;
+  /**
+   * Defaults to none. The fake answers with exactly the keys seeded, so seed `null` for a
+   * group the site is meant to lack.
+   */
+  seedAssociatedGroups(groups: AssociatedGroupRecords): void {
+    this.#associated = Object.fromEntries(
+      Object.entries(groups as Record<string, Rec | null>).map(
+        ([name, rec]) => [name, rec && asGroup(rec)],
+      ),
+    );
   }
 
   seedUser(rec: Rec): void {
     this.#users.set(rec.Id as number, rec);
   }
   seedGroup(rec: Rec): void {
-    this.#groups.set(rec.Id as number, rec);
+    this.#groups.set(rec.Id as number, asGroup(rec));
   }
 
   seedMembership(groupId: number, userId: number): void {
@@ -107,16 +114,8 @@ export class FakeIdentityProvider implements IIdentityProvider {
     return Promise.resolve(out);
   }
 
-  getAssociatedGroupsAsync(): Promise<{
-    owners?: Rec | null;
-    members?: Rec | null;
-    visitors?: Rec | null;
-  }> {
-    return Promise.resolve({
-      owners: this.#associated.owners ?? null,
-      members: this.#associated.members ?? null,
-      visitors: this.#associated.visitors ?? null,
-    });
+  getAssociatedGroupsAsync(): Promise<AssociatedGroupRecords> {
+    return Promise.resolve(this.#associated);
   }
 
   createGroupAsync(title: string, description?: string): Promise<Rec> {
@@ -130,7 +129,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
       );
     }
     const id = Math.max(0, ...[...this.#groups.keys()]) + 1;
-    const rec: Rec = { Id: id, Title: title };
+    const rec: Rec = asGroup({ Id: id, Title: title });
     if (description !== undefined) rec.Description = description;
     this.#groups.set(id, rec);
     return Promise.resolve(rec);

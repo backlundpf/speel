@@ -17,6 +17,7 @@ import type {
   IRoleDefinitionInfo,
 } from "@pnp/sp/security/index.js";
 import type {
+  AssociatedGroupRecords,
   IIdentityProvider,
   IdentityBatchOperation,
   IdentityBatchResult,
@@ -79,6 +80,13 @@ function fromPickerEntity(entity: PickerEntity): Rec {
   return rec;
 }
 
+/**
+ * A group record from `web/siteGroups` or its neighbours, which omit `PrincipalType` and return
+ * nothing but SharePoint groups. Stamping it here makes a group from these reads agree with the
+ * same group read through `ctx.siteGroups`.
+ */
+const asGroup = (rec: Rec): Rec => ({ ...rec, PrincipalType: 8 });
+
 export type { GraphGet, GraphGetRequest } from "./graphPeopleSearch.js";
 
 export interface SharePointIdentityProviderOptions {
@@ -112,7 +120,9 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   }
 
   async getUserGroupsAsync(userId: number): Promise<Rec[]> {
-    return await this.sp.web.getUserById(userId).groups();
+    return ((await this.sp.web.getUserById(userId).groups()) as Rec[]).map(
+      asGroup,
+    );
   }
 
   async getRoleDefinitionsAsync(): Promise<Rec[]> {
@@ -177,11 +187,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     await this.sp.web.roleDefinitions.getById(id).delete();
   }
 
-  async getAssociatedGroupsAsync(): Promise<{
-    owners?: Rec | null;
-    members?: Rec | null;
-    visitors?: Rec | null;
-  }> {
+  async getAssociatedGroupsAsync(): Promise<AssociatedGroupRecords> {
     // One expanded read rather than three fetches off web.associatedOwnerGroup and friends.
     // SharePoint omits or nulls the ones the web does not have, which is what makes the
     // nullability real rather than defensive.
@@ -195,10 +201,11 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       AssociatedVisitorGroup?: Rec | null;
     };
 
+    const group = (rec: Rec | null | undefined) => (rec ? asGroup(rec) : null);
     return {
-      owners: web.AssociatedOwnerGroup ?? null,
-      members: web.AssociatedMemberGroup ?? null,
-      visitors: web.AssociatedVisitorGroup ?? null,
+      owners: group(web.AssociatedOwnerGroup),
+      members: group(web.AssociatedMemberGroup),
+      visitors: group(web.AssociatedVisitorGroup),
     };
   }
 
@@ -210,7 +217,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     // PnP types this as ISiteGroupInfo — an interface, which gets no implicit index
     // signature, so it is not assignable to Rec. Spreading yields an anonymous object
     // type, which does. A cast would work too and would hide a genuine shape change.
-    return { ...created };
+    return asGroup({ ...created });
   }
 
   /**

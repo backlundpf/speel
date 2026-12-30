@@ -106,6 +106,7 @@ export type {
 
 // Provider seam
 export type {
+  AssociatedGroupNames,
   AssociatedGroupRecords,
   IIdentityProvider,
   IdentityBatchOperation,

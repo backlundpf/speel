@@ -1,4 +1,4 @@
-import type { PermissionKind } from "@speel/identity";
+import type { AssociatedGroups, PermissionKind } from "@speel/identity";
 
 // With @speel/pnpjs in the compilation, SharePoint's names join identity's.
 
@@ -18,3 +18,9 @@ void mask;
 // @ts-expect-error — SharePoint's casing is PascalCase; ours is camel, and only ours is valid.
 const pascal: PermissionKind = "AddListItems";
 void pascal;
+
+declare const groups: AssociatedGroups;
+void [groups.owners, groups.members, groups.visitors];
+
+// @ts-expect-error — only the groups SharePoint names.
+void groups.approvers;

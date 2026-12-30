@@ -12,6 +12,14 @@ declare module "../src/Roles/roleDefinitions.js" {
   }
 }
 
+declare module "../src/providers/IIdentityProvider.js" {
+  interface AssociatedGroupNames {
+    owners: true;
+    members: true;
+    visitors: true;
+  }
+}
+
 /** A stored source by title, whether or not an entity type is mapped to it. */
 export const source = (title: string): ResolvedResource => ({
   kind: "source",
