@@ -810,6 +810,11 @@ export class FakeStorageProvider
     payload: unknown,
   ): void {
     const k = listKey(list);
+    if (!this.store(list).has(itemId)) {
+      throw new Error(
+        `seedExpandPayload: no item ${itemId} in ${k} — add it first.`,
+      );
+    }
     let byItem = this.expandPayloads.get(k);
     if (!byItem) {
       byItem = new Map();

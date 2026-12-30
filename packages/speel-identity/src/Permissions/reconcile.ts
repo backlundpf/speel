@@ -70,8 +70,8 @@ const nameOf = (p: Principal): string => p.Title ?? `#${p.Id}`;
  *
  * `ISecurable`'s members are optional, so an entity read WITHOUT the securable expand would
  * otherwise diff as "inherits, holds nothing" — the worst silent default a diff engine could
- * have. The materializer always writes `[]` when the expand ran, so `undefined` reliably
- * means the snapshot was never loaded.
+ * have. A read that loaded the snapshot leaves a list, empty or not, so `undefined` reliably
+ * means it was never loaded. `held` is a copy: a report hands it to the caller.
  */
 function heldState(actual: ISecurable): {
   unique: boolean;
@@ -84,7 +84,7 @@ function heldState(actual: ISecurable): {
   }
   return {
     unique: actual.HasUniqueRoleAssignments === true,
-    held: actual.RoleAssignments,
+    held: actual.RoleAssignments.map((a) => ({ ...a, roles: [...a.roles] })),
   };
 }
 

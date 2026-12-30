@@ -60,8 +60,8 @@ const shaped = {
 
 const CHANGES_XML = `<listitems><Changes LastChangeToken="1;3;g;638400000000000000;9"></Changes></listitems>`;
 
-/** Serves `rawRow` on every read path and records each request's $select and $expand. */
-function fakeSp() {
+/** Serves `row` on every read path and records each request's $select and $expand. */
+function fakeSp(row: () => Record<string, unknown> = rawRow) {
   const requests: { selects: string[]; expands: string[] }[] = [];
   const queryable = (answer: () => unknown) => {
     const request = { selects: [] as string[], expands: [] as string[] };
@@ -81,15 +81,15 @@ function fakeSp() {
     q.filter = q.top = q.using = () => q;
     q[Symbol.asyncIterator] = async function* () {
       requests.push(request);
-      yield [rawRow()];
+      yield [row()];
     };
     return q;
   };
   const list = {
     get items() {
       return Object.assign(
-        queryable(() => ({ value: [rawRow()] })),
-        { getById: () => queryable(rawRow) },
+        queryable(() => ({ value: [row()] })),
+        { getById: () => queryable(row) },
       );
     },
     getListItemChangesSinceToken: async () => CHANGES_XML,
@@ -189,6 +189,55 @@ describe("SharePointProvider role-assignments expand", () => {
       expect(record).not.toHaveProperty("HasUniqueRoleAssignments");
     },
   );
+
+  it("converts a person column and role assignments asked for together, each its own way", async () => {
+    const { provider, requests } = fakeSp(() => ({
+      ...rawRow(),
+      Owner: { Id: 7, Title: "Ada", EMail: "ada@contoso.com" },
+    }));
+    const { items } = await provider.getItemsPagedAsync(
+      PROJECTS,
+      FIELDS,
+      50,
+      undefined,
+      {
+        expand: [
+          {
+            navColumn: "Owner",
+            selectFields: ["Title", "Email"],
+            source: { kind: "provider", key: "principals" },
+          },
+          clause,
+        ],
+      },
+    );
+
+    expect(requests).toEqual([
+      {
+        selects: [
+          "Id",
+          "Title",
+          "Owner/Title",
+          "Owner/EMail",
+          "RoleAssignments/Member",
+          "RoleAssignments/RoleDefinitionBindings",
+          "HasUniqueRoleAssignments",
+        ],
+        expands: [
+          "Owner",
+          "RoleAssignments",
+          "RoleAssignments/Member",
+          "RoleAssignments/RoleDefinitionBindings",
+        ],
+      },
+    ]);
+    expect(items).toEqual([
+      {
+        ...shaped,
+        Owner: { Id: 7, Title: "Ada", Email: "ada@contoso.com" },
+      },
+    ]);
+  });
 
   it("refuses an expand sourced from a key it does not serve", async () => {
     const { provider, requests } = fakeSp();

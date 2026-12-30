@@ -235,6 +235,17 @@ describe("diffSecurable", () => {
     expect(report.differences[0]!.kind).toBe("inheritance");
   });
 
+  it("reports a copy, so changing the report leaves the securable as it was read", () => {
+    const actual = {
+      HasUniqueRoleAssignments: true,
+      RoleAssignments: [{ member: ada, roles: ["Read"] }],
+    };
+    const report = diffSecurable(actual, wantAdaContribute, options);
+    report.assignments[0]!.roles.push("Contribute");
+    report.assignments.pop();
+    expect(actual.RoleAssignments).toEqual([{ member: ada, roles: ["Read"] }]);
+  });
+
   it("filters ignored roles from what is held, not from what is wanted", () => {
     const wanted: DesiredPermissions = {
       inherits: false,

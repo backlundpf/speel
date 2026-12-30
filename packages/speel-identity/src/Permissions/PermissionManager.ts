@@ -1,3 +1,4 @@
+import { InvalidOperationException } from "@speel/core";
 import { loadedSecurable } from "./securableExpand.js";
 
 import type { IEntity } from "@speel/core";
@@ -68,7 +69,14 @@ export class ResourcePermissions {
    * caller only discovers on await.
    */
   assignments(): Promise<RoleAssignment[]> {
-    return this.securable().then((s) => s.RoleAssignments ?? []);
+    return this.securable().then(({ RoleAssignments }) => {
+      if (RoleAssignments === undefined) {
+        throw new InvalidOperationException(
+          "The provider did not return the role assignments for this resource.",
+        );
+      }
+      return RoleAssignments;
+    });
   }
 
   /**

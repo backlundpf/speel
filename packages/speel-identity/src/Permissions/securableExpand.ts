@@ -22,26 +22,36 @@ export function securableExpand(): SpecialExpand {
       fields: [],
       source: { kind: "provider", key: "roleAssignments" },
       materialize: (target, record): void => {
-        Object.assign(
-          target,
-          loadedSecurable(record[SECURABLE_EXPAND] as ISecurable | undefined),
+        const loaded = loadedSecurable(
+          record[SECURABLE_EXPAND] as ISecurable | undefined,
         );
+        // Assigned even when undefined: a tracked entity may still hold an earlier read's.
+        target.RoleAssignments = loaded.RoleAssignments;
+        target.HasUniqueRoleAssignments = loaded.HasUniqueRoleAssignments;
       },
     }),
   };
 }
 
 /**
- * A provider's answer as the state of a securable that has been read: both members set, every
- * `member` a `Principal`. An absent answer inherits and holds nothing; `undefined` members are
- * kept for a securable nobody read.
+ * A provider's answer, with every `member` a `Principal`. No answer at all is a securable that
+ * inherits and holds nothing. An answer without `RoleAssignments` keeps them `undefined`, which
+ * means not loaded: the diff refuses that, where an empty list would read as "nobody holds
+ * anything".
  */
 export function loadedSecurable(answer: ISecurable | undefined): ISecurable {
+  if (answer === undefined) {
+    return { RoleAssignments: [], HasUniqueRoleAssignments: false };
+  }
+  const { RoleAssignments: assignments, HasUniqueRoleAssignments: unique } =
+    answer;
   return {
-    RoleAssignments: (answer?.RoleAssignments ?? []).map((a) => ({
-      member: toPrincipal({ ...a.member }),
-      roles: [...a.roles],
-    })),
-    HasUniqueRoleAssignments: answer?.HasUniqueRoleAssignments === true,
+    ...(assignments && {
+      RoleAssignments: assignments.map((a) => ({
+        member: toPrincipal({ ...a.member }),
+        roles: [...a.roles],
+      })),
+    }),
+    HasUniqueRoleAssignments: unique === true,
   };
 }

@@ -142,6 +142,20 @@ describe("PermissionManager", () => {
     expect(h.identity.hasChanges).toBe(false);
   });
 
+  it("refuses to report assignments the provider did not return", async () => {
+    const h = ready();
+    h.ids.getSecurableAsync = () =>
+      Promise.resolve({ HasUniqueRoleAssignments: true });
+    const contracts = h.identity.permissions.for(list("Contracts"));
+
+    const refused = await contracts.assignments().catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(InvalidOperationException);
+    expect((refused as Error).message).toMatch(
+      /did not return the role assignments/,
+    );
+    expect((await contracts.securable()).RoleAssignments).toBeUndefined();
+  });
+
   it("refuses an unsaved entity as a resource", async () => {
     const h = ready();
     expect(() =>

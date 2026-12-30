@@ -22,6 +22,8 @@ export interface SecurableSeedTarget {
  * State one row's permission snapshot: seeds what a storage provider answers the securable
  * expand with, so an entity read through `.expand((x) => x.RoleAssignments)` exercises the
  * real materializer. A row with nothing seeded inherits and holds nothing.
+ *
+ * The item must already exist in the fake — state is seeded onto it, not created.
  */
 export function seedSecurable(
   provider: SecurableSeedTarget,

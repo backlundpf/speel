@@ -11,6 +11,7 @@ import type {
 } from "@speel/core";
 import { QueryTranslationException } from "@speel/core";
 import { GROUP_MEMBERS_KEY } from "./groupMemberSource.js";
+import { ROLE_ASSIGNMENTS_KEY } from "./identity/securable.js";
 
 export const PRINCIPAL_SOURCE_KEYS = [
   "principals",
@@ -38,13 +39,16 @@ export function principalSourceKey(
 }
 
 /**
- * Whether an expand's source makes it a person column — or a throw naming a provider key
- * this provider does not serve.
+ * Whether an expand's source makes it a person column — or a throw naming a provider key no
+ * expand can use. Role assignments are not a person column: check for them first.
  */
 export function isPersonSource(source: ISourceHandle | undefined): boolean {
   if (source?.kind !== "provider") return false;
-  principalSourceKey(source);
-  return true;
+  if (servesPrincipalSource(source)) return true;
+  throw new Error(
+    `SharePointProvider: unknown provider source '${source.key}' in an expand. ` +
+      `An expand can use: ${[...PRINCIPAL_SOURCE_KEYS, ROLE_ASSIGNMENTS_KEY].join(", ")}.`,
+  );
 }
 
 /**

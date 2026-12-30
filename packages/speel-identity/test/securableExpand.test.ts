@@ -1,7 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
 import { FakeStorageProvider } from "@speel/core/testing";
-import { Principal, SpeelEntity, type ModelBuilder } from "@speel/core";
+import {
+  InvalidOperationException,
+  Principal,
+  SpeelEntity,
+  type ModelBuilder,
+} from "@speel/core";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
+import { diffSecurable } from "../src/Permissions/reconcile.js";
 
 const CONTRACTS = { kind: "title", value: "Contracts" } as const;
 
@@ -82,5 +88,41 @@ describe("the securable snapshot expand", () => {
       .toArrayAsync();
     expect(row!.HasUniqueRoleAssignments).toBe(false);
     expect(row!.RoleAssignments).toEqual([]);
+  });
+
+  it("reads an answered row with no assignments as holding nothing", async () => {
+    const { ctx, provider } = build();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", {
+      HasUniqueRoleAssignments: true,
+      RoleAssignments: [],
+    });
+    const [row] = await ctx.contracts
+      .expand((x) => x.RoleAssignments)
+      .toArrayAsync();
+    expect(row!.HasUniqueRoleAssignments).toBe(true);
+    expect(row!.RoleAssignments).toEqual([]);
+  });
+
+  it("keeps assignments the provider answered without as not loaded, so the diff refuses them", async () => {
+    const { ctx, provider } = build();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", PAYLOAD);
+    await ctx.contracts.expand((x) => x.RoleAssignments).toArrayAsync();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", {
+      HasUniqueRoleAssignments: true,
+    });
+
+    // The same tracked entity: what an earlier read loaded must not stand in for this one.
+    const [row] = await ctx.contracts
+      .expand((x) => x.RoleAssignments)
+      .toArrayAsync();
+
+    expect(row!.RoleAssignments).toBeUndefined();
+    expect(() =>
+      diffSecurable(
+        row!,
+        { inherits: false, assignments: [] },
+        { ignoreRoles: [] },
+      ),
+    ).toThrow(InvalidOperationException);
   });
 });

@@ -23,11 +23,14 @@ export const ROLE_ASSIGNMENT_PATHS = [
   "RoleAssignments/RoleDefinitionBindings",
 ] as const;
 
-/** Whether an expand asks for role assignments, by the key @speel/identity gives them. */
+/** The provider source @speel/identity's expand names. It answers an expand, never a query. */
+export const ROLE_ASSIGNMENTS_KEY = "roleAssignments";
+
+/** Whether an expand asks for role assignments. */
 export function isRoleAssignmentsSource(
   source: ISourceHandle | undefined,
 ): boolean {
-  return source?.kind === "provider" && source.key === "roleAssignments";
+  return source?.kind === "provider" && source.key === ROLE_ASSIGNMENTS_KEY;
 }
 
 /** A collection's rows, bare or in verbose OData's `{ results }`; undefined if not expanded. */
