@@ -203,8 +203,8 @@ cases cover the four rules, both insert paths, cold and warm principal resolutio
 principal failing its own operation, a small-page drain of `siteGroups`, typed upload metadata,
 and the typed boundary itself (a `Date`, a boolean and arrays round-tripped; a typed update with
 a `null` clear; a multi-value clear). `FakeStorageProvider` passes in core's unit suite;
-`SharePointProvider` passes live, run from an SPFx page against a SharePoint site (36/36 on
-2026-12-15). Do both.
+`SharePointProvider` passes live, inside a SharePoint page (37/37 on 2026-12-30), as part of the
+repo's own check: `npm run test:live`, described in `test/live/README.md`. Do both.
 
 ## Boundaries & gotchas
 

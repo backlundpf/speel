@@ -147,9 +147,10 @@ assigns at the web. `System.LimitedView` and `System.LimitedEdit` are the same k
 Speel gives them no special treatment, which means:
 
 - **Reads include them.** They appear in an assignment's `roles` beside the ones people granted.
-- **Expect a grant of one to fail.** Speel sends it like any other. SharePoint should reject it,
-  and the refusal then arrives in `IdentitySaveException.failures` with `outcome: "failed"` and
-  SharePoint's own message. The rest of the save is unaffected.
+- **Limited Access can be granted.** Speel sends that grant like any other and SharePoint accepts
+  it on an item, so nothing stops an app from making it by mistake.
+- **They outlast what caused them.** Deleting the shared item leaves Limited Access on the list and
+  the web. For a group, it goes when the group is deleted.
 - **A comparison has to skip them.** Pass `{ ignoreRoles: SYSTEM_ROLES }` to `diffSecurable` and
   `planOperations`. Without it nearly every web and list would show drift, and the plan would
   revoke Limited Access, which can cut people off from the items below.
@@ -157,10 +158,12 @@ Speel gives them no special treatment, which means:
 ### Request batching
 
 A save goes out as SharePoint `$batch` requests of up to 100 operations, one after another and in
-order. There is nothing to tune. When a request itself fails, its operations are `unknown`, since
-SharePoint may have applied them, and the provider sends nothing more: if the lost request held a
-break, a later grant would land on the parent. An aborted save stops before its next request. What
-to do with each outcome is on
+order. There is nothing to tune. PnPjs sends a request again, up to three times in all, when its
+answer does not arrive or SharePoint is busy. A repeat leaves permissions and groups as they should
+be, though removing a group member can then be reported as `failed` when it worked. Only when every
+send is lost are the operations `unknown`, since SharePoint may have applied them. The provider then
+sends nothing more: if the lost request held a break, a later grant would land on the parent. An
+aborted save stops before its next request. What to do with each outcome is on
 [identity's page](../../speel-identity/docs/identity.md).
 
 ### After a break
@@ -168,7 +171,11 @@ to do with each outcome is on
 Breaking inheritance without copying makes SharePoint give the caller Full Control, so nobody is
 locked out midway. `applySecurables` finds that role by its kind and revokes it once the grants
 have landed, unless the plan grants it to the caller. A plain `breakInheritance({ copyExisting:
-false })` leaves it in place.
+false })` leaves it in place. Either way, breaking an item leaves the caller Limited Access on the
+list above it.
+
+On a list, `resetDescendants` works only when the list was inheriting until then. On one that already
+has permissions of its own, SharePoint accepts the break and leaves its items as they are.
 
 ### People search
 
@@ -200,9 +207,10 @@ Graph call fails and search quietly falls back to the picker.
 
 - **`SYSTEM_ROLES` holds the English names.** Permission levels are named in the site's language.
   On another one, add the local names: `[...SYSTEM_ROLES, ...names]`. Limited Access is the `Name`
-  of `await identity.roles.getByKind("guest")`. Take the others, Web-Only Limited Access included,
-  from what `await identity.permissions.for(web()).assignments()` reports: their kinds have not
-  been checked, so do not look them up that way.
+  of `await identity.roles.getByKind("guest")`. Take the others from what
+  `await identity.permissions.for(web()).assignments()` reports: `System.LimitedView` and
+  `System.LimitedEdit` share the kind `system`, so a kind cannot tell them apart, and not every
+  site has a Web-Only Limited Access.
 
 - **Address a list one way within a save.** An entity type bound to its list by id and
   `list(title)` for that same list are ordered separately, so a grant through one can go out
