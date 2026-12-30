@@ -44,7 +44,12 @@ export const row = (type: EntityCtor, id: number): ResourceRef => ({
   id,
 });
 
-/** Stable identity, for grouping a save's operations and for keying permission caches. */
+/**
+ * Stable identity, for grouping a save's operations and for keying permission caches.
+ *
+ * A list bound by id and the same list named by title have different keys, so address a list
+ * one way within a save, or its operations are not ordered together.
+ */
 export function resourceKey(resource: ResolvedResource): string {
   switch (resource.kind) {
     case "root":

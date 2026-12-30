@@ -41,6 +41,19 @@ export class ResourceResolver {
     }
     if (isDescriptor(ref)) {
       if (ref.kind === "root") return ref;
+      if (ref.kind === "row") {
+        const missing =
+          ref.source === undefined
+            ? "type"
+            : ref.id === undefined
+              ? "id"
+              : undefined;
+        if (missing !== undefined) {
+          throw new InvalidOperationException(
+            `This row's ${missing} is undefined. Wait until it is known before asking about it.`,
+          );
+        }
+      }
       const source =
         typeof ref.source === "function"
           ? this.#sourceOf(ref.source)

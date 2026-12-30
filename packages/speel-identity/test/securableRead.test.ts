@@ -68,7 +68,7 @@ describe("permissions.for(resource).securable()", () => {
     expect(diffSecurable(snap, ownersOnly, options).status).toBe("matches");
   });
 
-  it("reads a list that inherits, and the web", async () => {
+  it("reads a list that inherits, and the root", async () => {
     const { identity } = build();
     const tags = await identity.permissions.for(source("Tags")).securable();
     expect(tags.HasUniqueRoleAssignments).toBe(false);

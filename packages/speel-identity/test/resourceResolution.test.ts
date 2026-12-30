@@ -123,4 +123,16 @@ describe("ResourceResolver", () => {
     );
     expect(() => resolver.resolve(undefined as never)).toThrow(/root\(\)/);
   });
+
+  it("refuses a row with no id, saying which part is missing", () => {
+    const loading = row(Contract, undefined as never);
+    expect(() => resolver.resolve(loading)).toThrow(InvalidOperationException);
+    expect(() => resolver.resolve(loading)).toThrow(/id is undefined/);
+  });
+
+  it("refuses a row with no type, saying which part is missing", () => {
+    const untyped = row(undefined as never, 7);
+    expect(() => resolver.resolve(untyped)).toThrow(InvalidOperationException);
+    expect(() => resolver.resolve(untyped)).toThrow(/type is undefined/);
+  });
 });
