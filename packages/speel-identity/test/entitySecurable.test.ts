@@ -7,9 +7,9 @@ import {
 import { FakeStorageProvider } from "@speel/core/testing";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
 import { initSpeelIdentity } from "../src/initSpeelIdentity.js";
-import { asRoleAssignments } from "../src/Permissions/securableExpand.js";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
 import { seedSecurable } from "../src/testing/seedSecurable.js";
+import { root } from "../src/Permissions/resources.js";
 
 const CONTRACTS = { kind: "title", value: "Contracts" } as const;
 const CONTRIBUTE = 1073741827;
@@ -50,19 +50,28 @@ describe("permissions.for(entity)", () => {
     identity.permissions.for(contract).grant(7, CONTRIBUTE);
     await identity.saveChangesAsync();
 
-    expect(ids.calls).toEqual([`addRole:item:Contracts:4:7:${CONTRIBUTE}`]);
+    expect(ids.calls).toEqual([
+      `addRole:row:title:Contracts:4:7:${CONTRIBUTE}`,
+    ]);
+  });
+
+  it("accepts an entity type and applies against its list", async () => {
+    const { identity, ids } = build();
+    identity.permissions.for(Contract).grant(7, CONTRIBUTE);
+    await identity.saveChangesAsync();
+    expect(ids.calls).toEqual([`addRole:title:Contracts:7:${CONTRIBUTE}`]);
   });
 
   it("still accepts explicit resource refs unchanged", async () => {
     const { identity, ids } = build();
-    identity.permissions.for({ kind: "web" }).grant(7, CONTRIBUTE);
+    identity.permissions.for(root()).grant(7, CONTRIBUTE);
     await identity.saveChangesAsync();
-    expect(ids.calls).toEqual([`addRole:web:7:${CONTRIBUTE}`]);
+    expect(ids.calls).toEqual([`addRole:root:7:${CONTRIBUTE}`]);
   });
 });
 
 describe("seedSecurable", () => {
-  it("round-trips: simple shape in, wire shape out, simple shape back", async () => {
+  it("reads back through the expand exactly what was stated", async () => {
     const { ctx, sp } = build();
     sp.seedRow(CONTRACTS, { Title: "C" });
     const stated = [
@@ -79,12 +88,7 @@ describe("seedSecurable", () => {
       .toArrayAsync();
 
     expect(row!.HasUniqueRoleAssignments).toBe(true);
-    // The entity carries the wire shape…
-    expect(row!.RoleAssignments![0]!.RoleDefinitionBindings[0]!.Name).toBe(
-      "Contribute",
-    );
-    // …and the converter restores exactly what was stated.
-    expect(asRoleAssignments(row!.RoleAssignments)).toEqual(stated);
+    expect(row!.RoleAssignments).toEqual(stated);
   });
 
   it("states an inheriting row when unique is omitted", async () => {

@@ -14,6 +14,7 @@ import {
   createEntityUserSettingsStore,
   createLocalUserSettingsStore,
 } from "../src/Settings/userSettingsStore.js";
+import { source } from "./platform.js";
 
 class AppContext extends IdentityDbContext {}
 class Thing {
@@ -103,7 +104,7 @@ describe("identity.settings", () => {
 });
 
 describe("identity.settings.canWrite", () => {
-  const SETTINGS = { kind: "list", list: USER_SETTINGS_LIST } as const;
+  const SETTINGS = source(USER_SETTINGS_LIST);
   function withPermissions() {
     const sp = new FakeStorageProvider();
     const ids = new FakeIdentityProvider();
@@ -114,21 +115,21 @@ describe("identity.settings.canWrite", () => {
   const settingsReads = (ids: FakeIdentityProvider): string[] =>
     ids.reads.filter((r) => r.includes(USER_SETTINGS_LIST));
 
-  it("canWrite is true with addListItems on the settings list", async () => {
+  it("canWrite is true with create on the settings list", async () => {
     const { identity, ids } = withPermissions();
-    ids.seedPermissions(SETTINGS, ["viewListItems", "addListItems"]);
+    ids.seedPermissions(SETTINGS, ["read", "create"]);
     expect(await identity.settings.canWrite!()).toBe(true);
   });
 
   it("canWrite is false without it", async () => {
     const { identity, ids } = withPermissions();
-    ids.seedPermissions(SETTINGS, ["viewListItems"]);
+    ids.seedPermissions(SETTINGS, ["read"]);
     expect(await identity.settings.canWrite!()).toBe(false);
   });
 
   it("reads access once across calls", async () => {
     const { identity, ids } = withPermissions();
-    ids.seedPermissions(SETTINGS, ["addListItems"]);
+    ids.seedPermissions(SETTINGS, ["create"]);
     await Promise.all([
       identity.settings.canWrite!(),
       identity.settings.canWrite!(),
@@ -139,7 +140,7 @@ describe("identity.settings.canWrite", () => {
 
   it("checks once even after a save drops identity's permission cache", async () => {
     const { identity, ids } = withPermissions();
-    ids.seedPermissions(SETTINGS, ["addListItems"]);
+    ids.seedPermissions(SETTINGS, ["create"]);
     await identity.settings.canWrite!();
     await identity.settings.set("k", 1);
     await identity.settings.canWrite!();
@@ -150,13 +151,18 @@ describe("identity.settings.canWrite", () => {
     const { identity, ids } = withPermissions();
     let calls = 0;
     const real = ids.getEffectivePermissionsAsync.bind(ids);
-    ids.seedPermissions(SETTINGS, ["addListItems"]);
+    ids.seedPermissions(SETTINGS, ["create"]);
     ids.getEffectivePermissionsAsync = (...args) => {
       calls += 1;
       return calls === 1 ? Promise.reject(new Error("boom")) : real(...args);
     };
     await expect(identity.settings.canWrite!()).rejects.toThrow("boom");
     expect(await identity.settings.canWrite!()).toBe(true);
+  });
+
+  it("refuses to answer when the context does not map UserSetting", async () => {
+    const { identity } = build(PlainContext);
+    await expect(identity.settings.canWrite!()).rejects.toThrow(/UserSetting/);
   });
 
   it("a store passed with useSettings is used as-is", () => {

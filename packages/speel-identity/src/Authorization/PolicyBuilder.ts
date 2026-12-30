@@ -1,8 +1,9 @@
 import type { PermissionKind } from "../Permissions/PermissionKind.js";
 import type { GroupRef, UserRef } from "../refs.js";
-import type {
-  ResolvedResource,
-  ResourceRef,
+import {
+  root,
+  type ResolvedResource,
+  type ResourceRef,
 } from "../Permissions/resources.js";
 
 /** What a policy's custom predicate is handed. */
@@ -27,8 +28,8 @@ export type PolicyRequirement =
 export interface Policy {
   readonly name: string;
   readonly requirements: readonly PolicyRequirement[];
-  /** Fixed at registration; `authorize`'s own argument wins when both are present. */
-  readonly scope: ResourceRef | undefined;
+  /** The root unless `on` named another; `authorize`'s own argument wins over either. */
+  readonly scope: ResourceRef;
 }
 
 /**
@@ -38,7 +39,7 @@ export interface Policy {
  */
 export class PolicyBuilder {
   readonly #requirements: PolicyRequirement[] = [];
-  #scope: ResourceRef | undefined;
+  #scope: ResourceRef = root();
 
   requirePermission(permission: PermissionKind): this {
     this.#requirements.push({ kind: "permission", permission });
@@ -56,14 +57,7 @@ export class PolicyBuilder {
     return this;
   }
 
-  onWeb(): this {
-    this.#scope = { kind: "web" };
-    return this;
-  }
-  onList(title: string): this {
-    this.#scope = { kind: "list", list: title };
-    return this;
-  }
+  /** The resource the policy asks about when `authorize` is not given one. */
   on(resource: ResourceRef): this {
     this.#scope = resource;
     return this;

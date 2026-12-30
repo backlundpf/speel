@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   initSpeelDbContext,
   InvalidOperationException,
@@ -59,7 +59,7 @@ function build(): {
   ids.seedRoleDefinition({
     Id: FULL_CONTROL_ID,
     Name: "Full Control",
-    RoleTypeKind: 5,
+    Kind: "administrator",
   });
   return { ctx, sp, ids, identity };
 }
@@ -75,6 +75,11 @@ class SharePointLikeFake extends FakeIdentityProvider {
   readonly held = new Map<string, Map<number, Set<number>>>();
   /** Grants to these principals fail regardless, to model a part-applied securable. */
   readonly failGrantsTo = new Set<number>();
+
+  constructor() {
+    super();
+    this.callerRoleOnBreak = "administrator";
+  }
 
   override executeBatchAsync(
     ops: readonly IdentityBatchOperation[],
@@ -134,11 +139,11 @@ function buildSharePointLike(): {
   const identity = initSpeelIdentity(ctx, (b) => b.useProvider(ids));
   ids.seedRoleDefinition({ Id: CONTRIBUTE_ID, Name: "Contribute" });
   ids.seedRoleDefinition({ Id: READ_ID, Name: "Read" });
-  // A localised site: the caller's automatic role is found by its type, not its name.
+  // A localised site: the caller's automatic role is found by its kind, not its name.
   ids.seedRoleDefinition({
     Id: FULL_CONTROL_ID,
     Name: "Contrôle total",
-    RoleTypeKind: 5,
+    Kind: "administrator",
   });
   return { ctx, sp, ids, identity };
 }
@@ -160,28 +165,33 @@ async function seededContract(
 const ada = { Id: 7, Title: "Ada", PrincipalType: 1 };
 const auditors = { Id: 3, Title: "Auditors", PrincipalType: 8 };
 
+const options = { ignoreRoles: ["Limited Access"] };
+
 const wantAdaContribute: DesiredPermissions = {
   inherits: false,
   assignments: [{ member: ada, roles: ["Contribute"] }],
 };
 
 describe("diffSecurable", () => {
-  it("matches when the securable grants exactly what is wanted (system roles ignored)", async () => {
+  it("matches when the securable grants exactly what is wanted (ignored roles aside)", async () => {
     const { sp, ctx } = build();
     const entity = await seededContract(sp, ctx, {
       unique: true,
       assignments: [
         { member: ada, roles: ["Contribute"] },
-        { member: auditors, roles: ["Limited Access"] }, // SharePoint's own bookkeeping
+        { member: auditors, roles: ["Limited Access"] }, // the platform's own bookkeeping
       ],
     });
 
-    const report = diffSecurable(entity, wantAdaContribute);
+    const report = diffSecurable(entity, wantAdaContribute, options);
     expect(report.status).toBe("matches");
     expect(report.differences).toEqual([]);
     expect(report.unique).toBe(true);
-    // The report speaks the library dialect.
-    expect(report.assignments[0]!.member.Title).toBe("Ada");
+    // What is held is reported whole: an ignored role is not compared, but it is there.
+    expect(report.assignments).toEqual([
+      { member: ada, roles: ["Contribute"] },
+      { member: auditors, roles: ["Limited Access"] },
+    ]);
   });
 
   it("reports missing, wrong-role (exact set), and extra", async () => {
@@ -201,7 +211,7 @@ describe("diffSecurable", () => {
       ],
     };
 
-    const report = diffSecurable(entity, desired);
+    const report = diffSecurable(entity, desired, options);
     expect(report.status).toBe("drift");
     const kinds = report.differences.map((d) => d.kind).sort();
     expect(kinds).toEqual(["extra", "missing", "wrong-role"]);
@@ -222,19 +232,70 @@ describe("diffSecurable", () => {
     });
     const wantInherit: DesiredPermissions = { inherits: true, assignments: [] };
 
-    expect(diffSecurable(inheriting, wantInherit).status).toBe("matches");
-    const report = diffSecurable(unique, wantInherit);
+    expect(diffSecurable(inheriting, wantInherit, options).status).toBe(
+      "matches",
+    );
+    const report = diffSecurable(unique, wantInherit, options);
     expect(report.status).toBe("drift");
     expect(report.differences[0]!.kind).toBe("inheritance");
+  });
+
+  it("reports a copy, so changing the report leaves the securable as it was read", () => {
+    const actual = {
+      HasUniqueRoleAssignments: true,
+      RoleAssignments: [{ member: ada, roles: ["Read"] }],
+    };
+    const report = diffSecurable(actual, wantAdaContribute, options);
+    report.assignments[0]!.roles.push("Contribute");
+    report.assignments.pop();
+    expect(actual.RoleAssignments).toEqual([{ member: ada, roles: ["Read"] }]);
+  });
+
+  it("filters ignored roles from what is held, not from what is wanted", () => {
+    const wanted: DesiredPermissions = {
+      inherits: false,
+      assignments: [{ member: ada, roles: ["Limited Access"] }],
+    };
+    const holdsIt = {
+      HasUniqueRoleAssignments: true,
+      RoleAssignments: wanted.assignments,
+    };
+    // Naming a platform role is the policy's mistake to see: the grant is planned and the
+    // platform refuses it.
+    expect(
+      diffSecurable(holdsIt, wanted, options).differences.map((d) => d.kind),
+    ).toEqual(["missing"]);
+    expect(planOperations(holdsIt, wanted, options)).toEqual([
+      { kind: "grant", principal: ada, role: "Limited Access" },
+    ]);
   });
 
   it("refuses an entity whose snapshot was never loaded", () => {
     const bare = new Contract();
     bare.Id = 1;
-    expect(() => diffSecurable(bare, wantAdaContribute)).toThrow(
+    expect(() => diffSecurable(bare, wantAdaContribute, options)).toThrow(
       InvalidOperationException,
     );
-    expect(() => planOperations(bare, wantAdaContribute)).toThrow(/expand/i);
+    expect(() => planOperations(bare, wantAdaContribute, options)).toThrow(
+      /expand/i,
+    );
+  });
+});
+
+describe("ignoreRoles", () => {
+  const visitor = { Id: 5, Title: "Visitor", PrincipalType: 1 };
+
+  it("neither reports nor revokes an ignored role", () => {
+    const actual = {
+      HasUniqueRoleAssignments: true,
+      RoleAssignments: [{ member: visitor, roles: ["Limited Access"] }],
+    };
+    const desired = { inherits: false, assignments: [] };
+    expect(diffSecurable(actual, desired, options).status).toBe("matches");
+    expect(planOperations(actual, desired, options)).toEqual([]);
+    expect(planOperations(actual, desired, { ignoreRoles: [] })).toEqual([
+      { kind: "revoke", principal: visitor, role: "Limited Access" },
+    ]);
   });
 });
 
@@ -249,7 +310,7 @@ describe("planOperations", () => {
       ],
     });
 
-    const plan = planOperations(entity, wantAdaContribute);
+    const plan = planOperations(entity, wantAdaContribute, options);
     expect(plan.map((op) => op.kind)).toEqual(["revoke", "revoke", "grant"]);
     expect(plan[2]).toMatchObject({ principal: ada, role: "Contribute" });
 
@@ -257,7 +318,7 @@ describe("planOperations", () => {
       unique: true,
       assignments: [{ member: ada, roles: ["Contribute"] }],
     });
-    expect(planOperations(matching, wantAdaContribute)).toEqual([]);
+    expect(planOperations(matching, wantAdaContribute, options)).toEqual([]);
   });
 
   it("breaks then grants the WHOLE desired set on an inheriting securable — no revokes", async () => {
@@ -272,7 +333,7 @@ describe("planOperations", () => {
       ],
     });
 
-    const plan = planOperations(entity, wantAdaContribute);
+    const plan = planOperations(entity, wantAdaContribute, options);
     expect(plan).toEqual([
       { kind: "break" },
       { kind: "grant", principal: ada, role: "Contribute" },
@@ -295,8 +356,8 @@ describe("planOperations", () => {
         { member: auditors, roles: ["Read", "Contribute"] },
       ],
     });
-    const planA = planOperations(first, wantAdaContribute);
-    const planB = planOperations(second, wantAdaContribute);
+    const planA = planOperations(first, wantAdaContribute, options);
+    const planB = planOperations(second, wantAdaContribute, options);
     expect(planB).toEqual(planA);
     expect(planA).toEqual([
       { kind: "revoke", principal: auditors, role: "Contribute" },
@@ -312,9 +373,9 @@ describe("planOperations", () => {
       unique: true,
       assignments: [{ member: ada, roles: ["Read"] }],
     });
-    expect(planOperations(entity, { inherits: true, assignments: [] })).toEqual(
-      [{ kind: "reset" }],
-    );
+    expect(
+      planOperations(entity, { inherits: true, assignments: [] }, options),
+    ).toEqual([{ kind: "reset" }]);
   });
 });
 
@@ -324,14 +385,21 @@ describe("applySecurables", () => {
     const first = await seededContract(sp, ctx, { assignments: [] });
     const third = await seededContract(sp, ctx, { assignments: [] });
     const unsaved = new Contract(); // no Id → its operations fail resolution
+    ids.callerRoleOnBreak = "administrator";
 
     const results = await applySecurables(identity, [
-      { resource: first, plan: planOperations(first, wantAdaContribute) },
+      {
+        resource: first,
+        plan: planOperations(first, wantAdaContribute, options),
+      },
       {
         resource: unsaved,
         plan: [{ kind: "grant", principal: ada, role: "Read" }],
       },
-      { resource: third, plan: planOperations(third, wantAdaContribute) },
+      {
+        resource: third,
+        plan: planOperations(third, wantAdaContribute, options),
+      },
     ]);
 
     expect(results.map((r) => r.ok)).toEqual([true, false, true]);
@@ -344,16 +412,16 @@ describe("applySecurables", () => {
     // land after the grants. copyExisting: false rides the break.
     expect(ids.batches).toEqual([4, 2]);
     expect(ids.calls).toContain(
-      `removeRole:item:Contracts:${first.Id}:${CALLER_ID}:${FULL_CONTROL_ID}`,
+      `removeRole:row:title:Contracts:${first.Id}:${CALLER_ID}:${FULL_CONTROL_ID}`,
     );
     expect(ids.calls).toContain(
-      `breakInheritance:item:Contracts:${first.Id}:false:false`,
+      `breakInheritance:row:title:Contracts:${first.Id}:false:false`,
     );
     expect(ids.calls).toContain(
-      `addRole:item:Contracts:${first.Id}:${ada.Id}:${CONTRIBUTE_ID}`,
+      `addRole:row:title:Contracts:${first.Id}:${ada.Id}:${CONTRIBUTE_ID}`,
     );
     expect(ids.calls).toContain(
-      `addRole:item:Contracts:${third.Id}:${ada.Id}:${CONTRIBUTE_ID}`,
+      `addRole:row:title:Contracts:${third.Id}:${ada.Id}:${CONTRIBUTE_ID}`,
     );
   });
 
@@ -364,7 +432,10 @@ describe("applySecurables", () => {
       assignments: [{ member: ada, roles: ["Contribute"] }],
     });
     const results = await applySecurables(identity, [
-      { resource: entity, plan: planOperations(entity, wantAdaContribute) },
+      {
+        resource: entity,
+        plan: planOperations(entity, wantAdaContribute, options),
+      },
     ]);
     expect(results).toEqual([{ ok: true, applied: 0 }]);
     expect(ids.batches).toHaveLength(0);
@@ -376,9 +447,208 @@ describe("applySecurables", () => {
     const result = await applySecurable(
       identity,
       entity,
-      planOperations(entity, wantAdaContribute),
+      planOperations(entity, wantAdaContribute, options),
     );
-    expect(result).toEqual({ ok: true, applied: 3 });
+    expect(result).toEqual({ ok: true, applied: 2 });
+  });
+
+  it("saves once after a break when the provider names no role the caller is left with", async () => {
+    const { sp, ctx, ids, identity } = build();
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const currentUser = vi.spyOn(ids, "getCurrentUserAsync");
+    const byKind = vi.spyOn(identity.roles, "getByKind");
+
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute, options),
+    );
+
+    expect(result).toEqual({ ok: true, applied: 2 });
+    expect(ids.batches).toHaveLength(1);
+    expect(currentUser).not.toHaveBeenCalled();
+    expect(byKind).not.toHaveBeenCalled();
+  });
+});
+
+describe("applySecurables when operations do not land", () => {
+  it("reports a lost request as uncertain, not a missing permission", async () => {
+    const { sp, ctx, ids, identity } = build();
+    ids.callerRoleOnBreak = "administrator";
+    ids.chunkSize = 2;
+    ids.loseChunk = 1;
+    const entities = [
+      await seededContract(sp, ctx, { assignments: [] }),
+      await seededContract(sp, ctx, { assignments: [] }),
+      await seededContract(sp, ctx, { assignments: [] }),
+    ];
+
+    const results = await applySecurables(
+      identity,
+      entities.map((resource) => ({
+        resource,
+        plan: planOperations(resource, wantAdaContribute, options),
+      })),
+    );
+
+    // Only the first landed whole, so only its caller's automatic role is revoked.
+    expect(results[0]).toEqual({ ok: true, applied: 3 });
+    expect(ids.calls.filter((c) => c.startsWith("removeRole"))).toEqual([
+      `removeRole:row:title:Contracts:${entities[0]!.Id}:${CALLER_ID}:${FULL_CONTROL_ID}`,
+    ]);
+
+    const [, lost, unsent] = results;
+    if (lost!.ok || unsent!.ok) throw new Error("expected both to fail");
+    expect(lost!.applied).toBe(0);
+    expect(lost!.failures.map((f) => f.outcome)).toEqual([
+      "unknown",
+      "unknown",
+    ]);
+    expect(lost!.message).toBe(
+      "0 of 2 operations applied. The save did not complete: 2 may or may not have been applied.",
+    );
+    expect(unsent!.failures.map((f) => f.outcome)).toEqual([
+      "notSent",
+      "notSent",
+    ]);
+    expect(unsent!.message).toBe(
+      "0 of 2 operations applied. The save did not complete: 2 were not sent.",
+    );
+    expect(identity.hasChanges).toBe(false);
+  });
+
+  it("counts what is uncertain and what was not sent separately", async () => {
+    const { sp, ctx, ids, identity } = build();
+    ids.chunkSize = 1;
+    ids.loseChunk = 1;
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const result = await applySecurable(identity, entity, [
+      { kind: "break" },
+      { kind: "grant", principal: ada, role: "Contribute" },
+      { kind: "grant", principal: ada, role: "Read" },
+    ]);
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.applied).toBe(1);
+    expect(result.failures[0]!.outcome).toBe("unknown");
+    expect(result.message).toBe(
+      "1 of 3 operations applied. The save did not complete: 1 may or may not have been applied, and 1 was not sent.",
+    );
+  });
+
+  it("claims no lost connection when the provider returned no result", async () => {
+    const { sp, ctx, ids, identity } = build();
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const execute = ids.executeBatchAsync.bind(ids);
+    vi.spyOn(ids, "executeBatchAsync").mockImplementationOnce(
+      async (ops, opts) => (await execute(ops, opts)).slice(0, 1),
+    );
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute, options),
+    );
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.message).toBe(
+      "1 of 2 operations applied. The save did not complete: 1 may or may not have been applied.",
+    );
+  });
+
+  it("tells a refusal and a lost request apart in one result", async () => {
+    const { sp, ctx, ids, identity } = build();
+    ids.chunkSize = 1;
+    ids.loseChunk = 2;
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const execute = ids.executeBatchAsync.bind(ids);
+    vi.spyOn(ids, "executeBatchAsync").mockImplementationOnce(
+      async (ops, opts) =>
+        (await execute(ops, opts)).map((result, i) =>
+          i === 1
+            ? {
+                kind: "failure",
+                clientToken: result.clientToken,
+                status: 403,
+                body: "Denied",
+              }
+            : result,
+        ),
+    );
+
+    const result = await applySecurable(identity, entity, [
+      { kind: "break" },
+      { kind: "grant", principal: ada, role: "Contribute" },
+      { kind: "grant", principal: ada, role: "Read" },
+      { kind: "grant", principal: auditors, role: "Read" },
+    ]);
+    if (result.ok) throw new Error("expected a failure");
+    expect(ids.batches).toEqual([1, 1, 1]);
+    expect(result.applied).toBe(1);
+    expect(result.failures.map((f) => f.outcome)).toEqual([
+      "failed",
+      "unknown",
+      "notSent",
+    ]);
+    expect(result.message).toBe(
+      "1 of 4 operations applied, 1 failed. You may not have permission to change permissions on this resource. The save did not complete: 1 may or may not have been applied, and 1 was not sent.",
+    );
+  });
+
+  it("reports a loss in the save that revokes the caller's automatic role", async () => {
+    const { sp, ctx, ids, identity } = build();
+    ids.callerRoleOnBreak = "administrator";
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const execute = ids.executeBatchAsync.bind(ids);
+    vi.spyOn(ids, "executeBatchAsync").mockImplementationOnce(
+      async (ops, opts) => {
+        const results = await execute(ops, opts);
+        ids.loseChunk = 0; // the next save's only request
+        return results;
+      },
+    );
+
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute, options),
+    );
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.applied).toBe(2);
+    expect(result.failures).toHaveLength(1);
+    expect(result.failures[0]).toMatchObject({
+      outcome: "unknown",
+      operation: { op: "revoke" },
+    });
+    expect(result.message).not.toMatch(/permission/i);
+    expect(result.message).toMatch(/^2 of 3 operations applied\./);
+  });
+
+  it("suggests a missing permission when the platform refused an operation", async () => {
+    const { sp, ctx, ids, identity } = buildSharePointLike();
+    ids.failGrantsTo.add(ada.Id);
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute, options),
+    );
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.failures.map((f) => f.outcome)).toEqual(["failed"]);
+    expect(result.message).toContain("1 of 2 operations applied, 1 failed.");
+    expect(result.message).toContain("You may not have permission");
+    expect(result.message).not.toContain("connection");
+  });
+
+  it("does not blame permissions for a reference that did not resolve", async () => {
+    const { sp, ctx, identity } = build();
+    const entity = await seededContract(sp, ctx, {
+      unique: true,
+      assignments: [],
+    });
+    const result = await applySecurable(identity, entity, [
+      { kind: "grant", principal: ada, role: "No Such Role" },
+    ]);
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.failures.map((f) => f.outcome)).toEqual(["failed"]);
+    expect(result.message).toBe("0 of 1 operations applied, 1 failed.");
   });
 });
 
@@ -392,11 +662,11 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     const result = await applySecurable(
       identity,
       entity,
-      planOperations(entity, wantAdaContribute),
+      planOperations(entity, wantAdaContribute, options),
     );
 
     expect(result).toEqual({ ok: true, applied: 3 });
-    expect(ids.effective(`item:Contracts:${entity.Id}`)).toEqual([
+    expect(ids.effective(`row:title:Contracts:${entity.Id}`)).toEqual([
       `${ada.Id}:${CONTRIBUTE_ID}`,
     ]);
   });
@@ -408,13 +678,17 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     await applySecurable(
       identity,
       entity,
-      planOperations(entity, {
-        inherits: false,
-        assignments: [{ member: me, roles: ["Read"] }],
-      }),
+      planOperations(
+        entity,
+        {
+          inherits: false,
+          assignments: [{ member: me, roles: ["Read"] }],
+        },
+        options,
+      ),
     );
 
-    expect(ids.effective(`item:Contracts:${entity.Id}`)).toEqual([
+    expect(ids.effective(`row:title:Contracts:${entity.Id}`)).toEqual([
       `${CALLER_ID}:${READ_ID}`,
     ]);
   });
@@ -426,15 +700,19 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     const result = await applySecurable(
       identity,
       entity,
-      planOperations(entity, {
-        inherits: false,
-        assignments: [{ member: me, roles: ["Contrôle total"] }],
-      }),
+      planOperations(
+        entity,
+        {
+          inherits: false,
+          assignments: [{ member: me, roles: ["Contrôle total"] }],
+        },
+        options,
+      ),
     );
 
     expect(result).toEqual({ ok: true, applied: 2 });
     expect(ids.batches).toHaveLength(1);
-    expect(ids.effective(`item:Contracts:${entity.Id}`)).toEqual([
+    expect(ids.effective(`row:title:Contracts:${entity.Id}`)).toEqual([
       `${CALLER_ID}:${FULL_CONTROL_ID}`,
     ]);
   });
@@ -447,13 +725,13 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     const result = await applySecurable(
       identity,
       entity,
-      planOperations(entity, wantAdaContribute),
+      planOperations(entity, wantAdaContribute, options),
     );
 
     expect(result.ok).toBe(false);
     expect(result.applied).toBe(1); // the break
     expect(ids.batches).toHaveLength(1);
-    expect(ids.effective(`item:Contracts:${entity.Id}`)).toEqual([
+    expect(ids.effective(`row:title:Contracts:${entity.Id}`)).toEqual([
       `${CALLER_ID}:${FULL_CONTROL_ID}`,
     ]);
   });
@@ -464,8 +742,8 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     const b = await seededContract(sp, ctx, { assignments: [] });
 
     const results = await applySecurables(identity, [
-      { resource: a, plan: planOperations(a, wantAdaContribute) },
-      { resource: b, plan: planOperations(b, wantAdaContribute) },
+      { resource: a, plan: planOperations(a, wantAdaContribute, options) },
+      { resource: b, plan: planOperations(b, wantAdaContribute, options) },
     ]);
 
     expect(results).toEqual([
@@ -474,7 +752,7 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     ]);
     expect(ids.batches).toEqual([4, 2]);
     for (const e of [a, b]) {
-      expect(ids.effective(`item:Contracts:${e.Id}`)).toEqual([
+      expect(ids.effective(`row:title:Contracts:${e.Id}`)).toEqual([
         `${ada.Id}:${CONTRIBUTE_ID}`,
       ]);
     }
@@ -492,7 +770,7 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
       applySecurable(
         identity,
         entity,
-        planOperations(entity, wantAdaContribute),
+        planOperations(entity, wantAdaContribute, options),
       ),
     ).rejects.toBeInstanceOf(InvalidOperationException);
     expect(ids.batches).toHaveLength(0);

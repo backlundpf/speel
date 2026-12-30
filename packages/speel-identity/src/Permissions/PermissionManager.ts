@@ -1,21 +1,22 @@
-import {
-  asRoleAssignments,
-  materializeSPRoleAssignments,
-} from "./securableExpand.js";
+import { InvalidOperationException } from "@speel/core";
+import { loadedSecurable } from "./securableExpand.js";
 
-import type { IEntity } from "@speel/core";
 import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
 import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
 import type { IdentityChangeQueue } from "../Save/IdentityChangeQueue.js";
 import type { PrincipalRef, RoleRef } from "../refs.js";
+import type { RoleKind } from "../Roles/roleDefinitions.js";
 import type { ResourceResolver } from "./ResourceResolver.js";
-import { item, type ResourceRef } from "./resources.js";
+import type { ResourceRef } from "./resources.js";
 
 export interface BreakInheritanceOptions {
   /** Keep the assignments inherited from the parent as a starting point. Default true. */
   copyExisting?: boolean;
-  /** Also break inheritance on everything below this. Default false. */
-  clearSubscopes?: boolean;
+  /**
+   * Also make everything below this inherit from it again, discarding the unique assignments
+   * there. When false, whatever already has unique assignments keeps them. Default false.
+   */
+  resetDescendants?: boolean;
 }
 
 /**
@@ -42,7 +43,7 @@ export class ResourcePermissions {
       op: "breakInheritance",
       resource: this.resource,
       copyExisting: opts.copyExisting ?? true,
-      clearSubscopes: opts.clearSubscopes ?? false,
+      resetDescendants: opts.resetDescendants ?? false,
     });
     return this;
   }
@@ -71,34 +72,27 @@ export class ResourcePermissions {
    * caller only discovers on await.
    */
   assignments(): Promise<RoleAssignment[]> {
-    return this.provider
-      .getRoleAssignmentsAsync(this.resolver.resolve(this.resource))
-      .then((records) =>
-        asRoleAssignments(materializeSPRoleAssignments(records)),
-      );
+    return this.securable().then(({ RoleAssignments }) => {
+      if (RoleAssignments === undefined) {
+        throw new InvalidOperationException(
+          "The provider did not return the role assignments for this resource.",
+        );
+      }
+      return RoleAssignments;
+    });
   }
 
   /**
    * The whole permission state here — unique or inheriting, and every assignment — in the
-   * shape an entity's securable expand materializes, so `diffSecurable`, `planOperations` and
-   * `applySecurables` take it for any resource: a web, a list, a folder by its item id. Immediate.
+   * shape an entity's securable expand loads, so `diffSecurable`, `planOperations` and
+   * `applySecurables` take it for any resource: the root, a source, a row. Immediate.
    * Not `async`, for the reason `assignments()` gives.
    */
   securable(): Promise<ISecurable> {
     return this.provider
       .getSecurableAsync(this.resolver.resolve(this.resource))
-      .then((rec) => ({
-        HasUniqueRoleAssignments: rec.HasUniqueRoleAssignments === true,
-        RoleAssignments: materializeSPRoleAssignments(rec.RoleAssignments),
-      }));
+      .then(loadedSecurable);
   }
-}
-
-function isResourceRef(r: ResourceRef | IEntity): r is ResourceRef {
-  const kind = (r as { kind?: unknown }).kind;
-  return (
-    kind === "web" || kind === "list" || kind === "item" || kind === "entity"
-  );
 }
 
 /** Permission changes, addressed by resource. */
@@ -109,13 +103,18 @@ export class PermissionManager {
     private readonly queue: IdentityChangeQueue,
   ) {}
 
+  /** @internal What `applySecurables` revokes after a break; the provider states it. */
+  get callerRoleOnBreak(): RoleKind | undefined {
+    return this.provider.callerRoleOnBreak;
+  }
+
   /**
-   * Accepts a descriptor or the entity itself — an entity is sugar for `item(entity)`,
-   * with its list and id resolved from the model at save time.
+   * Accepts a descriptor, an entity type for its source, or an entity for its row. The source
+   * and id are resolved from the model at save time, or when a read asks for them.
    */
-  for(resource: ResourceRef | IEntity): ResourcePermissions {
+  for(resource: ResourceRef): ResourcePermissions {
     return new ResourcePermissions(
-      isResourceRef(resource) ? resource : item(resource),
+      resource,
       this.provider,
       this.resolver,
       this.queue,

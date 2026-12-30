@@ -49,7 +49,7 @@ export class IdentityOptionsBuilder {
   get options(): IIdentityOptions {
     if (!this.#provider) {
       throw new InvalidOperationException(
-        "No identity provider configured. Call useProvider(useSharePointIdentity(spfxContext)).",
+        "No identity provider configured. Pass a provider package's identity factory to useProvider().",
       );
     }
     return Object.freeze({

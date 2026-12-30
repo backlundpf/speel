@@ -7,8 +7,6 @@ import type { ResourceRef } from "../Permissions/resources.js";
  * That is what lets staging be synchronous — `db.set(X).add(entity)` does not make you await
  * either — and it means a reference to something created later in the same batch still
  * resolves, because resolution happens at save.
- *
- * The next cycle adds the permission operations; the union is deliberately open for them.
  */
 export type IdentityOperation =
   | {
@@ -25,7 +23,7 @@ export type IdentityOperation =
       readonly op: "breakInheritance";
       readonly resource: ResourceRef;
       readonly copyExisting: boolean;
-      readonly clearSubscopes: boolean;
+      readonly resetDescendants: boolean;
     }
   | { readonly op: "resetInheritance"; readonly resource: ResourceRef }
   | {

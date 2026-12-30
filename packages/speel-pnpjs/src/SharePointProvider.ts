@@ -62,6 +62,11 @@ import { toODataString } from "./toODataString.js";
 import { maxInFilterValues as inFilterBudget } from "./queryStringBudget.js";
 import { coerceRecord, coerceRecords } from "./readValues.js";
 import {
+  isRoleAssignmentsSource,
+  ROLE_ASSIGNMENT_PATHS,
+} from "./identity/securable.js";
+import {
+  isPersonSource,
   principalSourceKey,
   selectFor,
   translateFilter,
@@ -353,18 +358,21 @@ export class SharePointProvider
     const expands: string[] = [];
     for (const e of expand ?? []) {
       expands.push(e.navColumn);
-      // A provider-routed target is a person column: the inline expand answers
-      // from the UIL in its own spelling and projects four columns, so the
+      if (isRoleAssignmentsSource(e.source)) {
+        expands.push(...ROLE_ASSIGNMENT_PATHS);
+        selects.push(...ROLE_ASSIGNMENT_PATHS, "HasUniqueRoleAssignments");
+        continue;
+      }
+      // Any other provider-routed target is a person column: the inline expand
+      // answers from the UIL in its own spelling and projects four columns, so the
       // clause's fields are mapped onto those and the rest dropped.
-      const person = e.source?.kind === "provider";
+      const person = isPersonSource(e.source);
       for (const f of e.selectFields) {
         const column = person ? personExpandColumn(f) : f;
         if (column === undefined) continue;
         const path = `${e.navColumn}/${column}`;
         if (!selects.includes(path)) selects.push(path);
       }
-      if (e.expandPaths) expands.push(...e.expandPaths);
-      if (e.selectPaths) selects.push(...e.selectPaths);
     }
     for (const f of fields) {
       const slash = f.indexOf("/");

@@ -1,7 +1,8 @@
 # @speel/pnpjs
 
 PnPjs-backed SharePoint provider for [`@speel/core`](../speel-core) plus the
-SharePoint schema provider for [`@speel/migrations`](../speel-migrations).
+SharePoint schema provider for [`@speel/migrations`](../speel-migrations) and the
+SharePoint identity provider for [`@speel/identity`](../speel-identity).
 Owns `@pnp/sp` as a typed peer; importing the package root applies the
 `useSharePoint(…)` augmentation to `DbContextOptionsBuilder` and exposes the
 typed `getSPFI(context)` escape hatch. You only need this package in production
@@ -16,11 +17,12 @@ SPFx — tests can plug a fake provider into `@speel/core` directly (see
 npm install @speel/pnpjs@beta @speel/core@beta @pnp/sp @pnp/queryable @pnp/logging
 ```
 
-`@speel/migrations` is an **optional peer** — install it only when you use the
-schema provider:
+`@speel/migrations` and `@speel/identity` are **optional peers** — install each only
+when you use its provider:
 
 ```bash
 npm install @speel/migrations@beta        # only for migration apply / schema work
+npm install @speel/identity@beta          # only for users, groups and permissions
 ```
 
 ---
@@ -124,5 +126,8 @@ const openTasks = await ctx.tasks
   folders, batching writes, or dropping to raw PnPjs.
 - [Principals](docs/principals.md) — read when reading users or groups through the
   provider, writing person columns, or puzzling over `PrincipalType`.
+- [SharePoint identity](docs/identity.md) — read when using `@speel/identity` on SharePoint: its
+  permission names and role kinds, webs and lists as resources, request batching, people search,
+  or "Limited Access".
 - [Schema provider](docs/schema.md) — read when wiring `useSharePointSchema` into
   a `Migrator` or understanding how FieldSpec kinds map to SharePoint columns.

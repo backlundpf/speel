@@ -1,11 +1,19 @@
 import type { PermissionKind } from "../Permissions/PermissionKind.js";
 
-/** A role definition ("Full Control", "Edit", "Read", …), as SharePoint reports it. */
+/**
+ * A provider's stable, language-independent names for the roles its platform defines. Empty
+ * here: each provider package adds its own by augmentation.
+ */
+export interface RoleKindNames {}
+export type RoleKind = keyof RoleKindNames;
+
+/** A role definition ("Full Control", "Edit", "Read", …), as the provider reports it. */
 export interface RoleDefinition {
   Id: number;
   Name?: string;
   Description?: string;
-  RoleTypeKind?: number;
+  /** Which of the platform's own roles this is. Absent on custom roles. */
+  Kind?: RoleKind;
 }
 
 /** A permission level to create: its name, its display extras, and what it permits. */
@@ -16,7 +24,7 @@ export interface RoleDefinitionSpec {
   permissions: readonly PermissionKind[];
 }
 
-/** A level to create from another's mask, with the difference expressed in names. */
+/** A level to create from another's permissions, with the difference expressed in names. */
 export interface RoleDefinitionCloneSpec {
   name: string;
   description?: string;
@@ -50,7 +58,6 @@ export function toRoleDefinition(rec: Record<string, unknown>): RoleDefinition {
   const rd: RoleDefinition = { Id: rec.Id as number };
   if (rec.Name !== undefined) rd.Name = rec.Name as string;
   if (rec.Description !== undefined) rd.Description = rec.Description as string;
-  if (rec.RoleTypeKind !== undefined)
-    rd.RoleTypeKind = rec.RoleTypeKind as number;
+  if (rec.Kind !== undefined) rd.Kind = rec.Kind as RoleKind;
   return rd;
 }

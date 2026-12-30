@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { spfi, DefaultInit, DefaultHeaders } from "@pnp/sp";
 import { DefaultParse, type Queryable } from "@pnp/queryable";
 import { SharePointIdentityProvider } from "../src/identity/SharePointIdentityProvider.js";
+import { itemIn } from "../src/identity/resources.js";
 
 // Real PnP, fake transport. PnP's DefaultInit sends GETs with `cache: "no-cache"`, so the
 // browser revalidates a cached copy by ETag; an item's or list's ETag tracks its content
@@ -33,7 +34,7 @@ function capture(body: unknown) {
   };
 }
 
-const ITEM = { kind: "item", list: "Tasks", id: 39 } as const;
+const ITEM = itemIn("Tasks", 39);
 
 describe("SharePointIdentityProvider permission reads bypass the HTTP cache", () => {
   it("reads a securable snapshot with cache: no-store", async () => {
@@ -44,12 +45,6 @@ describe("SharePointIdentityProvider permission reads bypass the HTTP cache", ()
     await new SharePointIdentityProvider(sp).getSecurableAsync(ITEM);
     expect(seen).toHaveLength(1);
     expect(seen[0]!.cache).toBe("no-store");
-  });
-
-  it("reads role assignments with cache: no-store", async () => {
-    const { sp, seen } = capture([]);
-    await new SharePointIdentityProvider(sp).getRoleAssignmentsAsync(ITEM);
-    expect(seen.map((s) => s.cache)).toEqual(["no-store"]);
   });
 
   it("reads another user's effective permissions with cache: no-store", async () => {

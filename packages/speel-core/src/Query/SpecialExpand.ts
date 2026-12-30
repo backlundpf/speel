@@ -1,8 +1,8 @@
 import type { IExpandSpec } from "./IncludeNode.js";
 
 /**
- * A model-registered expandable that is not an FK navigation: it owns its whole wire
- * clause (nested $expand/$select paths, extra top-level $select fields) and its own
+ * A model-registered expandable that is not an FK navigation: it names the source the
+ * provider answers from, whose reading is the provider's business, and owns its own
  * materialization. `Query.expand()` consults the registry by selector name before the
  * navigation machinery, and `Materialize` runs `spec().materialize` instead of nav
  * attachment.

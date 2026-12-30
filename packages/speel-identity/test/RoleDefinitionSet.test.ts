@@ -3,17 +3,17 @@ import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
 import { RoleDefinitionSet } from "../src/Roles/RoleDefinitionSet.js";
 
 describe("RoleDefinitionSet", () => {
-  it("resolves by name, type, and id", async () => {
+  it("resolves by name, kind, and id", async () => {
     const provider = new FakeIdentityProvider();
     provider.seedRoleDefinition({
       Id: 1073741827,
       Name: "Edit",
-      RoleTypeKind: 6,
+      Kind: "contributor",
     });
     provider.seedRoleDefinition({
       Id: 1073741826,
       Name: "Read",
-      RoleTypeKind: 2,
+      Kind: "reader",
     });
     const set = new RoleDefinitionSet(provider);
 
@@ -21,9 +21,9 @@ describe("RoleDefinitionSet", () => {
     expect(edit).toMatchObject({
       Id: 1073741827,
       Name: "Edit",
-      RoleTypeKind: 6,
+      Kind: "contributor",
     });
-    const read = await set.getByTypeAsync(2);
+    const read = await set.getByKindAsync("reader");
     expect(read!.Name).toBe("Read");
     const byId = await set.getByIdAsync(1073741827);
     expect(byId!.Name).toBe("Edit");
@@ -35,32 +35,35 @@ describe("RoleDefinitionSet", () => {
     provider.seedRoleDefinition({
       Id: 1073741827,
       Name: "Edit",
-      RoleTypeKind: 6,
+      Kind: "contributor",
     });
     provider.seedRoleDefinition({
       Id: 1073741826,
       Name: "Read",
-      RoleTypeKind: 2,
+      Kind: "reader",
     });
     const set = new RoleDefinitionSet(provider);
 
     const map = await set.getAllByNameAsync();
     expect(map).toBeInstanceOf(Map);
     expect([...map.keys()].sort()).toEqual(["Edit", "Read"]);
-    expect(map.get("Edit")).toMatchObject({ Id: 1073741827, RoleTypeKind: 6 });
+    expect(map.get("Edit")).toMatchObject({
+      Id: 1073741827,
+      Kind: "contributor",
+    });
     expect(map.get("Read")!.Id).toBe(1073741826);
   });
 
   it("caches the fetch: many lookups hit the provider once; clearCache refetches", async () => {
     const provider = new FakeIdentityProvider();
-    provider.seedRoleDefinition({ Id: 1, Name: "Edit", RoleTypeKind: 6 });
-    provider.seedRoleDefinition({ Id: 2, Name: "Read", RoleTypeKind: 2 });
+    provider.seedRoleDefinition({ Id: 1, Name: "Edit", Kind: "contributor" });
+    provider.seedRoleDefinition({ Id: 2, Name: "Read", Kind: "reader" });
     const spy = vi.spyOn(provider, "getRoleDefinitionsAsync");
     const set = new RoleDefinitionSet(provider);
 
     await set.getByNameAsync("Edit");
     await set.getByIdAsync(2);
-    await set.getByTypeAsync(6);
+    await set.getByKindAsync("contributor");
     await set.getAllByNameAsync();
     expect(spy).toHaveBeenCalledTimes(1);
 

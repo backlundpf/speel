@@ -344,3 +344,17 @@ describe("FakeStorageProvider query options", () => {
     expect(r2.items.length).toBe(3);
   });
 });
+
+describe("FakeStorageProvider.seedExpandPayload", () => {
+  it("refuses a row that does not exist, naming it", () => {
+    const provider = new FakeStorageProvider();
+    const list = { kind: "title", value: "Gadgets" } as const;
+    provider.seedRow(list, { Title: "G" });
+    expect(() => provider.seedExpandPayload(list, 2, "Fancy", {})).toThrow(
+      /no item 2 .*add it first/,
+    );
+    expect(() =>
+      provider.seedExpandPayload(list, 1, "Fancy", {}),
+    ).not.toThrow();
+  });
+});

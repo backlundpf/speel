@@ -1,11 +1,10 @@
 {
   "name": "@speel/identity",
   "version": "0.1.0-beta.10",
-  "description": "Signed-in user, groups, and permissions for @speel/core over SharePoint's own security model.",
+  "description": "Signed-in user, groups, roles, and permissions for @speel/core, over any platform with an identity provider.",
   "keywords": [
-    "sharepoint",
-    "spfx",
     "identity",
+    "authorization",
     "permissions",
     "principals"
   ],

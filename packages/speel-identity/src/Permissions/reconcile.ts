@@ -1,8 +1,10 @@
 import { InvalidOperationException } from "@speel/core";
-import { IdentitySaveException } from "../errors.js";
-import { asRoleAssignments } from "./securableExpand.js";
+import {
+  IdentitySaveException,
+  OperationRefusedError,
+  type IdentityOperationFailure,
+} from "../errors.js";
 
-import type { IEntity } from "@speel/core";
 import type { Principal, SiteUser } from "@speel/core";
 import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
 import type { RoleDefinition } from "../Roles/roleDefinitions.js";
@@ -11,15 +13,14 @@ import type { SpeelIdentity } from "../SpeelIdentity.js";
 import type { IdentityOperation } from "../Save/IdentityChangeQueue.js";
 
 /**
- * Roles SharePoint manages itself. Granting anyone rights to a child securable gives them
- * `Limited Access` on every ancestor, so comparing these would put nearly every resource in
- * drift and bury the real findings. They are displayed, never compared.
+ * How to compare. Always passed, because forgetting the platform's own roles would be silent
+ * and harmful: they would bury the real findings, and revoking one could cut off access
+ * elsewhere. A platform with no such roles passes `[]`.
  */
-export const SYSTEM_ROLES: readonly string[] = [
-  "Limited Access",
-  "System.LimitedView",
-  "System.LimitedEdit",
-];
+export interface DiffOptions {
+  /** Roles the platform assigns itself: never compared, never revoked. */
+  readonly ignoreRoles: readonly string[];
+}
 
 /** What a policy wants one securable to grant. The engine's only input type of its own. */
 export interface DesiredPermissions {
@@ -36,7 +37,7 @@ export interface SecurableDifference {
 export interface SecurableReport {
   status: "matches" | "drift";
   unique: boolean;
-  /** What the securable holds, in the library dialect. */
+  /** What the securable holds, ignored roles included. */
   assignments: RoleAssignment[];
   differences: SecurableDifference[];
 }
@@ -45,7 +46,7 @@ export interface SecurableReport {
 export type PlannedOperation =
   /**
    * "Break inheritance, leaving only what this plan grants": applying it also revokes the
-   * Full Control SharePoint hands the caller on a no-copy break, unless the plan grants the
+   * role the platform leaves the caller with on a no-copy break, unless the plan grants the
    * caller that role (see `applySecurables`).
    */
   | { kind: "break" }
@@ -56,12 +57,18 @@ type AssignmentOperation = Extract<PlannedOperation, { principal: Principal }>;
 
 export type ApplyResult =
   | { ok: true; applied: number }
-  | { ok: false; applied: number; message: string };
+  | {
+      ok: false;
+      /** What is known to have landed. */
+      applied: number;
+      message: string;
+      /** Each operation that did not, or may not have; `outcome` says which. */
+      failures: readonly IdentityOperationFailure[];
+    };
 
 /** One securable and the operations that would converge it. */
 export interface SecurablePlan {
-  /** An entity is `item(entity)` sugar, exactly as on `permissions.for`. */
-  resource: ResourceRef | IEntity;
+  resource: ResourceRef;
   plan: readonly PlannedOperation[];
 }
 
@@ -72,27 +79,34 @@ const nameOf = (p: Principal): string => p.Title ?? `#${p.Id}`;
  *
  * `ISecurable`'s members are optional, so an entity read WITHOUT the securable expand would
  * otherwise diff as "inherits, holds nothing" — the worst silent default a diff engine could
- * have. The materializer always writes `[]` when the expand ran, so `undefined` reliably
- * means the snapshot was never loaded.
+ * have. A read that loaded the snapshot leaves a list, empty or not, and a flag, so `undefined`
+ * reliably means that part was never loaded. `held` is a copy: a report hands it to the caller.
  */
 function heldState(actual: ISecurable): {
   unique: boolean;
   held: RoleAssignment[];
 } {
-  if (actual.RoleAssignments === undefined) {
+  const { RoleAssignments: assignments, HasUniqueRoleAssignments: unique } =
+    actual;
+  if (assignments === undefined || unique === undefined) {
+    const missing =
+      assignments === undefined
+        ? "RoleAssignments"
+        : "HasUniqueRoleAssignments";
     throw new InvalidOperationException(
-      "This securable's snapshot is not loaded — read it with .expand((x) => x.RoleAssignments) first.",
+      `This securable's snapshot is not fully loaded: ${missing} is missing. ` +
+        "Read it with .expand((x) => x.RoleAssignments) or permissions.for(x).securable() first.",
     );
   }
   return {
-    unique: actual.HasUniqueRoleAssignments === true,
-    held: asRoleAssignments(actual.RoleAssignments),
+    unique,
+    held: assignments.map((a) => ({ ...a, roles: [...a.roles] })),
   };
 }
 
-/** Roles that count for comparison — everything SharePoint did not add on its own. */
-const comparable = (a: RoleAssignment): string[] =>
-  a.roles.filter((r) => !SYSTEM_ROLES.includes(r));
+/** The held roles that count for comparison. */
+const comparable = (a: RoleAssignment, options: DiffOptions): string[] =>
+  a.roles.filter((r) => !options.ignoreRoles.includes(r));
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((r) => b.includes(r));
@@ -100,14 +114,15 @@ const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
 /**
  * Compare one securable's held state with what the policy wants on it.
  *
- * Pure — the actual state arrives ON the securable (an entity carrying the snapshot, or any
- * structurally `ISecurable` object built from a raw read). `desired.inherits` is a claim
- * about inheritance alone; otherwise principals are compared by exact role SETS, with
- * `SYSTEM_ROLES` filtered from every side.
+ * Pure — the actual state arrives ON the securable (an entity carrying the snapshot, or the
+ * `ISecurable` that `permissions.for(x).securable()` returns). `desired.inherits` is a claim
+ * about inheritance alone; otherwise principals are compared by exact role SETS, leaving out
+ * the `options.ignoreRoles` they hold.
  */
 export function diffSecurable(
   actual: ISecurable,
   desired: DesiredPermissions,
+  options: DiffOptions,
 ): SecurableReport {
   const { unique, held } = heldState(actual);
   const differences: SecurableDifference[] = [];
@@ -141,7 +156,7 @@ export function diffSecurable(
 
   for (const wanted of desired.assignments) {
     const has = heldByPrincipal.get(wanted.member.Id);
-    const roles = has === undefined ? [] : comparable(has);
+    const roles = has === undefined ? [] : comparable(has, options);
     if (roles.length === 0) {
       differences.push({
         kind: "missing",
@@ -157,7 +172,7 @@ export function diffSecurable(
 
   for (const has of held) {
     if (wantedIds.has(has.member.Id)) continue;
-    const roles = comparable(has);
+    const roles = comparable(has, options);
     if (roles.length === 0) continue;
     differences.push({
       kind: "extra",
@@ -191,8 +206,8 @@ function operationOrder(
  * An INHERITING securable plans a break plus the whole desired set: what its snapshot shows
  * is the parent's, and it dies with the break (`copyExisting: false`) — revoking any of it
  * would target assignments that no longer exist, and skipping a grant because inheritance
- * already provided the role would lose that access the moment the break lands. The caller's
- * automatic Full Control from the break is not planned here — the plan is pure and does not
+ * already provided the role would lose that access the moment the break lands. Removing any
+ * role the break leaves the caller with is not planned here — the plan is pure and does not
  * know who the caller is — but the `break` op carries it: applying it removes that assignment.
  *
  * An already-UNIQUE securable reconciles by set difference: revokes before grants, and a
@@ -202,6 +217,7 @@ function operationOrder(
 export function planOperations(
   actual: ISecurable,
   desired: DesiredPermissions,
+  options: DiffOptions,
 ): PlannedOperation[] {
   const { unique, held } = heldState(actual);
 
@@ -231,7 +247,7 @@ export function planOperations(
 
   for (const wanted of desired.assignments) {
     const has = heldByPrincipal.get(wanted.member.Id);
-    const roles = has === undefined ? [] : comparable(has);
+    const roles = has === undefined ? [] : comparable(has, options);
     for (const role of roles.filter((r) => !wanted.roles.includes(r))) {
       revokes.push({ kind: "revoke", principal: wanted.member, role });
     }
@@ -242,88 +258,123 @@ export function planOperations(
 
   for (const has of held) {
     if (wantedIds.has(has.member.Id)) continue;
-    for (const role of comparable(has)) {
+    for (const role of comparable(has, options)) {
       revokes.push({ kind: "revoke", principal: has.member, role });
     }
   }
 
-  // Fixed order independent of SharePoint's read order, so comparing a freshly re-planned
+  // Fixed order independent of the provider's read order, so comparing a freshly re-planned
   // plan with one the user approved is stable.
   return [...revokes.sort(operationOrder), ...grants.sort(operationOrder)];
 }
 
-/**
- * SharePoint's `RoleTypeKind` for Full Control. The caller's automatic assignment is found by
- * type rather than by name, because the name is localised ("Contrôle total", …).
- */
-const ADMINISTRATOR_ROLE_TYPE = 5;
-
-/** Who SharePoint hands Full Control to on a no-copy break, and the role it hands them. */
+/** Who a no-copy break leaves holding a role, and that role. */
 interface AutomaticAssignment {
   caller: SiteUser;
   role: RoleDefinition;
 }
 
 /**
- * Resolved once per apply, and only when some plan breaks — BEFORE anything is sent, so a
- * site that cannot answer refuses the whole apply instead of half-applying it.
+ * Resolved once per apply, and only when the provider names such a role and some plan breaks
+ * — BEFORE anything is sent, so a site that cannot answer refuses the whole apply instead of
+ * half-applying it.
  */
 async function automaticAssignment(
   identity: SpeelIdentity,
   batch: readonly SecurablePlan[],
 ): Promise<AutomaticAssignment | undefined> {
-  if (!batch.some((e) => e.plan.some((op) => op.kind === "break"))) {
+  const kind = identity.permissions.callerRoleOnBreak;
+  if (
+    kind === undefined ||
+    !batch.some((e) => e.plan.some((op) => op.kind === "break"))
+  ) {
     return undefined;
   }
   const [caller, role] = await Promise.all([
     identity.users.me(),
-    identity.roles.getByType(ADMINISTRATOR_ROLE_TYPE),
+    // By kind rather than by name, because the name can be localised.
+    identity.roles.getByKind(kind),
   ]);
   if (caller.Id === undefined) {
     throw new InvalidOperationException(
-      "The current user has no Id, so the Full Control SharePoint gives them on a break cannot be revoked.",
+      "The current user has no Id, so the role a break leaves them holding cannot be revoked.",
     );
   }
   if (role === null) {
     throw new InvalidOperationException(
-      "This site has no Full Control role definition, so the assignment SharePoint gives the caller on a break cannot be revoked.",
+      `This site has no role definition of kind '${kind}', so the role a break leaves the caller holding cannot be revoked.`,
     );
   }
   return { caller, role };
 }
 
-/** Per-entry results of one save, attributing failures back by operation identity. */
+/** Each entry's failures from one save, attributed back by operation identity. */
 async function saveAttributed(
   identity: SpeelIdentity,
   staged: readonly (readonly IdentityOperation[])[],
-): Promise<{ applied: number; failed: number }[]> {
+): Promise<IdentityOperationFailure[][]> {
   try {
     await identity.saveChangesAsync();
-    return staged.map((ops) => ({ applied: ops.length, failed: 0 }));
+    return staged.map(() => []);
   } catch (err) {
     if (!(err instanceof IdentitySaveException)) throw err;
-    const failed = new Set(err.failures.map((f) => f.operation));
-    return staged.map((ops) => {
-      const failures = ops.filter((op) => failed.has(op)).length;
-      return { applied: ops.length - failures, failed: failures };
-    });
+    const byOperation = new Map(err.failures.map((f) => [f.operation, f]));
+    return staged.map((ops) => ops.flatMap((op) => byOperation.get(op) ?? []));
   }
 }
 
 /**
+ * What to tell the person who ran the apply. Only a refusal suggests a missing permission: an
+ * uncertain result or an unresolved reference says nothing about what they may do. Nor does it
+ * name a cause for the uncertain ones, since a provider that returned no result is one too.
+ */
+function describeFailures(
+  applied: number,
+  total: number,
+  failures: readonly IdentityOperationFailure[],
+): string {
+  const count = (outcome: IdentityOperationFailure["outcome"]): number =>
+    failures.filter((f) => f.outcome === outcome).length;
+  const failed = count("failed");
+  const unknown = count("unknown");
+  const notSent = count("notSent");
+
+  let message = `${applied} of ${total} operations applied`;
+  if (failed > 0) message += `, ${failed} failed`;
+  message += ".";
+  if (failures.some((f) => f.error instanceof OperationRefusedError)) {
+    message +=
+      " You may not have permission to change permissions on this resource.";
+  }
+  const uncertain: string[] = [];
+  if (unknown > 0) {
+    uncertain.push(`${unknown} may or may not have been applied`);
+  }
+  if (notSent > 0) {
+    uncertain.push(`${notSent} ${notSent === 1 ? "was" : "were"} not sent`);
+  }
+  if (uncertain.length > 0) {
+    message += ` The save did not complete: ${uncertain.join(", and ")}.`;
+  }
+  return message;
+}
+
+/**
  * Stage every securable's plan on the one queue and save once — plus, when any plan breaks
- * inheritance, one more save for what SharePoint did on its own.
+ * inheritance and the provider names a `callerRoleOnBreak`, one more save for what the
+ * platform did on its own.
  *
- * The queue already batches across resources ($batch chunks of up to 100), keeps each
- * resource's operations grouped and phase-ordered, and attributes failures per operation —
- * which is what makes one save honest per securable: the result array aligns with the
- * input, a securable with any failed operation reports `ok: false` with its partial count,
- * and its batchmates are unaffected. The save is still not atomic ACROSS securables;
- * SharePoint has no such transaction.
+ * The queue already batches across resources, keeps each resource's operations grouped and
+ * phase-ordered, and attributes failures per operation — which is what makes one save honest
+ * per securable: the result array aligns with the input, and a securable reports `ok: false`
+ * with its partial count and `failures` when any of its operations failed, may not have
+ * applied, or was never sent. A refused operation leaves its batchmates unaffected; a lost
+ * request stops everything after it. The save is still not atomic ACROSS securables;
+ * there is no such transaction.
  *
- * A no-copy break is not the empty slate the plan assumes: SharePoint gives the CALLER an
- * explicit Full Control assignment, so nobody is locked out mid-way. Unless the plan grants
- * the caller that role, it is revoked — in a second save, because the queue orders revokes
+ * A no-copy break may not be the empty slate the plan assumes: a platform can give the CALLER
+ * an explicit assignment, so nobody is locked out mid-way. Unless the plan grants the caller
+ * that role, it is revoked — in a second save, because the queue orders revokes
  * before grants, and a caller whose only rights on the securable were that assignment could
  * grant nothing after losing it. A securable whose own operations did not all land keeps the
  * caller's assignment: the result already reports the failure, and leaving the caller able
@@ -365,7 +416,7 @@ export async function applySecurables(
     return batch.map(() => ({ ok: true, applied: 0 }));
   }
 
-  const outcomes = await saveAttributed(identity, staged);
+  const failures = await saveAttributed(identity, staged);
 
   if (automatic !== undefined) {
     const { caller, role } = automatic;
@@ -377,30 +428,29 @@ export async function applySecurables(
           op.principal.Id === caller.Id &&
           op.role === role.Name,
       );
-      if (!breaks || wantsIt || outcomes[i]!.failed > 0) return [];
+      if (!breaks || wantsIt || failures[i]!.length > 0) return [];
       const before = identity.pendingChanges.length;
       identity.permissions.for(entry.resource).revoke(caller, role);
       return [...identity.pendingChanges.slice(before)];
     });
     if (cleanup.some((ops) => ops.length > 0)) {
       const cleaned = await saveAttributed(identity, cleanup);
-      cleaned.forEach((c, i) => {
-        outcomes[i]!.applied += c.applied;
-        outcomes[i]!.failed += c.failed;
+      cleaned.forEach((more, i) => {
+        failures[i]!.push(...more);
         staged[i]!.push(...cleanup[i]!);
       });
     }
   }
 
-  return outcomes.map(({ applied, failed }, i) => {
-    if (failed === 0) return { ok: true, applied };
-    const total = staged[i]!.length;
+  return staged.map((ops, i) => {
+    const entryFailures = failures[i]!;
+    const applied = ops.length - entryFailures.length;
+    if (entryFailures.length === 0) return { ok: true, applied };
     return {
       ok: false,
       applied,
-      message:
-        `${applied} of ${total} operations applied, ${failed} failed. ` +
-        "You may not have permission to change permissions on this resource.",
+      message: describeFailures(applied, ops.length, entryFailures),
+      failures: entryFailures,
     };
   });
 }
@@ -408,7 +458,7 @@ export async function applySecurables(
 /** One-securable convenience over `applySecurables`. */
 export async function applySecurable(
   identity: SpeelIdentity,
-  resource: ResourceRef | IEntity,
+  resource: ResourceRef,
   plan: readonly PlannedOperation[],
 ): Promise<ApplyResult> {
   const [result] = await applySecurables(identity, [{ resource, plan }]);

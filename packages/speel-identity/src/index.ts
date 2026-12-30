@@ -33,6 +33,8 @@ export type {
   RoleDefinitionChanges,
   RoleDefinitionCloneSpec,
   RoleDefinitionSpec,
+  RoleKind,
+  RoleKindNames,
 } from "./Roles/roleDefinitions.js";
 
 // Permissions
@@ -41,25 +43,18 @@ export {
   ResourcePermissions,
 } from "./Permissions/PermissionManager.js";
 export type { BreakInheritanceOptions } from "./Permissions/PermissionManager.js";
-export type { PermissionKind } from "./Permissions/PermissionKind.js";
 export type {
-  BasePermissions,
+  PermissionKind,
+  PermissionNames,
+} from "./Permissions/PermissionKind.js";
+export type {
   ISecurable,
   RoleAssignment,
-  SPRoleAssignment,
 } from "./Permissions/permissionTypes.js";
-export {
-  item,
-  itemIn,
-  list,
-  resourceKey,
-  web,
-} from "./Permissions/resources.js";
+export { resourceKey, root, row } from "./Permissions/resources.js";
 export type { ResolvedResource, ResourceRef } from "./Permissions/resources.js";
 export { ResourceResolver } from "./Permissions/ResourceResolver.js";
 export {
-  asRoleAssignments,
-  materializeSPRoleAssignments,
   SECURABLE_EXPAND,
   securableExpand,
 } from "./Permissions/securableExpand.js";
@@ -68,11 +63,11 @@ export {
   applySecurables,
   diffSecurable,
   planOperations,
-  SYSTEM_ROLES,
 } from "./Permissions/reconcile.js";
 export type {
   ApplyResult,
   DesiredPermissions,
+  DiffOptions,
   PlannedOperation,
   SecurableDifference,
   SecurablePlan,
@@ -111,6 +106,7 @@ export type {
 
 // Provider seam
 export type {
+  AssociatedGroupNames,
   AssociatedGroupRecords,
   IIdentityProvider,
   IdentityBatchOperation,

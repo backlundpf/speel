@@ -1,9 +1,13 @@
 import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
-import { toRoleDefinition, type RoleDefinition } from "./roleDefinitions.js";
+import {
+  toRoleDefinition,
+  type RoleDefinition,
+  type RoleKind,
+} from "./roleDefinitions.js";
 
 /**
- * Read-only access to web.roleDefinitions, for resolving the id addRoleAssignment needs.
- * Role definitions are web-scoped and effectively static, so the full set is fetched once
+ * Read-only access to the site's role definitions, for resolving the id a grant needs.
+ * Role definitions are site-wide and effectively static, so the full set is fetched once
  * and cached; every lookup is served from memory. Call clearCache() to force a refetch.
  */
 export class RoleDefinitionSet {
@@ -28,16 +32,14 @@ export class RoleDefinitionSet {
   async getByNameAsync(name: string): Promise<RoleDefinition | null> {
     return (await this.all()).find((r) => r.Name === name) ?? null;
   }
-  async getByTypeAsync(roleTypeKind: number): Promise<RoleDefinition | null> {
-    return (
-      (await this.all()).find((r) => r.RoleTypeKind === roleTypeKind) ?? null
-    );
+  async getByKindAsync(kind: RoleKind): Promise<RoleDefinition | null> {
+    return (await this.all()).find((r) => r.Kind === kind) ?? null;
   }
   async getByIdAsync(id: number): Promise<RoleDefinition | null> {
     return (await this.all()).find((r) => r.Id === id) ?? null;
   }
 
-  /** All role definitions on the web, keyed by Name. (Unnamed definitions are skipped.) */
+  /** All role definitions on the site, keyed by Name. (Unnamed definitions are skipped.) */
   async getAllByNameAsync(): Promise<Map<string, RoleDefinition>> {
     const map = new Map<string, RoleDefinition>();
     for (const rd of await this.all()) {

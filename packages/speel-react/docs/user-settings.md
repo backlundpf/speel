@@ -61,7 +61,7 @@ object implementing the contract; nothing above the seam knows where settings li
 An optional `canWrite()` says whether the current user may create and change settings, so a
 surface can hide an action that would write them rather than offer one that 403s — the table
 view picker does (see [table views](table-views.md)). Omitted means yes. `identity.settings`
-answers it from the user's add permission on the settings list, checked once per identity.
+answers it from the user's `create` permission on `UserSetting`, checked once per identity.
 
 See [identity's settings page](../../speel-identity/docs/settings.md) for the storage model
 itself.
