@@ -83,6 +83,8 @@ single-value field holds zero or one item; a multi-value lookup and an inverse c
 many. `asRadioButtons()` (`radioButtons: true`) on a Choice is the only other rendering —
 every option on screen, nothing to search. The table filter bar's select is the same
 combobox; its boolean and date-preset filters, and the table's pager, stay plain dropdowns.
+A plain dropdown gives each option its full label as a title, so text cut off by the control's
+width is readable on hover.
 
 ### Where the options come from
 
