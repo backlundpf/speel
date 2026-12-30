@@ -3,7 +3,12 @@
 // The three principal endpoints SharePoint exposes disagree on what to call the
 // same thing. This module is the one place that knows: a provider key routes to
 // an endpoint, and a caller's column names translate to and from that endpoint's.
-import type { FilterNode, IOrderKey, IProviderSource } from "@speel/core";
+import type {
+  FilterNode,
+  IOrderKey,
+  IProviderSource,
+  ISourceHandle,
+} from "@speel/core";
 import { QueryTranslationException } from "@speel/core";
 import { GROUP_MEMBERS_KEY } from "./groupMemberSource.js";
 
@@ -30,6 +35,16 @@ export function principalSourceKey(
     `SharePointProvider: unknown provider source '${source.key}'. ` +
       `This provider serves: ${[...PRINCIPAL_SOURCE_KEYS, GROUP_MEMBERS_KEY].join(", ")}.`,
   );
+}
+
+/**
+ * Whether an expand's source makes it a person column — or a throw naming a provider key
+ * this provider does not serve.
+ */
+export function isPersonSource(source: ISourceHandle | undefined): boolean {
+  if (source?.kind !== "provider") return false;
+  principalSourceKey(source);
+  return true;
 }
 
 /**

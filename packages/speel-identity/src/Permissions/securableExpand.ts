@@ -1,6 +1,5 @@
 import type { SpecialExpand } from "@speel/core";
-import type { RoleAssignment, SPRoleAssignment } from "./permissionTypes.js";
-import { toRoleDefinition } from "../Roles/roleDefinitions.js";
+import type { ISecurable } from "./permissionTypes.js";
 import { toPrincipal } from "../Principals/mapPrincipal.js";
 
 /** The securable snapshot's expandable name on SpeelEntity. */
@@ -9,8 +8,9 @@ export const SECURABLE_EXPAND = "RoleAssignments";
 /**
  * The securable snapshot: one opt-in that loads the whole permission state of a row.
  *
- * Expanding `RoleAssignments` also selects `HasUniqueRoleAssignments`, because an
- * assignments list without the unique flag is a half-answer — the flag is what decides
+ * The expand names a provider source; how that is read is the storage provider's business. It
+ * answers with one `ISecurable` in the record under `RoleAssignments` — both members, because
+ * an assignments list without the unique flag is a half-answer: the flag is what decides
  * whether an apply must break inheritance first. Registered by
  * `IdentityDbContext.onModelCreating`, so extending that context is the whole opt-in.
  */
@@ -20,62 +20,28 @@ export function securableExpand(): SpecialExpand {
     spec: () => ({
       navName: SECURABLE_EXPAND,
       fields: [],
-      expandPaths: [
-        `${SECURABLE_EXPAND}/Member`,
-        `${SECURABLE_EXPAND}/RoleDefinitionBindings`,
-      ],
-      selectPaths: [
-        `${SECURABLE_EXPAND}/Member`,
-        `${SECURABLE_EXPAND}/RoleDefinitionBindings`,
-        "HasUniqueRoleAssignments",
-      ],
+      source: { kind: "provider", key: "roleAssignments" },
       materialize: (target, record): void => {
-        target[SECURABLE_EXPAND] = materializeSPRoleAssignments(
-          record[SECURABLE_EXPAND],
+        Object.assign(
+          target,
+          loadedSecurable(record[SECURABLE_EXPAND] as ISecurable | undefined),
         );
-        if (record.HasUniqueRoleAssignments !== undefined) {
-          target.HasUniqueRoleAssignments =
-            record.HasUniqueRoleAssignments === true;
-        }
       },
     }),
   };
 }
 
-function unwrap(v: unknown): Record<string, unknown>[] {
-  if (Array.isArray(v)) return v as Record<string, unknown>[];
-  if (
-    v &&
-    typeof v === "object" &&
-    Array.isArray((v as { results?: unknown }).results)
-  ) {
-    return (v as { results: Record<string, unknown>[] }).results;
-  }
-  return [];
-}
-
-/** Materialize the expanded wire payload (handles the SP `{ results: [] }` wrapper). */
-export function materializeSPRoleAssignments(raw: unknown): SPRoleAssignment[] {
-  return unwrap(raw).map((ra) => ({
-    Member: toPrincipal((ra.Member as Record<string, unknown>) ?? {}),
-    RoleDefinitionBindings: unwrap(ra.RoleDefinitionBindings).map(
-      toRoleDefinition,
-    ),
-  }));
-}
-
 /**
- * The wire shape collapsed to the library's dialect — the same `{ member, roles }` that
- * `permissions.for(x).assignments()` returns, so an entity read and a per-resource read
- * hand consumers one type.
+ * A provider's answer as the state of a securable that has been read: both members set, every
+ * `member` a `Principal`. An absent answer inherits and holds nothing; `undefined` members are
+ * kept for a securable nobody read.
  */
-export function asRoleAssignments(
-  raw: readonly SPRoleAssignment[] | undefined,
-): RoleAssignment[] {
-  return (raw ?? []).map((ra) => ({
-    member: ra.Member,
-    roles: ra.RoleDefinitionBindings.map((b) => b.Name).filter(
-      (n): n is string => typeof n === "string",
-    ),
-  }));
+export function loadedSecurable(answer: ISecurable | undefined): ISecurable {
+  return {
+    RoleAssignments: (answer?.RoleAssignments ?? []).map((a) => ({
+      member: toPrincipal({ ...a.member }),
+      roles: [...a.roles],
+    })),
+    HasUniqueRoleAssignments: answer?.HasUniqueRoleAssignments === true,
+  };
 }

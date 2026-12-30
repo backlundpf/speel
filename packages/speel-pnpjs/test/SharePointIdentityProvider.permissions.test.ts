@@ -36,7 +36,10 @@ function makeFakeSp() {
           return {
             HasUniqueRoleAssignments: true,
             RoleAssignments: [
-              { Member: { Id: 3 }, RoleDefinitionBindings: [] },
+              {
+                Member: { Id: 3 },
+                RoleDefinitionBindings: [{ Id: 1, Name: "Read" }],
+              },
             ],
           };
         },
@@ -45,12 +48,6 @@ function makeFakeSp() {
     hasPermissions: (mask: { Low: number }, perm: PermissionKind) =>
       mask.Low === perm,
     roleAssignments: Object.assign(() => undefined, {
-      expand:
-        (...fields: string[]) =>
-        async () => {
-          calls.push(`assignments:${scope}:${fields.join(",")}`);
-          return [{ PrincipalId: 7 }];
-        },
       add: vi.fn(async (principalId: number, roleDefId: number) => {
         calls.push(`addRole:${scope}:${principalId}:${roleDefId}`);
       }),
@@ -124,20 +121,6 @@ describe("SharePointIdentityProvider permissions", () => {
     ).toBe(true);
   });
 
-  it("expands the principal and role bindings when reading assignments", async () => {
-    const { provider, calls } = build();
-    // Without the expand the records come back as ids, which no caller can display.
-    expect(
-      await provider.getRoleAssignmentsAsync({
-        kind: "list",
-        list: "Contracts",
-      }),
-    ).toEqual([{ PrincipalId: 7 }]);
-    expect(calls).toEqual([
-      "assignments:list:Contracts:Member,RoleDefinitionBindings",
-    ]);
-  });
-
   it("reads a securable's unique flag and expanded assignments in one request", async () => {
     const { provider, calls } = build();
     const rec = await provider.getSecurableAsync({
@@ -147,7 +130,9 @@ describe("SharePointIdentityProvider permissions", () => {
     });
     expect(rec).toEqual({
       HasUniqueRoleAssignments: true,
-      RoleAssignments: [{ Member: { Id: 3 }, RoleDefinitionBindings: [] }],
+      RoleAssignments: [
+        { member: expect.objectContaining({ Id: 3 }), roles: ["Read"] },
+      ],
     });
     await provider.getSecurableAsync({ kind: "web" });
     expect(calls).toEqual([

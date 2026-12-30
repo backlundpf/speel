@@ -799,9 +799,9 @@ export class FakeStorageProvider
   >();
 
   /**
-   * Seed the raw payload a special-expand clause returns for one item, keyed by the
-   * clause's navColumn. Stored as given (wire shape), so the registered handler's
-   * materializer is exercised for real.
+   * Seed the payload a special-expand clause returns for one item, keyed by the clause's
+   * navColumn. Returned as given: seed what a provider would answer with, and the
+   * registered handler's materializer is exercised for real.
    */
   seedExpandPayload(
     list: IListHandle,
@@ -1082,19 +1082,12 @@ export class FakeStorageProvider
             if (i[ex.navColumn] !== undefined)
               projected[ex.navColumn] = i[ex.navColumn];
             // Not a registered join — attach any payload seeded for this clause (the
-            // special-expand path; seedExpandPayload stores the raw wire shape).
+            // special-expand path).
             const seeded = this.expandPayloads
               .get(listKey(source))
               ?.get(i.ID as number)
               ?.get(ex.navColumn);
             if (seeded !== undefined) projected[ex.navColumn] = seeded;
-            // Top-level selectPaths ride the clause: project them from the item
-            // record like any other selected field.
-            for (const path of ex.selectPaths ?? []) {
-              if (!path.includes("/") && i[path] !== undefined) {
-                projected[path] = cloneValue(i[path]);
-              }
-            }
           }
         }
         return projected;

@@ -120,14 +120,13 @@ describe("PermissionManager", () => {
     const h = ready();
     h.ids.seedRoleAssignments({ kind: "list", list: "Contracts" }, [
       {
-        PrincipalId: 7,
-        Member: {
+        member: {
           Id: 7,
           Title: "Auditors",
           LoginName: "c:0(.s|true",
           PrincipalType: 8,
         },
-        RoleDefinitionBindings: [{ Name: "Contribute" }, { Name: "Read" }],
+        roles: ["Contribute", "Read"],
       },
     ]);
 
@@ -141,36 +140,6 @@ describe("PermissionManager", () => {
     expect(assignments[0]!.member.PrincipalType).toBe(8);
     expect(assignments[0]!.roles).toEqual(["Contribute", "Read"]);
     expect(h.identity.hasChanges).toBe(false);
-  });
-
-  it("reads assignments whose bindings arrive wrapped in { results }", async () => {
-    const h = ready();
-    h.ids.seedRoleAssignments({ kind: "list", list: "Contracts" }, [
-      {
-        Member: { Id: 7, Title: "Ada" },
-        RoleDefinitionBindings: { results: [{ Id: 1, Name: "Read" }] },
-      },
-    ]);
-
-    const found = await h.identity.permissions
-      .for(list("Contracts"))
-      .assignments();
-
-    expect(found.map((a) => [a.member.Id, a.roles])).toEqual([[7, ["Read"]]]);
-  });
-
-  it("reports an assignment with no expanded member as an empty principal, not a crash", async () => {
-    const h = ready();
-    h.ids.seedRoleAssignments({ kind: "list", list: "Contracts" }, [
-      { PrincipalId: 7 },
-    ]);
-
-    const assignments = await h.identity.permissions
-      .for(list("Contracts"))
-      .assignments();
-
-    expect(assignments[0]!.member.Id).toBeUndefined();
-    expect(assignments[0]!.roles).toEqual([]);
   });
 
   it("refuses an unsaved entity as a resource", async () => {

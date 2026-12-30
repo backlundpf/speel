@@ -71,8 +71,8 @@ export const Materialize = {
   ): void {
     for (const ex of expands) {
       if (ex.materialize) {
-        // A special expand's spec carries its own materializer; the whole record goes in
-        // so the handler can read its top-level selectPaths fields too.
+        // A special expand's spec carries its own materializer, which finds its payload
+        // in the record under its own name.
         ex.materialize(target, record);
         continue;
       }

@@ -7,7 +7,6 @@ import {
 import { FakeStorageProvider } from "@speel/core/testing";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
 import { initSpeelIdentity } from "../src/initSpeelIdentity.js";
-import { asRoleAssignments } from "../src/Permissions/securableExpand.js";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
 import { seedSecurable } from "../src/testing/seedSecurable.js";
 
@@ -62,7 +61,7 @@ describe("permissions.for(entity)", () => {
 });
 
 describe("seedSecurable", () => {
-  it("round-trips: simple shape in, wire shape out, simple shape back", async () => {
+  it("reads back through the expand exactly what was stated", async () => {
     const { ctx, sp } = build();
     sp.seedRow(CONTRACTS, { Title: "C" });
     const stated = [
@@ -79,12 +78,7 @@ describe("seedSecurable", () => {
       .toArrayAsync();
 
     expect(row!.HasUniqueRoleAssignments).toBe(true);
-    // The entity carries the wire shape…
-    expect(row!.RoleAssignments![0]!.RoleDefinitionBindings[0]!.Name).toBe(
-      "Contribute",
-    );
-    // …and the converter restores exactly what was stated.
-    expect(asRoleAssignments(row!.RoleAssignments)).toEqual(stated);
+    expect(row!.RoleAssignments).toEqual(stated);
   });
 
   it("states an inheriting row when unique is omitted", async () => {

@@ -234,36 +234,4 @@ describe("SharePointIdentityProvider role kinds", () => {
     for (const rec of written) expect(rec).not.toHaveProperty("RoleTypeKind");
     expect(written[2]!.Kind).toBe("contributor");
   });
-
-  it("names the kind of the roles bound in an assignment", async () => {
-    const assignment = () => ({
-      Member: { Id: 3 },
-      RoleDefinitionBindings: [{ Id: 1073741829, RoleTypeKind: 5 }],
-    });
-    const web = {
-      using() {
-        return this;
-      },
-      roleAssignments: { expand: () => async () => [assignment()] },
-      select: () => ({
-        expand: () => async () => ({
-          HasUniqueRoleAssignments: true,
-          RoleAssignments: [assignment()],
-        }),
-      }),
-    };
-    const provider = new SharePointIdentityProvider({ web } as never);
-    const named = {
-      Member: { Id: 3 },
-      RoleDefinitionBindings: [{ Id: 1073741829, Kind: "administrator" }],
-    };
-
-    expect(
-      await provider.getRoleAssignmentsAsync({ kind: "web" }),
-    ).toStrictEqual([named]);
-    expect(await provider.getSecurableAsync({ kind: "web" })).toStrictEqual({
-      HasUniqueRoleAssignments: true,
-      RoleAssignments: [named],
-    });
-  });
 });

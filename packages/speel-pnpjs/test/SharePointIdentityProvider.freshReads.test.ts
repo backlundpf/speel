@@ -46,12 +46,6 @@ describe("SharePointIdentityProvider permission reads bypass the HTTP cache", ()
     expect(seen[0]!.cache).toBe("no-store");
   });
 
-  it("reads role assignments with cache: no-store", async () => {
-    const { sp, seen } = capture([]);
-    await new SharePointIdentityProvider(sp).getRoleAssignmentsAsync(ITEM);
-    expect(seen.map((s) => s.cache)).toEqual(["no-store"]);
-  });
-
   it("reads another user's effective permissions with cache: no-store", async () => {
     const { sp, seen } = capture({ High: "0", Low: "0" });
     await new SharePointIdentityProvider(sp).getEffectivePermissionsAsync(

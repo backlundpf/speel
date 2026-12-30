@@ -82,10 +82,11 @@ describe("FakeIdentityProvider permissions", () => {
 
   it("returns seeded role assignments", async () => {
     const p = new FakeIdentityProvider();
-    p.seedRoleAssignments(CONTRACTS, [{ PrincipalId: 7 }]);
-    expect(await p.getRoleAssignmentsAsync(CONTRACTS)).toEqual([
-      { PrincipalId: 7 },
-    ]);
-    expect(await p.getRoleAssignmentsAsync(OTHER)).toEqual([]);
+    const held = [{ member: { Id: 7 }, roles: ["Read"] }];
+    p.seedRoleAssignments(CONTRACTS, held);
+    expect((await p.getSecurableAsync(CONTRACTS)).RoleAssignments).toEqual(
+      held,
+    );
+    expect((await p.getSecurableAsync(OTHER)).RoleAssignments).toEqual([]);
   });
 });

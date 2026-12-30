@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   DbContext,
   ModelBuilder,
@@ -24,22 +24,23 @@ function registerGadget(mb: ModelBuilder): void {
   });
 }
 
-/** A synthetic handler: nested paths, a top-level select field, its own materializer. */
+const FANCY = { kind: "provider", key: "fancy" } as const;
+
+/** A synthetic handler: the source the provider answers from, and its own materializer. */
 function fancyExpand() {
   return {
     navName: "Fancy",
     spec: () => ({
       navName: "Fancy",
       fields: [],
-      expandPaths: ["Fancy/Deep"],
-      selectPaths: ["Fancy/Deep", "TopFlag"],
+      source: FANCY,
       materialize: (
         target: Record<string, unknown>,
         record: Record<string, unknown>,
       ): void => {
-        target.Fancy = record.Fancy;
-        if (record.TopFlag !== undefined)
-          target.TopFlag = record.TopFlag === true;
+        const payload = record.Fancy as { Deep: string; TopFlag: boolean };
+        target.Fancy = { Deep: payload.Deep };
+        target.TopFlag = payload.TopFlag;
       },
     }),
   };
@@ -58,15 +59,22 @@ async function seedGadget(provider: FakeStorageProvider): Promise<void> {
 }
 
 describe("the special-expand seam", () => {
-  it("carries the handler's wire spec and runs its materializer", async () => {
+  it("hands the provider the handler's source and runs its materializer", async () => {
     const provider = new FakeStorageProvider();
     const ctx = new Ctx({ provider });
     await seedGadget(provider);
-    provider.seedExpandPayload(GADGETS, 1, "Fancy", { Deep: "treasure" });
-    provider.seedItemFields(GADGETS, 1, { TopFlag: true });
+    provider.seedExpandPayload(GADGETS, 1, "Fancy", {
+      Deep: "treasure",
+      TopFlag: true,
+    });
+    const read = vi.spyOn(provider, "getItemsPagedAsync");
 
     const [g] = await ctx.gadgets.expand((x) => x.Fancy).toArrayAsync();
 
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0]![4]!.expand).toEqual([
+      { navColumn: "Fancy", selectFields: [], source: FANCY },
+    ]);
     expect(g!.Fancy).toEqual({ Deep: "treasure" });
     expect(g!.TopFlag).toBe(true);
   });

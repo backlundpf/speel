@@ -1,6 +1,5 @@
 import { InvalidOperationException } from "@speel/core";
 import { IdentitySaveException } from "../errors.js";
-import { asRoleAssignments } from "./securableExpand.js";
 
 import type { IEntity } from "@speel/core";
 import type { Principal, SiteUser } from "@speel/core";
@@ -11,15 +10,14 @@ import type { SpeelIdentity } from "../SpeelIdentity.js";
 import type { IdentityOperation } from "../Save/IdentityChangeQueue.js";
 
 /**
- * Roles SharePoint manages itself. Granting anyone rights to a child securable gives them
- * `Limited Access` on every ancestor, so comparing these would put nearly every resource in
- * drift and bury the real findings. They are displayed, never compared.
+ * How to compare. Always passed, because forgetting the platform's own roles would be silent
+ * and harmful: they would bury the real findings, and revoking one could cut off access
+ * elsewhere. A platform with no such roles passes `[]`.
  */
-export const SYSTEM_ROLES: readonly string[] = [
-  "Limited Access",
-  "System.LimitedView",
-  "System.LimitedEdit",
-];
+export interface DiffOptions {
+  /** Roles the platform assigns itself: never compared, never revoked. */
+  readonly ignoreRoles: readonly string[];
+}
 
 /** What a policy wants one securable to grant. The engine's only input type of its own. */
 export interface DesiredPermissions {
@@ -36,7 +34,7 @@ export interface SecurableDifference {
 export interface SecurableReport {
   status: "matches" | "drift";
   unique: boolean;
-  /** What the securable holds, in the library dialect. */
+  /** What the securable holds, ignored roles included. */
   assignments: RoleAssignment[];
   differences: SecurableDifference[];
 }
@@ -86,13 +84,13 @@ function heldState(actual: ISecurable): {
   }
   return {
     unique: actual.HasUniqueRoleAssignments === true,
-    held: asRoleAssignments(actual.RoleAssignments),
+    held: actual.RoleAssignments,
   };
 }
 
-/** Roles that count for comparison — everything SharePoint did not add on its own. */
-const comparable = (a: RoleAssignment): string[] =>
-  a.roles.filter((r) => !SYSTEM_ROLES.includes(r));
+/** The held roles that count for comparison. */
+const comparable = (a: RoleAssignment, options: DiffOptions): string[] =>
+  a.roles.filter((r) => !options.ignoreRoles.includes(r));
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((r) => b.includes(r));
@@ -100,14 +98,15 @@ const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
 /**
  * Compare one securable's held state with what the policy wants on it.
  *
- * Pure — the actual state arrives ON the securable (an entity carrying the snapshot, or any
- * structurally `ISecurable` object built from a raw read). `desired.inherits` is a claim
- * about inheritance alone; otherwise principals are compared by exact role SETS, with
- * `SYSTEM_ROLES` filtered from every side.
+ * Pure — the actual state arrives ON the securable (an entity carrying the snapshot, or the
+ * `ISecurable` that `permissions.for(x).securable()` returns). `desired.inherits` is a claim
+ * about inheritance alone; otherwise principals are compared by exact role SETS, leaving out
+ * the `options.ignoreRoles` they hold.
  */
 export function diffSecurable(
   actual: ISecurable,
   desired: DesiredPermissions,
+  options: DiffOptions,
 ): SecurableReport {
   const { unique, held } = heldState(actual);
   const differences: SecurableDifference[] = [];
@@ -141,7 +140,7 @@ export function diffSecurable(
 
   for (const wanted of desired.assignments) {
     const has = heldByPrincipal.get(wanted.member.Id);
-    const roles = has === undefined ? [] : comparable(has);
+    const roles = has === undefined ? [] : comparable(has, options);
     if (roles.length === 0) {
       differences.push({
         kind: "missing",
@@ -157,7 +156,7 @@ export function diffSecurable(
 
   for (const has of held) {
     if (wantedIds.has(has.member.Id)) continue;
-    const roles = comparable(has);
+    const roles = comparable(has, options);
     if (roles.length === 0) continue;
     differences.push({
       kind: "extra",
@@ -202,6 +201,7 @@ function operationOrder(
 export function planOperations(
   actual: ISecurable,
   desired: DesiredPermissions,
+  options: DiffOptions,
 ): PlannedOperation[] {
   const { unique, held } = heldState(actual);
 
@@ -231,7 +231,7 @@ export function planOperations(
 
   for (const wanted of desired.assignments) {
     const has = heldByPrincipal.get(wanted.member.Id);
-    const roles = has === undefined ? [] : comparable(has);
+    const roles = has === undefined ? [] : comparable(has, options);
     for (const role of roles.filter((r) => !wanted.roles.includes(r))) {
       revokes.push({ kind: "revoke", principal: wanted.member, role });
     }
@@ -242,12 +242,12 @@ export function planOperations(
 
   for (const has of held) {
     if (wantedIds.has(has.member.Id)) continue;
-    for (const role of comparable(has)) {
+    for (const role of comparable(has, options)) {
       revokes.push({ kind: "revoke", principal: has.member, role });
     }
   }
 
-  // Fixed order independent of SharePoint's read order, so comparing a freshly re-planned
+  // Fixed order independent of the provider's read order, so comparing a freshly re-planned
   // plan with one the user approved is stable.
   return [...revokes.sort(operationOrder), ...grants.sort(operationOrder)];
 }

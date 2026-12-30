@@ -14,6 +14,8 @@ import { itemIn, list, web } from "../src/Permissions/resources.js";
 
 class Ctx extends IdentityDbContext {}
 
+const options = { ignoreRoles: [] };
+
 const FULL_CONTROL_ID = 1073741829;
 const READ_ID = 1073741826;
 
@@ -48,7 +50,7 @@ const ownersOnly: DesiredPermissions = {
 };
 
 describe("permissions.for(resource).securable()", () => {
-  it("reads an item's unique state in the wire shape the diff takes", async () => {
+  it("reads an item's unique state in the shape the diff takes", async () => {
     const { ids, identity } = build();
     ids.seedResourceSecurable(
       { kind: "item", list: "Projects", id: 5 },
@@ -63,11 +65,9 @@ describe("permissions.for(resource).securable()", () => {
       .securable();
 
     expect(snap.HasUniqueRoleAssignments).toBe(true);
-    expect(snap.RoleAssignments?.map((a) => a.Member.Id)).toEqual([3]);
-    expect(
-      snap.RoleAssignments?.[0]?.RoleDefinitionBindings.map((b) => b.Name),
-    ).toEqual(["Full Control"]);
-    expect(diffSecurable(snap, ownersOnly).status).toBe("matches");
+    expect(snap.RoleAssignments?.map((a) => a.member.Id)).toEqual([3]);
+    expect(snap.RoleAssignments?.[0]?.roles).toEqual(["Full Control"]);
+    expect(diffSecurable(snap, ownersOnly, options).status).toBe("matches");
   });
 
   it("reads a list that inherits, and the web", async () => {
@@ -90,18 +90,18 @@ describe("permissions.for(resource).securable()", () => {
       ],
     };
     const before = await identity.permissions.for(folder).securable();
-    expect(diffSecurable(before, desired).status).toBe("drift");
+    expect(diffSecurable(before, desired, options).status).toBe("drift");
 
     const result = await applySecurable(
       identity,
       folder,
-      planOperations(before, desired),
+      planOperations(before, desired, options),
     );
     expect(result.ok).toBe(true);
 
     const after = await identity.permissions.for(folder).securable();
-    expect(diffSecurable(after, desired).status).toBe("matches");
-    expect(planOperations(after, desired)).toEqual([]);
+    expect(diffSecurable(after, desired, options).status).toBe("matches");
+    expect(planOperations(after, desired, options)).toEqual([]);
     expect(ids.reads.filter((r) => r.startsWith("securable:"))).toEqual([
       "securable:item:Tasks:12",
       "securable:item:Tasks:12",
@@ -120,8 +120,12 @@ describe("permissions.for(resource).securable()", () => {
     );
     const inherit: DesiredPermissions = { inherits: true, assignments: [] };
     const before = await identity.permissions.for(status).securable();
-    await applySecurable(identity, status, planOperations(before, inherit));
+    await applySecurable(
+      identity,
+      status,
+      planOperations(before, inherit, options),
+    );
     const after = await identity.permissions.for(status).securable();
-    expect(diffSecurable(after, inherit).status).toBe("matches");
+    expect(diffSecurable(after, inherit, options).status).toBe("matches");
   });
 });

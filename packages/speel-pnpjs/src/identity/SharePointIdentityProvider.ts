@@ -21,6 +21,7 @@ import type {
   IIdentityProvider,
   IdentityBatchOperation,
   IdentityBatchResult,
+  ISecurable,
   PermissionKind,
   ResolvedResource,
   RoleDefinitionSpec,
@@ -30,6 +31,7 @@ import type {
 import { KIND } from "./kindMap.js";
 import { maskFor, withKinds } from "./permissionMask.js";
 import { toRoleRecord } from "./roleKind.js";
+import { ROLE_ASSIGNMENT_PATHS, toSecurable } from "./securable.js";
 import { searchDirectoryUsers, type GraphGet } from "./graphPeopleSearch.js";
 
 type Rec = Record<string, unknown>;
@@ -386,48 +388,16 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     return this.sp.web.hasPermissions(mask as IBasePermissions, KIND[kind]);
   }
 
-  async getRoleAssignmentsAsync(resource: ResolvedResource): Promise<Rec[]> {
-    const assignments: Rec[] = await this.#fresh(
-      resource,
-    ).roleAssignments.expand("Member", "RoleDefinitionBindings")();
-    return assignments.map(withRoleRecords);
-  }
-
   /**
-   * The unique flag and every assignment with its member and role bindings, in one request —
-   * the same select/expand paths the entity securable expand uses, so the record has the
-   * shape identity's materializer already reads.
+   * The unique flag and every assignment with its member and roles, in one request — the paths
+   * an entity's `RoleAssignments` expand sends, converted by the same function.
    */
-  async getSecurableAsync(resource: ResolvedResource): Promise<Rec> {
+  async getSecurableAsync(resource: ResolvedResource): Promise<ISecurable> {
     const rec: unknown = await this.#fresh(resource)
-      .select(
-        "HasUniqueRoleAssignments",
-        "RoleAssignments/Member",
-        "RoleAssignments/RoleDefinitionBindings",
-      )
-      .expand(
-        "RoleAssignments/Member",
-        "RoleAssignments/RoleDefinitionBindings",
-      )();
-    const securable = { ...(rec as Rec) };
-    if (Array.isArray(securable.RoleAssignments)) {
-      securable.RoleAssignments = (securable.RoleAssignments as Rec[]).map(
-        withRoleRecords,
-      );
-    }
-    return securable;
+      .select("HasUniqueRoleAssignments", ...ROLE_ASSIGNMENT_PATHS)
+      .expand(...ROLE_ASSIGNMENT_PATHS)();
+    return toSecurable(rec as Rec);
   }
-}
-
-/** A wire assignment with the roles bound in it mapped like any other role record. */
-function withRoleRecords(assignment: Rec): Rec {
-  const bindings = assignment.RoleDefinitionBindings;
-  return Array.isArray(bindings)
-    ? {
-        ...assignment,
-        RoleDefinitionBindings: (bindings as Rec[]).map(toRoleRecord),
-      }
-    : assignment;
 }
 
 /** A request that neither reads nor writes the browser's HTTP cache. */

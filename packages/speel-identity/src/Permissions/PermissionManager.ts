@@ -1,7 +1,4 @@
-import {
-  asRoleAssignments,
-  materializeSPRoleAssignments,
-} from "./securableExpand.js";
+import { loadedSecurable } from "./securableExpand.js";
 
 import type { IEntity } from "@speel/core";
 import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
@@ -71,26 +68,19 @@ export class ResourcePermissions {
    * caller only discovers on await.
    */
   assignments(): Promise<RoleAssignment[]> {
-    return this.provider
-      .getRoleAssignmentsAsync(this.resolver.resolve(this.resource))
-      .then((records) =>
-        asRoleAssignments(materializeSPRoleAssignments(records)),
-      );
+    return this.securable().then((s) => s.RoleAssignments ?? []);
   }
 
   /**
    * The whole permission state here — unique or inheriting, and every assignment — in the
-   * shape an entity's securable expand materializes, so `diffSecurable`, `planOperations` and
+   * shape an entity's securable expand loads, so `diffSecurable`, `planOperations` and
    * `applySecurables` take it for any resource: a web, a list, a folder by its item id. Immediate.
    * Not `async`, for the reason `assignments()` gives.
    */
   securable(): Promise<ISecurable> {
     return this.provider
       .getSecurableAsync(this.resolver.resolve(this.resource))
-      .then((rec) => ({
-        HasUniqueRoleAssignments: rec.HasUniqueRoleAssignments === true,
-        RoleAssignments: materializeSPRoleAssignments(rec.RoleAssignments),
-      }));
+      .then(loadedSecurable);
   }
 }
 

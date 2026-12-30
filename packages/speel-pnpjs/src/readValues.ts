@@ -10,7 +10,8 @@ import {
   type IExpandClause,
   type Property,
 } from "@speel/core";
-import { inboundPersonExpand } from "./principalSources.js";
+import { isRoleAssignmentsSource, toSecurable } from "./identity/securable.js";
+import { inboundPersonExpand, isPersonSource } from "./principalSources.js";
 
 /** The two shapes a multi-value column arrives in: a bare array, or verbose OData's `{results}`. */
 function unwrapMulti(raw: unknown, what: string, column: string): unknown[] {
@@ -150,11 +151,11 @@ function typeRecord(
   expand: readonly IExpandClause[] | undefined,
   at: string,
 ): Record<string, unknown> {
-  const renames = expand?.some((e) => e.source?.kind === "provider") ?? false;
+  const reshapes = expand?.some((e) => e.source?.kind === "provider") ?? false;
   if (
     !properties?.length &&
     !expand?.some((e) => e.properties?.length) &&
-    !renames
+    !reshapes
   )
     return record;
   let out: Record<string, unknown> = { ...record };
@@ -167,9 +168,15 @@ function typeRecord(
     }
   }
   for (const e of expand ?? []) {
-    // A provider-routed target is a person column: its sub-records arrive in the
-    // UIL's spelling and are renamed back before they are typed.
-    const person = e.source?.kind === "provider";
+    if (isRoleAssignmentsSource(e.source)) {
+      // The unique flag arrives beside the assignments; the clause answers with both.
+      out[e.navColumn] = toSecurable(out);
+      delete out.HasUniqueRoleAssignments;
+      continue;
+    }
+    // Any other provider-routed target is a person column: its sub-records arrive in
+    // the UIL's spelling and are renamed back before they are typed.
+    const person = isPersonSource(e.source);
     if (!person && !e.properties?.length) continue;
     const sub = out[e.navColumn];
     if (sub === null || sub === undefined || typeof sub !== "object") continue;

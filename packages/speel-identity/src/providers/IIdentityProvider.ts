@@ -1,4 +1,7 @@
-import type { BasePermissions } from "../Permissions/permissionTypes.js";
+import type {
+  BasePermissions,
+  ISecurable,
+} from "../Permissions/permissionTypes.js";
 import type { PermissionKind } from "../Permissions/PermissionKind.js";
 import type { ResolvedResource } from "../Permissions/resources.js";
 import type {
@@ -175,19 +178,12 @@ export interface IIdentityProvider {
    */
   hasPermission(mask: BasePermissions, kind: PermissionKind): boolean;
 
-  /** Who holds which roles here, for surfaces that display it. */
-  getRoleAssignmentsAsync(
-    resource: ResolvedResource,
-  ): Promise<Record<string, unknown>[]>;
-
   /**
-   * The securable's whole permission state in one read: `HasUniqueRoleAssignments` and
-   * `RoleAssignments` (each with `Member` and `RoleDefinitionBindings`) — the same wire shape
-   * an entity's securable expand carries, so the reconcile engine takes either.
+   * The securable's whole permission state in one read: whether it is unique, and who holds
+   * which roles — every role the platform reports, including ones it assigned itself. The
+   * same shape an entity's securable expand carries, so the reconcile engine takes either.
    */
-  getSecurableAsync(
-    resource: ResolvedResource,
-  ): Promise<Record<string, unknown>>;
+  getSecurableAsync(resource: ResolvedResource): Promise<ISecurable>;
 
   /**
    * Applies wire-ready mutations, as few round trips as the transport allows, executing them

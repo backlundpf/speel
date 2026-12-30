@@ -48,7 +48,6 @@ export type {
   BasePermissions,
   ISecurable,
   RoleAssignment,
-  SPRoleAssignment,
 } from "./Permissions/permissionTypes.js";
 export {
   item,
@@ -60,8 +59,6 @@ export {
 export type { ResolvedResource, ResourceRef } from "./Permissions/resources.js";
 export { ResourceResolver } from "./Permissions/ResourceResolver.js";
 export {
-  asRoleAssignments,
-  materializeSPRoleAssignments,
   SECURABLE_EXPAND,
   securableExpand,
 } from "./Permissions/securableExpand.js";
@@ -70,11 +67,11 @@ export {
   applySecurables,
   diffSecurable,
   planOperations,
-  SYSTEM_ROLES,
 } from "./Permissions/reconcile.js";
 export type {
   ApplyResult,
   DesiredPermissions,
+  DiffOptions,
   PlannedOperation,
   SecurableDifference,
   SecurablePlan,
