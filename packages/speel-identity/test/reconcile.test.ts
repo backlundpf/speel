@@ -75,6 +75,8 @@ class SharePointLikeFake extends FakeIdentityProvider {
   readonly held = new Map<string, Map<number, Set<number>>>();
   /** Grants to these principals fail regardless, to model a part-applied securable. */
   readonly failGrantsTo = new Set<number>();
+  /** Revokes of these principals fail regardless, to model a failed cleanup save. */
+  readonly failRevokesTo = new Set<number>();
 
   constructor() {
     super();
@@ -108,6 +110,14 @@ class SharePointLikeFake extends FakeIdentityProvider {
     }
     if (op.kind === "grant" && this.failGrantsTo.has(op.principalId)) {
       return { kind: "failure", clientToken, status: 500, body: "Boom" };
+    }
+    if (op.kind === "revoke" && this.failRevokesTo.has(op.principalId)) {
+      return {
+        kind: "failure",
+        clientToken,
+        status: 500,
+        body: "Cleanup denied",
+      };
     }
     if (held !== undefined) {
       const roles = held.get(op.principalId) ?? new Set<number>();
@@ -588,7 +598,7 @@ describe("applySecurables when operations do not land", () => {
       "notSent",
     ]);
     expect(result.message).toBe(
-      "1 of 4 operations applied, 1 failed. You may not have permission to change permissions on this resource. The save did not complete: 1 may or may not have been applied, and 1 was not sent.",
+      "1 of 4 operations applied, 1 failed. Denied (HTTP 403). The save did not complete: 1 may or may not have been applied, and 1 was not sent.",
     );
   });
 
@@ -621,7 +631,7 @@ describe("applySecurables when operations do not land", () => {
     expect(result.message).toMatch(/^2 of 3 operations applied\./);
   });
 
-  it("suggests a missing permission when the platform refused an operation", async () => {
+  it("quotes the platform's own error when an operation was refused", async () => {
     const { sp, ctx, ids, identity } = buildSharePointLike();
     ids.failGrantsTo.add(ada.Id);
     const entity = await seededContract(sp, ctx, { assignments: [] });
@@ -632,8 +642,10 @@ describe("applySecurables when operations do not land", () => {
     );
     if (result.ok) throw new Error("expected a failure");
     expect(result.failures.map((f) => f.outcome)).toEqual(["failed"]);
-    expect(result.message).toContain("1 of 2 operations applied, 1 failed.");
-    expect(result.message).toContain("You may not have permission");
+    expect(result.message).toBe(
+      "1 of 2 operations applied, 1 failed. Boom (HTTP 500).",
+    );
+    expect(result.message).not.toContain("You may not have permission");
     expect(result.message).not.toContain("connection");
   });
 
@@ -715,6 +727,30 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     expect(ids.effective(`row:title:Contracts:${entity.Id}`)).toEqual([
       `${CALLER_ID}:${FULL_CONTROL_ID}`,
     ]);
+  });
+
+  it("quotes the error when the caller-cleanup revoke is refused", async () => {
+    const { sp, ctx, ids, identity } = buildSharePointLike();
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    ids.failRevokesTo.add(CALLER_ID);
+
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute, options),
+    );
+
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.applied).toBe(2);
+    expect(result.failures).toHaveLength(1);
+    expect(result.failures[0]).toMatchObject({
+      outcome: "failed",
+      operation: { op: "revoke" },
+      error: { message: "Cleanup denied (HTTP 500)" },
+    });
+    expect(result.message).toBe(
+      "2 of 3 operations applied, 1 failed. Cleanup denied (HTTP 500).",
+    );
   });
 
   it("does not revoke the caller from a part-applied securable, so a re-run can still converge it", async () => {

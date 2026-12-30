@@ -324,7 +324,7 @@ async function saveAttributed(
 }
 
 /**
- * What to tell the person who ran the apply. Only a refusal suggests a missing permission: an
+ * What to tell the person who ran the apply. Only a refusal quotes the platform's own error: an
  * uncertain result or an unresolved reference says nothing about what they may do. Nor does it
  * name a cause for the uncertain ones, since a provider that returned no result is one too.
  */
@@ -342,9 +342,12 @@ function describeFailures(
   let message = `${applied} of ${total} operations applied`;
   if (failed > 0) message += `, ${failed} failed`;
   message += ".";
-  if (failures.some((f) => f.error instanceof OperationRefusedError)) {
-    message +=
-      " You may not have permission to change permissions on this resource.";
+  const refusal = failures.find(
+    (f) => f.error instanceof OperationRefusedError,
+  );
+  if (refusal !== undefined && refusal.error.message.length > 0) {
+    const detail = refusal.error.message;
+    message += ` ${/[.!?]$/.test(detail) ? detail : `${detail}.`}`;
   }
   const uncertain: string[] = [];
   if (unknown > 0) {

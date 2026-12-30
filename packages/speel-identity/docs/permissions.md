@@ -137,9 +137,9 @@ if (report.status === "drift") {
 - **Apply adds one thing.** A platform may leave the caller holding a role after a break. Unless
   the plan grants the caller that role, apply revokes it in a second save after the grants.
 - **`applySecurables` stages every plan and saves once.** Results align with the input. One that
-  did not land whole has `ok: false`, its `applied` count, a `message` for the user, and `failures`
-  with each `outcome`; the caller keeps the automatic role there, so a re-run can converge it.
-  `applySecurable` is one-entry sugar.
+  did not land whole has `ok: false`, its `applied` count, a `message` quoting the first refusal's
+  error, and `failures` with each `outcome`; the caller keeps the automatic role there, so a re-run
+  can converge it. `applySecurable` is one-entry sugar.
 
 **Provisioning permission levels.** `identity.roles` has `create`, `clone`, `update` and `delete`
 for the levels themselves. The usual case is a built-in with one addition:
