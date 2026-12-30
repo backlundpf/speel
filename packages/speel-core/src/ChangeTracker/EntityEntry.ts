@@ -195,6 +195,27 @@ export class EntityEntry<T extends IEntity = IEntity> {
   }
 
   /**
+   * @internal — drop one id from a navigation's original snapshot without touching
+   * any other pending member or scalar edit. Used after a child's delete flushes, so
+   * a stale in-memory collection cannot later look like a pending membership change.
+   */
+  forgetNavMember(navName: string, id: number): void {
+    if (!this.snapshot) return;
+    const current = this.snapshot.navIds[navName];
+    if (Array.isArray(current)) {
+      if (!current.includes(id)) return;
+      this.setSnapshot(
+        this.snapshot.setNavId(
+          navName,
+          current.filter((x) => x !== id),
+        ),
+      );
+    } else if (current === id) {
+      this.setSnapshot(this.snapshot.setNavId(navName, null));
+    }
+  }
+
+  /**
    * @internal — like setSnapshot, this writes tracking state directly and does not
    * validate `navName` against entityType.navigations(); a typo would silently add a
    * junk key to the snapshot. Callers must pass a real navigation name (loadNavAsync

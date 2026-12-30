@@ -236,6 +236,9 @@ exists; the `Id` suffix is a scalar projection only ([migrations](../../speel-mi
 - **Explicit `expand` fields must include the target's key.** Only the default adds it;
   without its id a lookup value is listed twice by the picker and gives the save no FK.
 
+- **Saving a child deletion updates tracked inverse collections in place.**
+  A later save no longer treats the deleted child as a new member.
+
 - **No lazy loading.** Navs are `null`/`undefined` until loaded explicitly; reading never fetches.
 
 - **Loading a nav overwrites a pending in-memory assignment.** `loadAsync()`, `include()`, and
