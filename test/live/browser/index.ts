@@ -4,6 +4,11 @@
 import * as core from "@speel/core";
 import * as identityModule from "@speel/identity";
 import * as pnpjs from "@speel/pnpjs";
+import {
+  provision,
+  runConformance,
+  type ConformanceLists,
+} from "./conformance.ts";
 import { forbiddenWrite } from "../helpers/guard.ts";
 
 /** What stock SharePoint pages publish, and all that PnPjs's `SPFx` behavior reads. */
@@ -114,6 +119,8 @@ const live = {
   outcome,
   held,
   rolesOf,
+  provisionConformance: (lists: ConformanceLists) => provision(context, lists),
+  runConformance: (lists: ConformanceLists) => runConformance(context, lists),
 };
 export type Live = typeof live;
 

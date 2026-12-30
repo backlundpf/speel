@@ -33,6 +33,12 @@ describe("redact", () => {
     expect(out).not.toMatch(/contoso|ann/i);
   });
 
+  it("removes anybody else's email address", () => {
+    expect(redact("Email 'bo.b+x@fabrikam.co.uk'", secrets)).toBe(
+      "Email '<email>'",
+    );
+  });
+
   it("leaves other text alone", () => {
     expect(redact("Limited Access is kind 1", secrets)).toBe(
       "Limited Access is kind 1",

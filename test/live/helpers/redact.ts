@@ -33,12 +33,17 @@ export function secretsOf({ siteUrl, user }: LiveConfig): Secret[] {
 const literal = (text: string): string =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Anybody's address: SharePoint's errors and the site's users bring in other people's. */
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+
 export function redact(text: string, secrets: readonly Secret[]): string {
-  return secrets.reduce(
-    (out, { value, label }) =>
-      out.replace(new RegExp(literal(value), "gi"), () => label),
-    text,
-  );
+  return secrets
+    .reduce(
+      (out, { value, label }) =>
+        out.replace(new RegExp(literal(value), "gi"), () => label),
+      text,
+    )
+    .replace(EMAIL, "<email>");
 }
 
 /** Colour codes. A test failure's diff puts them in the middle of the text it compares. */
