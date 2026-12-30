@@ -192,7 +192,7 @@ exactly as `@speel/pnpjs` would — and through a person navigation's `.include(
 
 **The conformance suite** is how two implementations of one contract stay in agreement, and it
 is the reason provider logic no longer creeps into core to get tested. `@speel/core/testing`
-exports `providerConformanceCases(harness)`, which returns 27 named cases — each an
+exports `providerConformanceCases(harness)`, which returns 37 named cases — each an
 `IConformanceCase` with a name and a `run()` — with no test-framework dependency, so one runner
 drives them under vitest and another inside a browser page. The `IProviderConformanceHarness`
 supplies a provider implementing all three interfaces (the suite exercises them all) and what

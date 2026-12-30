@@ -167,7 +167,9 @@ not know that two names mean the same thing, so **seed the name the code asks fo
 then revokes, then grants, then inheritance resets — whatever order you staged them in. This is
 the point of the whole mechanism: **a grant on a resource that still inherits does not fail, it
 edits the parent's assignments**, quietly widening access somewhere you were not looking.
-Resets go last for the same reason. Staging a reset _and_ a grant on one resource is incoherent
+Resets go last for the same reason. Order alone does not prevent it, though: if the platform
+refuses the break itself, later grants on that resource are still sent and widen the parent, so
+check the failures. Staging a reset _and_ a grant on one resource is incoherent
 whichever way it runs; reset-last makes that visible instead of silent.
 
 **Groups apply in the order they were first touched**, and membership changes — which name no
@@ -186,6 +188,7 @@ type not mapped to a list — and is reported as a failed operation while the re
 
 **Reconciling an un-expanded entity throws.** An entity read without the expand would otherwise
 diff as "inherits, holds nothing". `[]` after the expand is real; only `undefined` means not loaded.
+A securable with either member missing is refused too, because half an answer proves nothing.
 
 **The snapshot is live-read only.** A cache config naming `RoleAssignments` throws at model build:
 a plan made against a stale snapshot would mis-apply.

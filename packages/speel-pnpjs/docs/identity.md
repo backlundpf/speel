@@ -129,6 +129,10 @@ const raw = await getSPFI(ctx)
 const { RoleAssignments, HasUniqueRoleAssignments } = toSecurable({ ...raw });
 ```
 
+Read all three paths. If any holder came back without role names, `RoleAssignments` stays
+`undefined`, as `HasUniqueRoleAssignments` does when it was not selected, and `diffSecurable` and
+`planOperations` throw rather than judge a resource they saw only part of.
+
 `securable()`, `assignments()` and `hasPermission` bypass the browser's HTTP cache, because
 changing permissions does not change an item's ETag and a cached answer would be the state from
 before the change. The entity expand is an ordinary list read, so re-read with `securable()` when
@@ -138,13 +142,14 @@ you have just changed something.
 
 SharePoint assigns some permission levels on its own. The one you will meet is **Limited Access**:
 share an item with someone, and SharePoint gives them Limited Access on the list and the web above
-it, so they can get through to the item. `System.LimitedView` and `System.LimitedEdit` are the same
-kind of thing. Speel gives them no special treatment, which means:
+it, so they can get through to the item. **Web-Only Limited Access** is a variant that SharePoint
+assigns at the web. `System.LimitedView` and `System.LimitedEdit` are the same kind of thing.
+Speel gives them no special treatment, which means:
 
 - **Reads include them.** They appear in an assignment's `roles` beside the ones people granted.
-- **SharePoint refuses to grant them.** Speel sends such a grant like any other. Expect SharePoint
-  to reject it, and the refusal to arrive in `IdentitySaveException.failures` with
-  `outcome: "failed"` and SharePoint's own message. The rest of the save is unaffected.
+- **Expect a grant of one to fail.** Speel sends it like any other. SharePoint should reject it,
+  and the refusal then arrives in `IdentitySaveException.failures` with `outcome: "failed"` and
+  SharePoint's own message. The rest of the save is unaffected.
 - **A comparison has to skip them.** Pass `{ ignoreRoles: SYSTEM_ROLES }` to `diffSecurable` and
   `planOperations`. Without it nearly every web and list would show drift, and the plan would
   revoke Limited Access, which can cut people off from the items below.
@@ -194,8 +199,10 @@ Graph call fails and search quietly falls back to the picker.
   file that uses `"manageLists"` compiles once anything in the project imports `@speel/pnpjs`.
 
 - **`SYSTEM_ROLES` holds the English names.** Permission levels are named in the site's language.
-  On another one, add the local name: `[...SYSTEM_ROLES, name]`, where `name` is the `Name` of
-  `await identity.roles.getByKind("guest")`.
+  On another one, add the local names: `[...SYSTEM_ROLES, ...names]`. Limited Access is the `Name`
+  of `await identity.roles.getByKind("guest")`. Take the others, Web-Only Limited Access included,
+  from what `await identity.permissions.for(web()).assignments()` reports: their kinds have not
+  been checked, so do not look them up that way.
 
 - **Address a list one way within a save.** An entity type bound to its list by id and
   `list(title)` for that same list are ordered separately, so a grant through one can go out
