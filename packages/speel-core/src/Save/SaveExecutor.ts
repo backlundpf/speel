@@ -7,6 +7,7 @@ import type {
   IListHandle,
   IFileUploadResult,
 } from "../providers/ISharePointProvider.js";
+import { BatchOutcomeUnknownError } from "../providers/ISharePointProvider.js";
 import { ChangeTracker } from "../ChangeTracker/ChangeTracker.js";
 import {
   EntityEntry,
@@ -17,7 +18,11 @@ import { PayloadBuilder } from "./PayloadBuilder.js";
 import { requireFileSystem } from "../providers/capabilities.js";
 import { fileFactsPatch } from "./fileUpload.js";
 import { listKey } from "../Cache/listKey.js";
-import { DbUpdateException, SaveAbortedException } from "../errors.js";
+import {
+  DbBatchOutcomeUnknownException,
+  DbUpdateException,
+  SaveAbortedException,
+} from "../errors.js";
 import { Result, type IError } from "../Result.js";
 import { clearReadOnlyMembers } from "../Entities/readOnlyMembers.js";
 import { Snapshot } from "../ChangeTracker/Snapshot.js";
@@ -293,9 +298,25 @@ export class SaveExecutor {
     for (let i = 0; i < pending.length; i += chunkSize) {
       throwIfAborted(signal);
       const chunk = pending.slice(i, i + chunkSize);
-      const results = await this.provider.executeBatchAsync(
-        chunk.map((p) => p.operation),
-      );
+      let results: readonly IBatchOperationResult[];
+      try {
+        results = await this.provider.executeBatchAsync(
+          chunk.map((p) => p.operation),
+        );
+      } catch (err: unknown) {
+        // The batch was sent and the server may have applied it: the outcome is
+        // unknown, not failed, so a caller looks before it retries. Anything the
+        // provider did not mark this way is an ordinary transport failure.
+        if (err instanceof BatchOutcomeUnknownError) {
+          throw new DbBatchOutcomeUnknownException(
+            `SaveChangesAsync aborted with an unknown outcome (${chunk.length} entries): ` +
+              `${err.message} The entries remain pending; retrying blindly may write them twice.`,
+            chunk.map((p) => p.entry),
+            err,
+          );
+        }
+        throw err;
+      }
       const byToken = new Map<string, IBatchOperationResult>(
         results.map((r) => [r.clientToken, r]),
       );

@@ -120,6 +120,19 @@ export type IBatchOperationResult =
   | { kind: "failure"; clientToken: string; status: number; body: unknown };
 
 /**
+ * Thrown by a provider when the batch request was answered but its reply could
+ * not be read (a truncated or malformed multipart body), so the outcome of every
+ * operation it carried is unknown: the server may have applied all of them.
+ * Distinct from a rejection with an HTTP status, which means nothing was applied.
+ */
+export class BatchOutcomeUnknownError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BatchOutcomeUnknownError";
+  }
+}
+
+/**
  * One read in a batched level fetch. Core builds these as plain data; the provider
  * owns every request decision. Mirrors the write-side IBatchOperation union.
  */
