@@ -180,8 +180,9 @@ tracked (a `Detached` entry), so add-mode and edit-mode forms share one loading 
 `saveChangesAsync` runs two relationship fixup passes ([saving.md](saving.md) has the full
 pipeline). **Pass 1 (nav wins):** a changed nav property rewrites its FK from the nav's `.Id`
 (`null` clears the FK); a direct FK-only change is left alone. **Pass 2:** after new entities
-are flushed and get server `Id`s, children added to or removed from an inverse collection have
-their FK re-pointed at the parent (or `null`) and are flushed again — one call saves both.
+are flushed and get server `Id`s, a self-FK reference to a freshly inserted parent has its FK
+filled, and children added to or removed from an inverse collection have their FK re-pointed
+at the parent (or `null`); those changes are flushed again — one call saves both.
 
 ### Person and principal navigations
 
@@ -227,11 +228,10 @@ exists; the `Id` suffix is a scalar projection only ([migrations](../../speel-mi
 - **`PrincipalType` is not available via `expand`.** SharePoint rejects the field path in an
   inline `$expand`, so the provider drops it; load the nav with `.include` when you need it.
 
-- **Reference nav target must have a server `Id` at save time.** Pass 1 fixup resolves
-  navs via `.Id`, so assigning an unsaved object (`project.Program = new Program()`) silently
-  writes `ProgramId = null`. Only inverse collections are re-parented in Pass 2 after flush.
-  For self-FK navs, save the target first — in a [scope](scopes.md) if the context holds
-  other pending work — and then assign it.
+- **Add new lookup targets to the context explicitly.** Assigning a navigation does
+  not add the target. The second save pass fills in newly assigned IDs, including
+  in mixed multi-value lookups. Required lookups cannot be inserted with a null FK,
+  so save those targets first, using a [scope](scopes.md) to isolate pending work.
 
 - **Explicit `expand` fields must include the target's key.** Only the default adds it;
   without its id a lookup value is listed twice by the picker and gives the save no FK.
