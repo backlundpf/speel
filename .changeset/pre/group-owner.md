@@ -1,6 +1,7 @@
 ---
-"@speel/identity": minor
-"@speel/pnpjs": minor
+"@speel/pnpjs": patch
 ---
 
-`groups.create(title, { owner })` sets the new group's owner (a user or a group) before returning, and `groups.setOwner(group, owner)` sets it later. The owner is resolved first, so a bad owner ref fails with nothing created; an owner failure after the group exists rejects with `GroupOwnerNotSetException`, carrying the created group, so a caller finishes with `setOwner` rather than creating again. `IIdentityProvider` gains `setGroupOwnerAsync`, a required member: a third-party identity provider must implement it; `FakeIdentityProvider` gains `failNext(op)` to make one immediate call fail.
+`groups.create(title, { owner })` and `groups.setOwner(group, owner)` now work when the owner is a group, such as the site's Owners. SharePoint used to accept the change without making it, so the group stayed with whoever created it while speel reported success. The owner is now read back, and a change SharePoint did not make rejects: `create` with `GroupOwnerNotSetException`, `setOwner` with the reason. An app that set group owners through CSOM itself can stop.
+
+Groups created before this with a group as `owner` still belong to their creator. Set them again with `setOwner`.
