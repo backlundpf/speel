@@ -193,3 +193,77 @@ describe("SharePointIdentityProvider role-definition writes", () => {
     expect(defs.size).toBe(0);
   });
 });
+
+describe("SharePointIdentityProvider role kinds", () => {
+  const FULL_CONTROL: Rec = {
+    Id: 1073741829,
+    Name: "Full Control",
+    RoleTypeKind: 5,
+  };
+
+  it("names the kind of each role it lists, unknown built-ins included", async () => {
+    const { sp } = makeFakeSp([
+      FULL_CONTROL,
+      { Id: 77, Name: "New Thing", RoleTypeKind: 42 },
+      { Id: 78, Name: "Ours", RoleTypeKind: 0 },
+    ]);
+    const provider = new SharePointIdentityProvider(sp as never);
+
+    expect(await provider.getRoleDefinitionsAsync()).toStrictEqual([
+      { Id: 1073741829, Name: "Full Control", Kind: "administrator" },
+      { Id: 77, Name: "New Thing", Kind: "other" },
+      { Id: 78, Name: "Ours" },
+    ]);
+  });
+
+  it("returns written roles without the wire type number", async () => {
+    const { sp } = makeFakeSp([CONTRIBUTE]);
+    const provider = new SharePointIdentityProvider(sp as never);
+
+    const written = [
+      await provider.createRoleDefinitionAsync({
+        name: "Reviewer",
+        permissions: ["viewListItems"],
+      }),
+      await provider.cloneRoleDefinitionAsync(1073741827, { name: "Copy" }),
+      await provider.updateRoleDefinitionAsync(1073741827, {
+        description: "New words",
+      }),
+    ];
+
+    for (const rec of written) expect(rec).not.toHaveProperty("RoleTypeKind");
+    expect(written[2]!.Kind).toBe("contributor");
+  });
+
+  it("names the kind of the roles bound in an assignment", async () => {
+    const assignment = () => ({
+      Member: { Id: 3 },
+      RoleDefinitionBindings: [{ Id: 1073741829, RoleTypeKind: 5 }],
+    });
+    const web = {
+      using() {
+        return this;
+      },
+      roleAssignments: { expand: () => async () => [assignment()] },
+      select: () => ({
+        expand: () => async () => ({
+          HasUniqueRoleAssignments: true,
+          RoleAssignments: [assignment()],
+        }),
+      }),
+    };
+    const provider = new SharePointIdentityProvider({ web } as never);
+    const named = {
+      Member: { Id: 3 },
+      RoleDefinitionBindings: [{ Id: 1073741829, Kind: "administrator" }],
+    };
+
+    expect(
+      await provider.getRoleAssignmentsAsync({ kind: "web" }),
+    ).toStrictEqual([named]);
+    expect(await provider.getSecurableAsync({ kind: "web" })).toStrictEqual({
+      HasUniqueRoleAssignments: true,
+      RoleAssignments: [named],
+    });
+  });
+});

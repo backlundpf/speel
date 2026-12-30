@@ -29,6 +29,7 @@ import type {
 } from "@speel/identity";
 import { KIND } from "./kindMap.js";
 import { maskFor, withKinds } from "./permissionMask.js";
+import { toRoleRecord } from "./roleKind.js";
 import { searchDirectoryUsers, type GraphGet } from "./graphPeopleSearch.js";
 
 type Rec = Record<string, unknown>;
@@ -115,7 +116,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   }
 
   async getRoleDefinitionsAsync(): Promise<Rec[]> {
-    return (await this.sp.web.roleDefinitions()) as Rec[];
+    return ((await this.sp.web.roleDefinitions()) as Rec[]).map(toRoleRecord);
   }
 
   async createRoleDefinitionAsync(spec: RoleDefinitionSpec): Promise<Rec> {
@@ -125,7 +126,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       spec.order ?? 0,
       maskFor(spec.permissions) as IBasePermissions,
     );
-    return { ...(added.data as Rec) };
+    return toRoleRecord(added.data as Rec);
   }
 
   /**
@@ -145,7 +146,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       spec.order ?? 0,
       withKinds(source.BasePermissions, spec) as IBasePermissions,
     );
-    return { ...(added.data as Rec) };
+    return toRoleRecord(added.data as Rec);
   }
 
   async updateRoleDefinitionAsync(
@@ -169,7 +170,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     await definition.update(props as Partial<IRoleDefinitionInfo>);
     // SharePoint's MERGE answers with next to nothing, so read back: the caller is handed
     // the definition as it now stands, which is what every other write here returns.
-    return { ...((await definition()) as Rec) };
+    return toRoleRecord((await definition()) as Rec);
   }
 
   async deleteRoleDefinitionAsync(id: number): Promise<void> {
@@ -386,10 +387,10 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   }
 
   async getRoleAssignmentsAsync(resource: ResolvedResource): Promise<Rec[]> {
-    return await this.#fresh(resource).roleAssignments.expand(
-      "Member",
-      "RoleDefinitionBindings",
-    )();
+    const assignments: Rec[] = await this.#fresh(
+      resource,
+    ).roleAssignments.expand("Member", "RoleDefinitionBindings")();
+    return assignments.map(withRoleRecords);
   }
 
   /**
@@ -408,8 +409,25 @@ export class SharePointIdentityProvider implements IIdentityProvider {
         "RoleAssignments/Member",
         "RoleAssignments/RoleDefinitionBindings",
       )();
-    return { ...(rec as Rec) };
+    const securable = { ...(rec as Rec) };
+    if (Array.isArray(securable.RoleAssignments)) {
+      securable.RoleAssignments = (securable.RoleAssignments as Rec[]).map(
+        withRoleRecords,
+      );
+    }
+    return securable;
   }
+}
+
+/** A wire assignment with the roles bound in it mapped like any other role record. */
+function withRoleRecords(assignment: Rec): Rec {
+  const bindings = assignment.RoleDefinitionBindings;
+  return Array.isArray(bindings)
+    ? {
+        ...assignment,
+        RoleDefinitionBindings: (bindings as Rec[]).map(toRoleRecord),
+      }
+    : assignment;
 }
 
 /** A request that neither reads nor writes the browser's HTTP cache. */

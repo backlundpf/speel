@@ -13,9 +13,9 @@ function ready(): Harness {
   h.ids.seedRoleDefinition({
     Id: CONTRIBUTE,
     Name: "Contribute",
-    RoleTypeKind: 3,
+    Kind: "contributor",
   });
-  h.ids.seedRoleDefinition({ Id: READ, Name: "Read", RoleTypeKind: 2 });
+  h.ids.seedRoleDefinition({ Id: READ, Name: "Read", Kind: "reader" });
   return h;
 }
 

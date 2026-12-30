@@ -5,7 +5,7 @@ import { asRoleAssignments } from "./securableExpand.js";
 import type { IEntity } from "@speel/core";
 import type { Principal, SiteUser } from "@speel/core";
 import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
-import type { RoleDefinition } from "../Roles/roleDefinitions.js";
+import type { RoleDefinition, RoleKind } from "../Roles/roleDefinitions.js";
 import type { ResourceRef } from "./resources.js";
 import type { SpeelIdentity } from "../SpeelIdentity.js";
 import type { IdentityOperation } from "../Save/IdentityChangeQueue.js";
@@ -252,12 +252,6 @@ export function planOperations(
   return [...revokes.sort(operationOrder), ...grants.sort(operationOrder)];
 }
 
-/**
- * SharePoint's `RoleTypeKind` for Full Control. The caller's automatic assignment is found by
- * type rather than by name, because the name is localised ("Contrôle total", …).
- */
-const ADMINISTRATOR_ROLE_TYPE = 5;
-
 /** Who SharePoint hands Full Control to on a no-copy break, and the role it hands them. */
 interface AutomaticAssignment {
   caller: SiteUser;
@@ -277,7 +271,8 @@ async function automaticAssignment(
   }
   const [caller, role] = await Promise.all([
     identity.users.me(),
-    identity.roles.getByType(ADMINISTRATOR_ROLE_TYPE),
+    // By kind rather than by name, because the name is localised ("Contrôle total", …).
+    identity.roles.getByKind("administrator" as RoleKind),
   ]);
   if (caller.Id === undefined) {
     throw new InvalidOperationException(

@@ -12,7 +12,7 @@ function ready(): Harness {
   h.ids.seedRoleDefinition({
     Id: CONTRIBUTE,
     Name: "Contribute",
-    RoleTypeKind: 3,
+    Kind: "contributor",
   });
   return h;
 }

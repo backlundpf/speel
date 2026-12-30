@@ -1,5 +1,6 @@
 // @speel/pnpjs — PnPjs-backed SharePoint provider for @speel.
 import "./UseSharePoint.js"; // applies the DbContextOptionsBuilder.useSharePoint augmentation
+import "./identity/augmentation.js"; // SharePoint's names for @speel/identity
 export { SharePointProvider } from "./SharePointProvider.js";
 export { UnresolvedPrincipalException } from "./formValues.js";
 export type { IUseSharePointOptions } from "./UseSharePoint.js";

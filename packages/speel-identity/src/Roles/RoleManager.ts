@@ -5,6 +5,7 @@ import type {
   RoleDefinitionChanges,
   RoleDefinitionCloneSpec,
   RoleDefinitionSpec,
+  RoleKind,
 } from "./roleDefinitions.js";
 import type { PrincipalResolver } from "../Principals/PrincipalResolver.js";
 import type { RoleRef } from "../refs.js";
@@ -32,8 +33,8 @@ export class RoleManager {
   getById(id: number): Promise<RoleDefinition | null> {
     return this.roleDefinitions.getByIdAsync(id);
   }
-  getByType(roleTypeKind: number): Promise<RoleDefinition | null> {
-    return this.roleDefinitions.getByTypeAsync(roleTypeKind);
+  getByKind(kind: RoleKind): Promise<RoleDefinition | null> {
+    return this.roleDefinitions.getByKindAsync(kind);
   }
   allByName(): Promise<Map<string, RoleDefinition>> {
     return this.roleDefinitions.getAllByNameAsync();
@@ -103,8 +104,8 @@ export class RoleManager {
   }
 
   /**
-   * Resolve a ref to a level this package will write to. SharePoint's own levels
-   * (`RoleTypeKind` other than 0) are refused: re-permissioning or deleting "Full Control"
+   * Resolve a ref to a level this package will write to. The platform's own levels (any with
+   * a `Kind`) are refused: re-permissioning or deleting "Full Control"
    * is irreversible site damage and never what a provisioning app means.
    */
   async #customLevelId(role: RoleRef, verb: string): Promise<number> {
@@ -115,10 +116,7 @@ export class RoleManager {
         `roles.${verb}: no role definition with id ${id}.`,
       );
     }
-    if (
-      definition.RoleTypeKind !== undefined &&
-      definition.RoleTypeKind !== 0
-    ) {
+    if (definition.Kind !== undefined) {
       throw new InvalidOperationException(
         `roles.${verb}: '${definition.Name ?? id}' is a built-in level; clone it into a custom level instead.`,
       );

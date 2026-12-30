@@ -30,13 +30,13 @@ const RA_WIRE = [
   {
     Member: { Id: 7, Title: "Ada", PrincipalType: 1 },
     RoleDefinitionBindings: [
-      { Id: 1073741827, Name: "Contribute", RoleTypeKind: 3 },
+      { Id: 1073741827, Name: "Contribute", Kind: "contributor" },
     ],
   },
   {
     Member: { Id: 3, Title: "Auditors", PrincipalType: 8 },
     RoleDefinitionBindings: {
-      results: [{ Id: 1073741826, Name: "Read", RoleTypeKind: 2 }],
+      results: [{ Id: 1073741826, Name: "Read", Kind: "reader" }],
     },
   },
 ];
@@ -69,7 +69,7 @@ describe("the securable snapshot expand", () => {
     expect(ra[0]!.Member.PrincipalType).toBe(1);
     expect(ra[0]!.RoleDefinitionBindings[0]).toMatchObject({
       Name: "Contribute",
-      RoleTypeKind: 3,
+      Kind: "contributor",
     });
     // The `{ results: [] }` wrapper unwraps.
     expect(ra[1]!.RoleDefinitionBindings[0]!.Name).toBe("Read");

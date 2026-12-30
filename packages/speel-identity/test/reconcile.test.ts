@@ -59,7 +59,7 @@ function build(): {
   ids.seedRoleDefinition({
     Id: FULL_CONTROL_ID,
     Name: "Full Control",
-    RoleTypeKind: 5,
+    Kind: "administrator",
   });
   return { ctx, sp, ids, identity };
 }
@@ -138,7 +138,7 @@ function buildSharePointLike(): {
   ids.seedRoleDefinition({
     Id: FULL_CONTROL_ID,
     Name: "Contrôle total",
-    RoleTypeKind: 5,
+    Kind: "administrator",
   });
   return { ctx, sp, ids, identity };
 }

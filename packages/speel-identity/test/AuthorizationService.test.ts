@@ -121,7 +121,7 @@ describe("AuthorizationService", () => {
     ids.seedRoleDefinition({
       Id: CONTRIBUTE,
       Name: "Contribute",
-      RoleTypeKind: 3,
+      Kind: "contributor",
     });
     ids.seedPermissions(CONTRACTS, ["viewListItems"]);
 

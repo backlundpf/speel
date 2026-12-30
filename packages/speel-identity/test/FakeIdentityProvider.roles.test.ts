@@ -6,7 +6,7 @@ const CONTRIBUTE = 1073741827;
 function seeded(): FakeIdentityProvider {
   const ids = new FakeIdentityProvider();
   ids.seedRoleDefinition(
-    { Id: CONTRIBUTE, Name: "Contribute", RoleTypeKind: 3 },
+    { Id: CONTRIBUTE, Name: "Contribute", Kind: "contributor" },
     ["viewListItems", "addListItems"],
   );
   return ids;
@@ -21,7 +21,7 @@ describe("FakeIdentityProvider role-definition writes", () => {
     });
 
     expect(rec.Name).toBe("Reviewer");
-    expect(rec.RoleTypeKind).toBe(0); // anything created is custom
+    expect(rec.Kind).toBeUndefined(); // anything created is custom
     expect(ids.roleKinds(rec.Id as number).sort()).toEqual([
       "approveItems",
       "viewListItems",

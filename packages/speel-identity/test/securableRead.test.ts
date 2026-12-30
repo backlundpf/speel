@@ -37,7 +37,7 @@ function build() {
   ids.seedRoleDefinition({
     Id: FULL_CONTROL_ID,
     Name: "Full Control",
-    RoleTypeKind: 5,
+    Kind: "administrator",
   });
   return { ids, identity };
 }

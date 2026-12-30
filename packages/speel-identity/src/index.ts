@@ -33,6 +33,8 @@ export type {
   RoleDefinitionChanges,
   RoleDefinitionCloneSpec,
   RoleDefinitionSpec,
+  RoleKind,
+  RoleKindNames,
 } from "./Roles/roleDefinitions.js";
 
 // Permissions

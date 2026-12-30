@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { RoleDefinitionChanges } from "../src/index.js";
+import type { RoleDefinitionChanges, RoleKind } from "../src/index.js";
 import { build } from "./harness.js";
 
 const CONTRIBUTE = 1073741827;
@@ -19,13 +19,13 @@ function countFetches(h: ReturnType<typeof build>): () => number {
 function withCatalogue() {
   const h = build();
   h.ids.seedRoleDefinition(
-    { Id: CONTRIBUTE, Name: "Contribute", RoleTypeKind: 3 },
+    { Id: CONTRIBUTE, Name: "Contribute", Kind: "contributor" },
     ["viewListItems", "addListItems"],
   );
   h.ids.seedRoleDefinition({
     Id: FULL_CONTROL,
     Name: "Full Control",
-    RoleTypeKind: 5,
+    Kind: "administrator",
   });
   return h;
 }
@@ -165,6 +165,19 @@ describe("roles.update", () => {
     await expect(
       h.identity.roles.update("Full Control", { description: "mine now" }),
     ).rejects.toThrow("built-in");
+  });
+
+  it("refuses a built-in level of a kind it has no name for", async () => {
+    const h = withCatalogue();
+    h.ids.seedRoleDefinition({
+      Id: 77,
+      Name: "Unheard Of",
+      Kind: "unheard-of" as RoleKind,
+    });
+    await expect(
+      h.identity.roles.update(77, { description: "mine now" }),
+    ).rejects.toThrow("built-in");
+    await expect(h.identity.roles.delete(77)).rejects.toThrow("built-in");
   });
 
   it("refreshes the catalogue entry it changed", async () => {

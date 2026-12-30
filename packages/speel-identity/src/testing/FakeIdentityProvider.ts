@@ -385,7 +385,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
     extras: { description?: string; order?: number },
   ): Rec {
     const id = Math.max(1073741900, ...this.#roleDefsById.keys()) + 1;
-    const rec: Rec = { Id: id, Name: name, RoleTypeKind: 0 };
+    const rec: Rec = { Id: id, Name: name };
     if (extras.description !== undefined) rec.Description = extras.description;
     if (extras.order !== undefined) rec.Order = extras.order;
     this.#roleDefsById.set(id, rec);
