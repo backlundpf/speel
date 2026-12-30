@@ -8,35 +8,27 @@ const OTHER: ResolvedResource = { kind: "list", list: "Other" };
 describe("FakeIdentityProvider permissions", () => {
   it("answers from what was seeded for the resource", async () => {
     const p = new FakeIdentityProvider();
-    p.seedPermissions(CONTRACTS, ["viewListItems", "addListItems"]);
-    const mask = await p.getEffectivePermissionsAsync(CONTRACTS);
-    expect(p.hasPermission(mask, "addListItems")).toBe(true);
-    expect(p.hasPermission(mask, "manageLists")).toBe(false);
+    p.seedPermissions(CONTRACTS, ["read", "create"]);
+    expect([...(await p.getEffectivePermissionsAsync(CONTRACTS))]).toEqual([
+      "read",
+      "create",
+    ]);
   });
 
   it("scopes permissions per resource", async () => {
     const p = new FakeIdentityProvider();
-    p.seedPermissions(CONTRACTS, ["addListItems"]);
-    const other = await p.getEffectivePermissionsAsync(OTHER);
-    expect(p.hasPermission(other, "addListItems")).toBe(false);
+    p.seedPermissions(CONTRACTS, ["create"]);
+    expect((await p.getEffectivePermissionsAsync(OTHER)).size).toBe(0);
   });
 
   it("prefers a per-user seeding over the wildcard", async () => {
     const p = new FakeIdentityProvider();
-    p.seedPermissions(CONTRACTS, ["addListItems"]); // everyone
+    p.seedPermissions(CONTRACTS, ["create"]); // everyone
     p.seedPermissions(CONTRACTS, [], "ada"); // …except Ada
-    expect(
-      p.hasPermission(
-        await p.getEffectivePermissionsAsync(CONTRACTS, "ada"),
-        "addListItems",
-      ),
-    ).toBe(false);
-    expect(
-      p.hasPermission(
-        await p.getEffectivePermissionsAsync(CONTRACTS, "grace"),
-        "addListItems",
-      ),
-    ).toBe(true);
+    const ada = await p.getEffectivePermissionsAsync(CONTRACTS, "ada");
+    const grace = await p.getEffectivePermissionsAsync(CONTRACTS, "grace");
+    expect(ada.has("create")).toBe(false);
+    expect(grace.has("create")).toBe(true);
   });
 
   it("records reads apart from mutations", async () => {

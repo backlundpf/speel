@@ -43,9 +43,11 @@ export {
   ResourcePermissions,
 } from "./Permissions/PermissionManager.js";
 export type { BreakInheritanceOptions } from "./Permissions/PermissionManager.js";
-export type { PermissionKind } from "./Permissions/PermissionKind.js";
 export type {
-  BasePermissions,
+  PermissionKind,
+  PermissionNames,
+} from "./Permissions/PermissionKind.js";
+export type {
   ISecurable,
   RoleAssignment,
 } from "./Permissions/permissionTypes.js";

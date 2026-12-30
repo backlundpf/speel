@@ -34,18 +34,18 @@ describe("policies", () => {
     // A real-world canPublish policy, entire.
     const { identity, ids } = build({
       PublishViews: (p) =>
-        p.requirePermission("addListItems").onList("Speel Shared Views"),
+        p.requirePermission("create").onList("Speel Shared Views"),
     });
-    ids.seedPermissions(SHARED_VIEWS, ["addListItems"]);
+    ids.seedPermissions(SHARED_VIEWS, ["create"]);
     expect(await identity.authorization.authorize("PublishViews")).toBe(true);
   });
 
   it("denies when the permission is absent", async () => {
     const { identity, ids } = build({
       PublishViews: (p) =>
-        p.requirePermission("addListItems").onList("Speel Shared Views"),
+        p.requirePermission("create").onList("Speel Shared Views"),
     });
-    ids.seedPermissions(SHARED_VIEWS, ["viewListItems"]);
+    ids.seedPermissions(SHARED_VIEWS, ["read"]);
     expect(await identity.authorization.authorize("PublishViews")).toBe(false);
   });
 
@@ -64,13 +64,13 @@ describe("policies", () => {
     const { identity, ids } = build({
       Both: (p) =>
         p
-          .requirePermission("addListItems")
+          .requirePermission("create")
           .requireGroup("Internal Auditors")
           .onList("Speel Shared Views"),
     });
     ids.setCurrentUser({ Id: 7, LoginName: "ada" });
     ids.seedGroup({ Id: 3, Title: "Internal Auditors" });
-    ids.seedPermissions(SHARED_VIEWS, ["addListItems"]);
+    ids.seedPermissions(SHARED_VIEWS, ["create"]);
     expect(await identity.authorization.authorize("Both")).toBe(false); // permission yes, group no
     ids.seedMembership(3, 7);
     expect(await identity.authorization.authorize("Both")).toBe(true);
@@ -80,7 +80,7 @@ describe("policies", () => {
     let ran = false;
     const { identity, ids } = build({
       Ordered: (p) =>
-        p.requirePermission("manageWeb").require(() => {
+        p.requirePermission("managePermissions").require(() => {
           ran = true;
           return true;
         }),
@@ -97,10 +97,10 @@ describe("policies", () => {
       Custom: (p) =>
         p.on(list("Contracts")).require(async (ctx) => {
           seen.push(ctx.resource);
-          return ctx.hasPermission("addListItems");
+          return ctx.hasPermission("create");
         }),
     });
-    ids.seedPermissions({ kind: "list", list: "Contracts" }, ["addListItems"]);
+    ids.seedPermissions({ kind: "list", list: "Contracts" }, ["create"]);
     expect(await identity.authorization.authorize("Custom")).toBe(true);
     expect(seen).toEqual([{ kind: "list", list: "Contracts" }]);
   });
@@ -108,10 +108,10 @@ describe("policies", () => {
   it("lets the authorize argument win over the policy scope", async () => {
     const { identity, ids } = build({
       Publish: (p) =>
-        p.requirePermission("addListItems").onList("Speel Shared Views"),
+        p.requirePermission("create").onList("Speel Shared Views"),
     });
     ids.seedPermissions(SHARED_VIEWS, []);
-    ids.seedPermissions({ kind: "list", list: "Contracts" }, ["addListItems"]);
+    ids.seedPermissions({ kind: "list", list: "Contracts" }, ["create"]);
     expect(await identity.authorization.authorize("Publish")).toBe(false);
     expect(
       await identity.authorization.authorize("Publish", list("Contracts")),
@@ -120,7 +120,7 @@ describe("policies", () => {
 
   it("throws on an unregistered policy rather than reading as denied", async () => {
     const { identity } = build({
-      Known: (p) => p.requirePermission("manageWeb"),
+      Known: (p) => p.requirePermission("managePermissions"),
     });
     await expect(identity.authorization.authorize("Typo")).rejects.toThrow(
       InvalidOperationException,
@@ -140,11 +140,11 @@ describe("policies", () => {
     const identity = initSpeelIdentity(db, (b) =>
       b
         .useProvider(ids)
-        .addPolicy("Publish", (p) => p.requirePermission("manageWeb"))
-        .addPolicy("Publish", (p) => p.requirePermission("addListItems")),
+        .addPolicy("Publish", (p) => p.requirePermission("managePermissions"))
+        .addPolicy("Publish", (p) => p.requirePermission("create")),
     );
 
-    ids.seedPermissions({ kind: "web" }, ["addListItems"]); // granted, but not manageWeb
+    ids.seedPermissions({ kind: "web" }, ["create"]); // granted, but not managePermissions
     expect(await identity.authorization.authorize("Publish")).toBe(true);
   });
 });

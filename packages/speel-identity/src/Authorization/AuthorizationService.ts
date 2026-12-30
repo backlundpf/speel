@@ -1,5 +1,4 @@
 import { InvalidOperationException } from "@speel/core";
-import type { BasePermissions } from "../Permissions/permissionTypes.js";
 import type { GroupManager } from "../Principals/GroupManager.js";
 import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
 import type { PermissionKind } from "../Permissions/PermissionKind.js";
@@ -14,12 +13,12 @@ const WEB: ResourceRef = { kind: "web" };
 /**
  * The read-only asking — the only identity service most pages touch.
  *
- * Answers come from the whole effective-permission mask, fetched once per resource-and-user
- * and cached, so a page asking four questions about one list costs one round trip. A save
- * clears the cache, because it has just changed the answers.
+ * Answers come from the whole set of effective permissions, fetched once per
+ * resource-and-user and cached, so a page asking four questions about one list costs one round
+ * trip. A save clears the cache, because it has just changed the answers.
  */
 export class AuthorizationService {
-  readonly #masks = new Map<string, Promise<BasePermissions>>();
+  readonly #effective = new Map<string, Promise<ReadonlySet<PermissionKind>>>();
 
   constructor(
     private readonly provider: IIdentityProvider,
@@ -35,30 +34,27 @@ export class AuthorizationService {
     resource: ResourceRef = WEB,
     user?: UserRef,
   ): Promise<boolean> {
-    return this.provider.hasPermission(
-      await this.effectivePermissions(resource, user),
-      kind,
-    );
+    return (await this.effectivePermissions(resource, user)).has(kind);
   }
 
-  /** The whole mask, for surfaces that display capability rather than branch on one bit. */
+  /** The whole set, for surfaces that display capability rather than branch on one name. */
   async effectivePermissions(
     resource: ResourceRef = WEB,
     user?: UserRef,
-  ): Promise<BasePermissions> {
+  ): Promise<ReadonlySet<PermissionKind>> {
     const resolved = this.resources.resolve(resource);
     const login =
       user === undefined ? undefined : await this.principals.userLogin(user);
     const key = `${resourceKey(resolved)}|${login ?? ""}`;
 
-    let pending = this.#masks.get(key);
+    let pending = this.#effective.get(key);
     if (pending === undefined) {
       pending = this.provider.getEffectivePermissionsAsync(resolved, login);
       // A rejected read is not an answer; evict it so the next ask retries.
       void pending.catch(() => {
-        if (this.#masks.get(key) === pending) this.#masks.delete(key);
+        if (this.#effective.get(key) === pending) this.#effective.delete(key);
       });
-      this.#masks.set(key, pending);
+      this.#effective.set(key, pending);
     }
     return pending;
   }
@@ -104,8 +100,8 @@ export class AuthorizationService {
     return true;
   }
 
-  /** Drop cached masks. Called for you by `saveChangesAsync`. */
+  /** Drop cached permissions. Called for you by `saveChangesAsync`. */
   clearCache(): void {
-    this.#masks.clear();
+    this.#effective.clear();
   }
 }

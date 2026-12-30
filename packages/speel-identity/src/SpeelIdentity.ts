@@ -199,10 +199,7 @@ export class SpeelIdentity {
       options.settings ??
       createEntityUserSettingsStore(db, {
         canWrite: memoizeUntilRejected(() =>
-          this.authorization.hasPermission(
-            "addListItems",
-            list(USER_SETTINGS_LIST),
-          ),
+          this.authorization.hasPermission("create", list(USER_SETTINGS_LIST)),
         ),
       });
   }

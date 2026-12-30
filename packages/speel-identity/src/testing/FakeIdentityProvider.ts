@@ -1,5 +1,4 @@
 import type {
-  BasePermissions,
   ISecurable,
   RoleAssignment,
 } from "../Permissions/permissionTypes.js";
@@ -31,10 +30,6 @@ const copyAssignments = (from: readonly RoleAssignment[]): RoleAssignment[] =>
  * assert that staged work reached the wire — and, before a save, that it did not. `reads`
  * records effective-permission fetches separately, so asserting the cache does not disturb
  * assertions about mutation ordering.
- *
- * Permissions are modelled as **names, not bits**. A fake that reimplemented the mask
- * encoding would agree with itself and pass while the real encoding was wrong; here the
- * mask is an opaque token and `hasPermission` looks up what was seeded against it.
  */
 export class FakeIdentityProvider implements IIdentityProvider {
   readonly calls: string[] = [];
@@ -43,8 +38,6 @@ export class FakeIdentityProvider implements IIdentityProvider {
   readonly batches: number[] = [];
 
   readonly #granted = new Map<string, Set<PermissionKind>>();
-  readonly #masks = new Map<string, BasePermissions>();
-  readonly #maskKinds = new WeakMap<BasePermissions, Set<PermissionKind>>();
   readonly #assignments = new Map<string, RoleAssignment[]>();
   #currentUser: Rec = {
     Id: 1,
@@ -351,7 +344,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
 
   /**
    * Seed a role definition resolvable via identity.roles / role-name refs. `kinds` is what
-   * the level permits — names, never bits, for the reason the class comment gives.
+   * the level permits.
    */
   seedRoleDefinition(
     rd: Rec & { Id: number },
@@ -453,26 +446,10 @@ export class FakeIdentityProvider implements IIdentityProvider {
   getEffectivePermissionsAsync(
     resource: ResolvedResource,
     loginName?: string,
-  ): Promise<BasePermissions> {
+  ): Promise<ReadonlySet<PermissionKind>> {
     const key = resourceKey(resource);
     this.reads.push(`${key}|${loginName ?? ""}`);
     const exact = this.#granted.get(`${key}|${loginName ?? "*"}`);
-    const kinds =
-      exact ?? this.#granted.get(`${key}|*`) ?? new Set<PermissionKind>();
-
-    // A stable token per resource-and-user: identity holds onto it, and hasPermission
-    // recognises it by identity rather than by decoding anything.
-    const maskKey = `${key}|${loginName ?? "*"}`;
-    let mask = this.#masks.get(maskKey);
-    if (mask === undefined) {
-      mask = { High: 0, Low: 0 };
-      this.#masks.set(maskKey, mask);
-    }
-    this.#maskKinds.set(mask, kinds);
-    return Promise.resolve(mask);
-  }
-
-  hasPermission(mask: BasePermissions, kind: PermissionKind): boolean {
-    return this.#maskKinds.get(mask)?.has(kind) ?? false;
+    return Promise.resolve(new Set(exact ?? this.#granted.get(`${key}|*`)));
   }
 }

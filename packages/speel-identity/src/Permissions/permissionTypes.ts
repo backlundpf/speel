@@ -14,12 +14,6 @@ export interface RoleAssignment {
   roles: string[];
 }
 
-/** SharePoint 64-bit permission mask, split into two 32-bit halves. */
-export interface BasePermissions {
-  High: number;
-  Low: number;
-}
-
 /**
  * What a securable row carries once `@speel/identity` is in the compilation: the module
  * augmentation adds exactly these members to `SpeelEntity`, so every entity satisfies

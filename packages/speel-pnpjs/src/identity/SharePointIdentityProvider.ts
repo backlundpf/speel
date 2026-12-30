@@ -16,7 +16,6 @@ import type {
   IBasePermissions,
   IRoleDefinitionInfo,
 } from "@pnp/sp/security/index.js";
-import type { BasePermissions } from "@speel/identity";
 import type {
   IIdentityProvider,
   IdentityBatchOperation,
@@ -28,8 +27,7 @@ import type {
   RoleDefinitionCloneSpec,
   RoleDefinitionChanges,
 } from "@speel/identity";
-import { KIND } from "./kindMap.js";
-import { maskFor, withKinds } from "./permissionMask.js";
+import { kindsIn, maskFor, withKinds } from "./permissionMask.js";
 import { toRoleRecord } from "./roleKind.js";
 import { ROLE_ASSIGNMENT_PATHS, toSecurable } from "./securable.js";
 import { searchDirectoryUsers, type GraphGet } from "./graphPeopleSearch.js";
@@ -126,7 +124,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       spec.name,
       spec.description ?? "",
       spec.order ?? 0,
-      maskFor(spec.permissions) as IBasePermissions,
+      maskFor(spec.permissions),
     );
     return toRoleRecord(added.data as Rec);
   }
@@ -141,12 +139,12 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   ): Promise<Rec> {
     const source = (await this.sp.web.roleDefinitions.getById(
       sourceId,
-    )()) as Rec & { BasePermissions: BasePermissions };
+    )()) as Rec & { BasePermissions: IBasePermissions };
     const added = await this.sp.web.roleDefinitions.add(
       spec.name,
       spec.description ?? "",
       spec.order ?? 0,
-      withKinds(source.BasePermissions, spec) as IBasePermissions,
+      withKinds(source.BasePermissions, spec),
     );
     return toRoleRecord(added.data as Rec);
   }
@@ -165,7 +163,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       props.BasePermissions = maskFor(changes.permissions);
     } else if (changes.add !== undefined || changes.remove !== undefined) {
       const current = (await definition()) as Rec & {
-        BasePermissions: BasePermissions;
+        BasePermissions: IBasePermissions;
       };
       props.BasePermissions = withKinds(current.BasePermissions, changes);
     }
@@ -373,19 +371,13 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   async getEffectivePermissionsAsync(
     resource: ResolvedResource,
     loginName?: string,
-  ): Promise<BasePermissions> {
+  ): Promise<ReadonlySet<PermissionKind>> {
     const securable = this.#fresh(resource);
     const mask =
       loginName === undefined
         ? await securable.getCurrentUserEffectivePermissions()
         : await securable.getUserEffectivePermissions(loginName);
-    return mask;
-  }
-
-  hasPermission(mask: BasePermissions, kind: PermissionKind): boolean {
-    // PnP's own arithmetic. `hasPermissions` takes the mask explicitly and declares no `this`,
-    // so which securable it hangs off is irrelevant — sp.web is simply the one always present.
-    return this.sp.web.hasPermissions(mask as IBasePermissions, KIND[kind]);
+    return kindsIn(mask);
   }
 
   /**

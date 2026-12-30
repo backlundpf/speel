@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from "vitest";
-import { PermissionKind } from "@pnp/sp/security/index.js";
 import { SharePointIdentityProvider } from "../src/identity/SharePointIdentityProvider.js";
 
 // A structural double whose securables record which scope they were addressed as, so the
@@ -44,9 +43,6 @@ function makeFakeSp() {
           };
         },
     }),
-    // The real thing is PnP's pure mask test, mixed onto every securable.
-    hasPermissions: (mask: { Low: number }, perm: PermissionKind) =>
-      mask.Low === perm,
     roleAssignments: Object.assign(() => undefined, {
       add: vi.fn(async (principalId: number, roleDefId: number) => {
         calls.push(`addRole:${scope}:${principalId}:${roleDefId}`);
@@ -103,22 +99,16 @@ describe("SharePointIdentityProvider permissions", () => {
     expect(calls).toEqual(["effectiveUser:list:Contracts:ada"]);
   });
 
-  it("maps the speel vocabulary onto PnP permission kinds", () => {
+  it("answers with the names the mask holds", async () => {
     const { provider } = build();
-    // The double's hasPermissions returns Low === perm, so this asserts the mapped number:
-    // AddListItems is 2, ViewListItems is 1.
-    expect(provider.hasPermission({ High: 0, Low: 2 }, "addListItems")).toBe(
-      true,
+    // The double's masks: AddListItems alone for the current user, ViewListItems for another.
+    const mine = await provider.getEffectivePermissionsAsync({ kind: "web" });
+    const theirs = await provider.getEffectivePermissionsAsync(
+      { kind: "web" },
+      "ada",
     );
-    expect(provider.hasPermission({ High: 0, Low: 2 }, "viewListItems")).toBe(
-      false,
-    );
-    expect(provider.hasPermission({ High: 0, Low: 1 }, "viewListItems")).toBe(
-      true,
-    );
-    expect(
-      provider.hasPermission({ High: 0, Low: 26 }, "managePermissions"),
-    ).toBe(true);
+    expect([...mine].sort()).toEqual(["addListItems", "create"]);
+    expect([...theirs].sort()).toEqual(["read", "viewListItems"]);
   });
 
   it("reads a securable's unique flag and expanded assignments in one request", async () => {

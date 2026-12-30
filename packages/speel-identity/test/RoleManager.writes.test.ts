@@ -20,7 +20,7 @@ function withCatalogue() {
   const h = build();
   h.ids.seedRoleDefinition(
     { Id: CONTRIBUTE, Name: "Contribute", Kind: "contributor" },
-    ["viewListItems", "addListItems"],
+    ["read", "create"],
   );
   h.ids.seedRoleDefinition({
     Id: FULL_CONTROL,
@@ -35,14 +35,11 @@ describe("roles.create", () => {
     const h = withCatalogue();
     const level = await h.identity.roles.create("Reviewer", {
       description: "Reads and approves",
-      permissions: ["viewListItems", "approveItems"],
+      permissions: ["read", "delete"],
     });
 
     expect(level.Name).toBe("Reviewer");
-    expect(h.ids.roleKinds(level.Id).sort()).toEqual([
-      "approveItems",
-      "viewListItems",
-    ]);
+    expect(h.ids.roleKinds(level.Id).sort()).toEqual(["delete", "read"]);
   });
 
   it("leaves a cold catalogue cold", async () => {
@@ -50,7 +47,7 @@ describe("roles.create", () => {
     const fetches = countFetches(h);
 
     await h.identity.roles.create("Reviewer", {
-      permissions: ["viewListItems"],
+      permissions: ["read"],
     });
 
     // Nothing needed looking up, so nothing was fetched. (The fake records mutations in
@@ -70,7 +67,7 @@ describe("roles.create", () => {
     const fetches = countFetches(h);
     await h.identity.roles.getByName("Contribute"); // warms the cache
     const level = await h.identity.roles.create("Reviewer", {
-      permissions: ["viewListItems"],
+      permissions: ["read"],
     });
 
     expect((await h.identity.roles.getByName("Reviewer"))?.Id).toBe(level.Id);
@@ -89,9 +86,9 @@ describe("roles.clone", () => {
     );
 
     expect(h.ids.roleKinds(level.Id).sort()).toEqual([
-      "addListItems",
+      "create",
       "managePermissions",
-      "viewListItems",
+      "read",
     ]);
   });
 
@@ -108,7 +105,7 @@ describe("roles.clone", () => {
   it("clones a built-in level — that is the point of clone", async () => {
     const h = withCatalogue();
     const level = await h.identity.roles.clone("Full Control", "Nearly full", {
-      remove: ["manageWeb"],
+      remove: ["managePermissions"],
     });
     expect(level.Name).toBe("Nearly full");
   });
@@ -125,37 +122,34 @@ describe("roles.update", () => {
   it("replaces a permission set", async () => {
     const h = withCatalogue();
     const custom = await h.identity.roles.create("Reviewer", {
-      permissions: ["viewListItems"],
+      permissions: ["read"],
     });
     await h.identity.roles.update(custom.Id, {
-      permissions: ["manageWeb"],
+      permissions: ["managePermissions"],
     });
-    expect(h.ids.roleKinds(custom.Id)).toEqual(["manageWeb"]);
+    expect(h.ids.roleKinds(custom.Id)).toEqual(["managePermissions"]);
   });
 
   it("applies a delta", async () => {
     const h = withCatalogue();
     const custom = await h.identity.roles.create("Reviewer", {
-      permissions: ["viewListItems"],
+      permissions: ["read"],
     });
-    await h.identity.roles.update(custom.Id, { add: ["approveItems"] });
-    expect(h.ids.roleKinds(custom.Id).sort()).toEqual([
-      "approveItems",
-      "viewListItems",
-    ]);
+    await h.identity.roles.update(custom.Id, { add: ["delete"] });
+    expect(h.ids.roleKinds(custom.Id).sort()).toEqual(["delete", "read"]);
   });
 
   it("refuses both a replacement and a delta in one call", async () => {
     const h = withCatalogue();
     const custom = await h.identity.roles.create("Reviewer", {
-      permissions: ["viewListItems"],
+      permissions: ["read"],
     });
     await expect(
       // The type forbids this; the cast is how a JS caller reaches past it, which is
       // exactly what the runtime check is for.
       h.identity.roles.update(custom.Id, {
-        permissions: ["manageWeb"],
-        add: ["approveItems"],
+        permissions: ["managePermissions"],
+        add: ["delete"],
       } as unknown as RoleDefinitionChanges),
     ).rejects.toThrow("not both");
   });
@@ -183,7 +177,7 @@ describe("roles.update", () => {
   it("refreshes the catalogue entry it changed", async () => {
     const h = withCatalogue();
     const custom = await h.identity.roles.create("Reviewer", {
-      permissions: ["viewListItems"],
+      permissions: ["read"],
     });
     await h.identity.roles.update(custom.Id, { name: "Approver" });
 
@@ -196,7 +190,7 @@ describe("roles.delete", () => {
   it("removes a custom level from the site and the catalogue", async () => {
     const h = withCatalogue();
     const custom = await h.identity.roles.create("Reviewer", {
-      permissions: ["viewListItems"],
+      permissions: ["read"],
     });
     await h.identity.roles.delete(custom.Id);
 

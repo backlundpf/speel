@@ -1,47 +1,17 @@
 /**
- * SharePoint's permission vocabulary, camelCased.
+ * The permissions a resource can be asked about, by name. Identity declares the ones every
+ * platform has; a provider package adds its own by module augmentation.
  *
- * A **type**, deliberately: it is erased at compile time, so identity carries no runtime
- * constants and never imports `@pnp/sp`, whose `PermissionKind` is a real runtime enum. The
- * mapping from these names to bit positions — and every mask test — lives in `@speel/pnpjs`,
- * behind `IIdentityProvider.hasPermission`, where PnP's own tested helper does the arithmetic.
- *
- * The names mirror the platform's exactly so they can be searched against Microsoft's
- * documentation. `EmptyMask` and `FullMask` are absent: they are masks, not permissions.
+ * An interface used only for its keys, so the vocabulary is erased at compile time and
+ * identity carries no runtime constants. What each name means, and how a platform stores
+ * the answer, belongs to the provider.
  */
-export type PermissionKind =
-  | "viewListItems"
-  | "addListItems"
-  | "editListItems"
-  | "deleteListItems"
-  | "approveItems"
-  | "openItems"
-  | "viewVersions"
-  | "deleteVersions"
-  | "cancelCheckout"
-  | "managePersonalViews"
-  | "manageLists"
-  | "viewFormPages"
-  | "anonymousSearchAccessList"
-  | "open"
-  | "viewPages"
-  | "addAndCustomizePages"
-  | "applyThemeAndBorder"
-  | "applyStyleSheets"
-  | "viewUsageData"
-  | "createSSCSite"
-  | "manageSubwebs"
-  | "createGroups"
-  | "managePermissions"
-  | "browseDirectories"
-  | "browseUserInfo"
-  | "addDelPrivateWebParts"
-  | "updatePersonalWebParts"
-  | "manageWeb"
-  | "anonymousSearchAccessWebLists"
-  | "useClientIntegration"
-  | "useRemoteAPIs"
-  | "manageAlerts"
-  | "createAlerts"
-  | "editMyUserInfo"
-  | "enumeratePermissions";
+export interface PermissionNames {
+  read: true;
+  create: true;
+  update: true;
+  delete: true;
+  managePermissions: true;
+}
+
+export type PermissionKind = keyof PermissionNames;

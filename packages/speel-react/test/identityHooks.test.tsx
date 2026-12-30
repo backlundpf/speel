@@ -36,7 +36,7 @@ function setup(configure: (p: FakeIdentityProvider) => void = () => undefined) {
     b
       .useProvider(ids)
       .addPolicy("Publish", (p) =>
-        p.requirePermission("addListItems").onList("Views"),
+        p.requirePermission("create").onList("Views"),
       ),
   );
   return { ctx, ids, identity };
@@ -83,7 +83,7 @@ describe("identity hooks", () => {
 
   it("denies while deciding, then allows", async () => {
     const { ctx, identity, ids } = setup((p) =>
-      p.seedPermissions({ kind: "list", list: "Views" }, ["addListItems"]),
+      p.seedPermissions({ kind: "list", list: "Views" }, ["create"]),
     );
     void ids;
     wrap(identity, ctx, <Authorized />);
@@ -97,7 +97,7 @@ describe("identity hooks", () => {
 
   it("settles on denied when the policy fails", async () => {
     const { ctx, identity } = setup((p) =>
-      p.seedPermissions({ kind: "list", list: "Views" }, ["viewListItems"]),
+      p.seedPermissions({ kind: "list", list: "Views" }, ["read"]),
     );
     wrap(identity, ctx, <Authorized />);
     await waitFor(() =>
@@ -117,12 +117,12 @@ describe("identity hooks", () => {
 
   it("answers a bare permission at a resource built inline", async () => {
     const { ctx, identity } = setup((p) =>
-      p.seedPermissions({ kind: "list", list: "Contracts" }, ["manageLists"]),
+      p.seedPermissions({ kind: "list", list: "Contracts" }, ["delete"]),
     );
     function Probe(): JSX.Element {
       // Deliberately inline: `list(...)` returns a fresh object per render, and a raw object in
       // the effect's dependencies re-fetches forever. This test hangs if that regresses.
-      const { allowed } = usePermission("manageLists", list("Contracts"));
+      const { allowed } = usePermission("delete", list("Contracts"));
       return <div>{`can:${String(allowed)}`}</div>;
     }
     wrap(identity, ctx, <Probe />);

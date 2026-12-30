@@ -27,43 +27,31 @@ function build(policies: Record<string, (p: PolicyBuilder) => void> = {}) {
 describe("AuthorizationService", () => {
   it("asks about the web and the current user by default", async () => {
     const { identity, ids } = build();
-    ids.seedPermissions({ kind: "web" }, ["manageWeb"]);
-    expect(await identity.authorization.hasPermission("manageWeb")).toBe(true);
-    expect(await identity.authorization.hasPermission("manageLists")).toBe(
-      false,
-    );
+    ids.seedPermissions({ kind: "web" }, ["managePermissions"]);
+    expect(
+      await identity.authorization.hasPermission("managePermissions"),
+    ).toBe(true);
+    expect(await identity.authorization.hasPermission("delete")).toBe(false);
     expect(ids.reads).toEqual(["web|"]);
   });
 
   it("scopes the question to a resource", async () => {
     const { identity, ids } = build();
-    ids.seedPermissions(CONTRACTS, ["addListItems"]);
+    ids.seedPermissions(CONTRACTS, ["create"]);
     expect(
-      await identity.authorization.hasPermission(
-        "addListItems",
-        list("Contracts"),
-      ),
+      await identity.authorization.hasPermission("create", list("Contracts")),
     ).toBe(true);
-    expect(
-      await identity.authorization.hasPermission("addListItems", web()),
-    ).toBe(false);
+    expect(await identity.authorization.hasPermission("create", web())).toBe(
+      false,
+    );
   });
 
   it("fetches the mask once per resource and reuses it across kinds", async () => {
     const { identity, ids } = build();
-    ids.seedPermissions(CONTRACTS, ["viewListItems", "addListItems"]);
-    await identity.authorization.hasPermission(
-      "viewListItems",
-      list("Contracts"),
-    );
-    await identity.authorization.hasPermission(
-      "addListItems",
-      list("Contracts"),
-    );
-    await identity.authorization.hasPermission(
-      "manageLists",
-      list("Contracts"),
-    );
+    ids.seedPermissions(CONTRACTS, ["read", "create"]);
+    await identity.authorization.hasPermission("read", list("Contracts"));
+    await identity.authorization.hasPermission("create", list("Contracts"));
+    await identity.authorization.hasPermission("delete", list("Contracts"));
     // Three questions, one round trip — the entire reason the seam returns a mask.
     expect(ids.reads).toEqual(["list:Contracts|"]);
   });
@@ -76,17 +64,14 @@ describe("AuthorizationService", () => {
       LoginName: "grace",
       PrincipalType: 1,
     });
-    ids.seedPermissions(CONTRACTS, ["addListItems"]);
+    ids.seedPermissions(CONTRACTS, ["create"]);
     ids.seedPermissions(CONTRACTS, [], "grace");
     expect(
-      await identity.authorization.hasPermission(
-        "addListItems",
-        list("Contracts"),
-      ),
+      await identity.authorization.hasPermission("create", list("Contracts")),
     ).toBe(true);
     expect(
       await identity.authorization.hasPermission(
-        "addListItems",
+        "create",
         list("Contracts"),
         "grace",
       ),
@@ -101,12 +86,12 @@ describe("AuthorizationService", () => {
       calls += 1;
       return calls === 1
         ? Promise.reject(new Error("boom"))
-        : Promise.resolve({ High: 0, Low: 0 });
+        : Promise.resolve(new Set<never>());
     };
     await expect(
-      identity.authorization.hasPermission("manageWeb"),
+      identity.authorization.hasPermission("managePermissions"),
     ).rejects.toThrow("boom");
-    await identity.authorization.hasPermission("manageWeb");
+    await identity.authorization.hasPermission("managePermissions");
     expect(calls).toBe(2);
   });
 
@@ -123,28 +108,22 @@ describe("AuthorizationService", () => {
       Name: "Contribute",
       Kind: "contributor",
     });
-    ids.seedPermissions(CONTRACTS, ["viewListItems"]);
+    ids.seedPermissions(CONTRACTS, ["read"]);
 
-    await identity.authorization.hasPermission(
-      "viewListItems",
-      list("Contracts"),
-    );
+    await identity.authorization.hasPermission("read", list("Contracts"));
     identity.permissions.for(list("Contracts")).grant("Auditors", "Contribute");
     await identity.saveChangesAsync();
-    await identity.authorization.hasPermission(
-      "viewListItems",
-      list("Contracts"),
-    );
+    await identity.authorization.hasPermission("read", list("Contracts"));
 
     expect(ids.reads).toEqual(["list:Contracts|", "list:Contracts|"]);
   });
 
   it("exposes the whole mask for surfaces that display capability", async () => {
     const { identity, ids } = build();
-    ids.seedPermissions(CONTRACTS, ["addListItems"]);
-    const mask = await identity.authorization.effectivePermissions(
+    ids.seedPermissions(CONTRACTS, ["create"]);
+    const granted = await identity.authorization.effectivePermissions(
       list("Contracts"),
     );
-    expect(ids.hasPermission(mask, "addListItems")).toBe(true);
+    expect([...granted]).toEqual(["create"]);
   });
 });

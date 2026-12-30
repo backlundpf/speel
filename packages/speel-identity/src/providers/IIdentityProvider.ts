@@ -1,7 +1,4 @@
-import type {
-  BasePermissions,
-  ISecurable,
-} from "../Permissions/permissionTypes.js";
+import type { ISecurable } from "../Permissions/permissionTypes.js";
 import type { PermissionKind } from "../Permissions/PermissionKind.js";
 import type { ResolvedResource } from "../Permissions/resources.js";
 import type {
@@ -160,23 +157,14 @@ export interface IIdentityProvider {
   ): Promise<Record<string, unknown>[]>;
 
   /**
-   * The whole mask in one call rather than an answer per kind: a page that asks four questions
-   * about one list should cost one round trip, and a permissions panel wants the mask anyway.
-   * Omitting `loginName` means the current user.
+   * Everything permitted, in one call rather than an answer per kind: a page that asks four
+   * questions about one list should cost one round trip, and a permissions panel wants the
+   * whole set anyway. Omitting `loginName` means the current user.
    */
   getEffectivePermissionsAsync(
     resource: ResolvedResource,
     loginName?: string,
-  ): Promise<BasePermissions>;
-
-  /**
-   * Test a mask. Synchronous and pure, and on the seam rather than in identity because the
-   * encoding is the provider's business — the SharePoint implementation delegates to PnP's
-   * own helper rather than reimplementing 64-bit arithmetic for the test. Composing a mask,
-   * which the role-definition writes need, has no PnP helper and is the implementation's
-   * own; identity still never sees one.
-   */
-  hasPermission(mask: BasePermissions, kind: PermissionKind): boolean;
+  ): Promise<ReadonlySet<PermissionKind>>;
 
   /**
    * The securable's whole permission state in one read: whether it is unique, and who holds
