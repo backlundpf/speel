@@ -3,6 +3,7 @@ import type {
   RoleAssignment,
 } from "../Permissions/permissionTypes.js";
 import type {
+  AssociatedGroupNames,
   AssociatedGroupRecords,
   IIdentityProvider,
   IdentityBatchOperation,
@@ -57,13 +58,12 @@ export class FakeIdentityProvider implements IIdentityProvider {
     if (typeof rec.Id === "number") this.#users.set(rec.Id, rec);
   }
 
-  #associated: AssociatedGroupRecords = {};
+  #associated: AssociatedGroupRecords | undefined;
 
-  /**
-   * Defaults to none. The fake answers with exactly the keys seeded, so seed `null` for a
-   * group the site is meant to lack.
-   */
-  seedAssociatedGroups(groups: AssociatedGroupRecords): void {
+  /** Every name must be given: `null` for a group the site is meant to lack. */
+  seedAssociatedGroups(groups: {
+    [K in keyof AssociatedGroupNames]: Rec | null;
+  }): void {
     this.#associated = Object.fromEntries(
       Object.entries(groups as Record<string, Rec | null>).map(
         ([name, rec]) => [name, rec && asGroup(rec)],
@@ -114,8 +114,13 @@ export class FakeIdentityProvider implements IIdentityProvider {
     return Promise.resolve(out);
   }
 
+  /** Rejects until `seedAssociatedGroups`: the fake cannot know the names to answer with. */
   getAssociatedGroupsAsync(): Promise<AssociatedGroupRecords> {
-    return Promise.resolve(this.#associated);
+    return this.#associated
+      ? Promise.resolve(this.#associated)
+      : Promise.reject(
+          new Error("Call seedAssociatedGroups before reading them."),
+        );
   }
 
   createGroupAsync(title: string, description?: string): Promise<Rec> {

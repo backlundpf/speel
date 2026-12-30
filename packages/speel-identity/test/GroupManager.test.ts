@@ -216,6 +216,35 @@ describe("GroupManager", () => {
     expect(associated.visitors?.Title).toBe("Site Visitors");
   });
 
+  it("lets one group serve as two of them, reading its id once", async () => {
+    const h = build();
+    h.ids.seedAssociatedGroups({
+      owners: { Id: 3, Title: "Site Admins" },
+      members: { Id: 3, Title: "Site Admins" },
+      visitors: null,
+    });
+    const reads: (readonly number[])[] = [];
+    const byIds = h.sp.getItemsByIdsAsync.bind(h.sp);
+    h.sp.getItemsByIdsAsync = (source, ids, fields, opts) => {
+      reads.push(ids);
+      return byIds(source, ids, fields, opts);
+    };
+
+    const associated = await h.identity.groups.associated();
+
+    expect(reads).toEqual([[3]]);
+    expect(associated.owners?.Title).toBe("Site Admins");
+    expect(associated.members?.Title).toBe("Site Admins");
+  });
+
+  it("says how to seed the fake when its associated groups were not", async () => {
+    const h = build();
+
+    await expect(h.identity.groups.associated()).rejects.toThrow(
+      /seedAssociatedGroups/,
+    );
+  });
+
   it("reports a group there is none of as null, without disturbing the others", async () => {
     const h = build();
     h.ids.seedAssociatedGroups({
@@ -325,6 +354,7 @@ describe("GroupManager — owner and membership flag come from siteGroups", () =
     h.ids.seedAssociatedGroups({
       owners: { Id: 3, Title: "Site Owners" },
       members: null,
+      visitors: null,
     });
 
     const associated = await h.identity.groups.associated();
