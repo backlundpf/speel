@@ -138,6 +138,8 @@ export interface IIdentityProvider {
   /**
    * Make `ownerPrincipalId` — a user or a group — the owner of site group `groupId`.
    * Immediate, like `createGroupAsync`, which it follows when a group is created with an owner.
+   * Must reject unless the owner is now that principal, also when the platform accepted the
+   * change without making it: the caller reads nothing back.
    */
   setGroupOwnerAsync(groupId: number, ownerPrincipalId: number): Promise<void>;
 

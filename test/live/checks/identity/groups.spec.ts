@@ -28,15 +28,14 @@ test("associated() gives the web's three groups", async ({ live, rest }) => {
   );
 });
 
-// Fails until https://github.com/backlundpf/speel/issues/172 is fixed: SharePoint answers 200 to the
-// change of owner and makes none.
-test("a group can be created with another group as its owner", async ({
+// SharePoint's own REST call for this answers 200 to a group as owner and changes nothing.
+test("a group can be created with another group as its owner, then given to a user", async ({
   live,
   rest,
   scratch,
 }) => {
   const title = scratch.title("owned");
-  const { owners } = await whoIs(rest);
+  const { owners, me } = await whoIs(rest);
   const made = await live.evaluate(
     async ({ title, owners }) => {
       const { identity } = speelLive.connect("unused");
@@ -45,13 +44,21 @@ test("a group can be created with another group as its owner", async ({
     },
     { title, owners },
   );
-  const stored = await rest.get<{ Id: number }>(
-    `web/sitegroups/getById(${made.id})/owner?$select=Id`,
+  const owner = async () =>
+    (
+      await rest.get<{ Id: number }>(
+        `web/sitegroups/getById(${made.id})/owner?$select=Id`,
+      )
+    ).Id;
+  expect(made.ownerId).toBe(owners);
+  expect(await owner()).toBe(owners);
+
+  await live.evaluate(
+    ({ id, me }) =>
+      speelLive.connect("unused").identity.groups.setOwner(id, me),
+    { id: made.id, me },
   );
-  expect(made.ownerId).toBe(stored.Id);
-  expect(stored.Id, "SharePoint answered 200 to the change of owner").toBe(
-    owners,
-  );
+  expect(await owner()).toBe(me);
 });
 
 test("a new group gains and loses a member", async ({
