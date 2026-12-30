@@ -1,7 +1,7 @@
 # A live SharePoint check — design
 
 Branch: `test/live-check`, cut from `refactor/identity-neutral-contract` (PR #178). One PR, with one
-empty changeset because it edits docs pages under `packages/`. Status: awaiting approval.
+empty changeset because it edits docs pages under `packages/`. Status: approved.
 
 ## Intent
 
@@ -232,18 +232,6 @@ Results are verified through raw REST with `cache: "no-store"`. Each check creat
     judged. It supplies the facts for the documentation. The insert is known to duplicate; the
     other two have not been tried, and a re-sent update carries the old ETag, so it may be reported
     as a conflict although it landed.
-
-**A known problem**
-
-19. If SharePoint refuses a break, later grants on that item are still sent and land on its parent.
-    The break is redirected, in transit, to an item that does not exist, and the check asserts that
-    the scratch list gained no grant. It is expected to fail.
-
-**Known failures** are marked with Playwright's `test.fail()` and a comment saying why, with the issue
-if there is one. The run
-stays green, and the check turns red the day the problem is fixed, so the mark gets removed. Only a
-confirmed problem that someone has decided not to fix here is marked. A new surprise stays red until
-it has been reported.
 
 ## Documentation
 
