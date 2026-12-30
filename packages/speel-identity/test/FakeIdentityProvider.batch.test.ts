@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
-import type { IdentityBatchOperation } from "../src/IIdentityProvider.js";
+import type { IdentityBatchOperation } from "../src/providers/IIdentityProvider.js";
 
 const CONTRACTS = { kind: "list", list: "Contracts" } as const;
 

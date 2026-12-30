@@ -14,14 +14,14 @@ import {
   diffSecurable,
   planOperations,
   type DesiredPermissions,
-} from "../src/reconcile.js";
+} from "../src/Permissions/reconcile.js";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
 import { seedSecurable } from "../src/testing/seedSecurable.js";
-import { resourceKey } from "../src/resources.js";
+import { resourceKey } from "../src/Permissions/resources.js";
 import type {
   IdentityBatchOperation,
   IdentityBatchResult,
-} from "../src/IIdentityProvider.js";
+} from "../src/providers/IIdentityProvider.js";
 
 const CONTRACTS = { kind: "title", value: "Contracts" } as const;
 const CONTRIBUTE_ID = 1073741827;

@@ -1,5 +1,5 @@
 import type { Principal, SiteGroup, SiteUser } from "@speel/core";
-import type { RoleDefinition } from "./permissionTypes.js";
+import type { RoleDefinition } from "./Roles/roleDefinitions.js";
 
 /**
  * A user by entity, by id, or by login name.

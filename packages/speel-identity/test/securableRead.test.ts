@@ -8,9 +8,9 @@ import {
   diffSecurable,
   planOperations,
   type DesiredPermissions,
-} from "../src/reconcile.js";
+} from "../src/Permissions/reconcile.js";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
-import { itemIn, list, web } from "../src/resources.js";
+import { itemIn, list, web } from "../src/Permissions/resources.js";
 
 class Ctx extends IdentityDbContext {}
 

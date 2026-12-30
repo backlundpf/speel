@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
-import { RoleDefinitionSet } from "../src/RoleDefinitionSet.js";
+import { RoleDefinitionSet } from "../src/Roles/RoleDefinitionSet.js";
 
 describe("RoleDefinitionSet", () => {
   it("resolves by name, type, and id", async () => {

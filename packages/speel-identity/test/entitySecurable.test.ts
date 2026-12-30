@@ -7,7 +7,7 @@ import {
 import { FakeStorageProvider } from "@speel/core/testing";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
 import { initSpeelIdentity } from "../src/initSpeelIdentity.js";
-import { asRoleAssignments } from "../src/securableExpand.js";
+import { asRoleAssignments } from "../src/Permissions/securableExpand.js";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
 import { seedSecurable } from "../src/testing/seedSecurable.js";
 

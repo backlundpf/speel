@@ -2,7 +2,7 @@
 // The local store is the one browser-bound thing in this package; everything else runs
 // under node, so the environment is set per-file rather than for the whole suite.
 import { describe, it, expect, beforeEach } from "vitest";
-import { createLocalUserSettingsStore } from "../src/userSettingsStore.js";
+import { createLocalUserSettingsStore } from "../src/Settings/userSettingsStore.js";
 
 beforeEach(() => window.localStorage.clear());
 

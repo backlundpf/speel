@@ -9,11 +9,11 @@ import { FakeStorageProvider } from "@speel/core/testing";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
 import { initSpeelIdentity } from "../src/initSpeelIdentity.js";
-import { USER_SETTINGS_LIST } from "../src/UserSetting.js";
+import { USER_SETTINGS_LIST } from "../src/Settings/UserSetting.js";
 import {
   createEntityUserSettingsStore,
   createLocalUserSettingsStore,
-} from "../src/userSettingsStore.js";
+} from "../src/Settings/userSettingsStore.js";
 
 class AppContext extends IdentityDbContext {}
 class Thing {

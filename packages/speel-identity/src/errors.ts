@@ -1,5 +1,5 @@
 import type { SiteGroup } from "@speel/core";
-import type { IdentityOperation } from "./IdentityChangeQueue.js";
+import type { IdentityOperation } from "./Save/IdentityChangeQueue.js";
 
 export interface IdentityOperationFailure {
   readonly operation: IdentityOperation;

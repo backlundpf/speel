@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
-import type { ResolvedResource } from "../src/resources.js";
+import type { ResolvedResource } from "../src/Permissions/resources.js";
 
 const CONTRACTS: ResolvedResource = { kind: "list", list: "Contracts" };
 const OTHER: ResolvedResource = { kind: "list", list: "Other" };

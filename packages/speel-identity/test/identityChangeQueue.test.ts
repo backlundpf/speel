@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   IdentityChangeQueue,
   type IdentityOperation,
-} from "../src/IdentityChangeQueue.js";
+} from "../src/Save/IdentityChangeQueue.js";
 
 const member = (group: string): IdentityOperation => ({
   op: "addGroupMember",

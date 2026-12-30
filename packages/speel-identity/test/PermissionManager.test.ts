@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { InvalidOperationException } from "@speel/core";
-import { list, web } from "../src/resources.js";
+import { list, web } from "../src/Permissions/resources.js";
 import { build, seedGroup, seedUser, type Harness } from "./harness.js";
 
 const CONTRIBUTE = 1073741827;
@@ -141,6 +141,22 @@ describe("PermissionManager", () => {
     expect(assignments[0]!.member.PrincipalType).toBe(8);
     expect(assignments[0]!.roles).toEqual(["Contribute", "Read"]);
     expect(h.identity.hasChanges).toBe(false);
+  });
+
+  it("reads assignments whose bindings arrive wrapped in { results }", async () => {
+    const h = ready();
+    h.ids.seedRoleAssignments({ kind: "list", list: "Contracts" }, [
+      {
+        Member: { Id: 7, Title: "Ada" },
+        RoleDefinitionBindings: { results: [{ Id: 1, Name: "Read" }] },
+      },
+    ]);
+
+    const found = await h.identity.permissions
+      .for(list("Contracts"))
+      .assignments();
+
+    expect(found.map((a) => [a.member.Id, a.roles])).toEqual([[7, ["Read"]]]);
   });
 
   it("reports an assignment with no expanded member as an empty principal, not a crash", async () => {

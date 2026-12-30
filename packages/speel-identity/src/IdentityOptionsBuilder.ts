@@ -1,7 +1,7 @@
 import { InvalidOperationException } from "@speel/core";
-import type { IIdentityProvider } from "./IIdentityProvider.js";
-import { PolicyBuilder, type Policy } from "./PolicyBuilder.js";
-import type { UserSettingsStore } from "./userSettingsStore.js";
+import type { IIdentityProvider } from "./providers/IIdentityProvider.js";
+import { PolicyBuilder, type Policy } from "./Authorization/PolicyBuilder.js";
+import type { UserSettingsStore } from "./Settings/userSettingsStore.js";
 
 /** Result of `IdentityOptionsBuilder.options` — immutable. */
 export interface IIdentityOptions {

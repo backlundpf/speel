@@ -1,14 +1,5 @@
-import type { IIdentityProvider } from "./IIdentityProvider.js";
-import type { RoleDefinition } from "./permissionTypes.js";
-
-function toRoleDefinition(rec: Record<string, unknown>): RoleDefinition {
-  const rd: RoleDefinition = { Id: rec.Id as number };
-  if (rec.Name !== undefined) rd.Name = rec.Name as string;
-  if (rec.Description !== undefined) rd.Description = rec.Description as string;
-  if (rec.RoleTypeKind !== undefined)
-    rd.RoleTypeKind = rec.RoleTypeKind as number;
-  return rd;
-}
+import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
+import { toRoleDefinition, type RoleDefinition } from "./roleDefinitions.js";
 
 /**
  * Read-only access to web.roleDefinitions, for resolving the id addRoleAssignment needs.

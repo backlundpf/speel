@@ -6,8 +6,8 @@ import {
   SiteGroupMember,
   SiteUser,
 } from "@speel/core";
-import { securableExpand } from "./securableExpand.js";
-import { UserSetting } from "./UserSetting.js";
+import { securableExpand } from "./Permissions/securableExpand.js";
+import { UserSetting } from "./Settings/UserSetting.js";
 
 /**
  * The context an app extends to get identity's own storage and its principal types.

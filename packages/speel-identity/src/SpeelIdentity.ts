@@ -5,32 +5,32 @@ import type {
   IIdentityProvider,
   IdentityBatchOperation,
   IdentityBatchResult,
-} from "./IIdentityProvider.js";
+} from "./providers/IIdentityProvider.js";
 import type { GroupRef, PrincipalRef, RoleRef, UserRef } from "./refs.js";
-import { AuthorizationService } from "./AuthorizationService.js";
-import { GroupManager } from "./GroupManager.js";
+import { AuthorizationService } from "./Authorization/AuthorizationService.js";
+import { GroupManager } from "./Principals/GroupManager.js";
 import {
   IdentityChangeQueue,
   isResourceOperation,
   type IdentityOperation,
-} from "./IdentityChangeQueue.js";
+} from "./Save/IdentityChangeQueue.js";
 import {
   IdentitySaveException,
   type IdentityOperationFailure,
   type IdentitySaveResult,
 } from "./errors.js";
-import { PermissionManager } from "./PermissionManager.js";
-import { PrincipalResolver } from "./PrincipalResolver.js";
-import { ResourceResolver } from "./ResourceResolver.js";
-import { list, resourceKey } from "./resources.js";
-import { RoleDefinitionSet } from "./RoleDefinitionSet.js";
-import { RoleManager } from "./RoleManager.js";
-import { UserManager } from "./UserManager.js";
-import { USER_SETTINGS_LIST } from "./UserSetting.js";
+import { PermissionManager } from "./Permissions/PermissionManager.js";
+import { PrincipalResolver } from "./Principals/PrincipalResolver.js";
+import { ResourceResolver } from "./Permissions/ResourceResolver.js";
+import { list, resourceKey } from "./Permissions/resources.js";
+import { RoleDefinitionSet } from "./Roles/RoleDefinitionSet.js";
+import { RoleManager } from "./Roles/RoleManager.js";
+import { UserManager } from "./Principals/UserManager.js";
+import { USER_SETTINGS_LIST } from "./Settings/UserSetting.js";
 import {
   createEntityUserSettingsStore,
   type UserSettingsStore,
-} from "./userSettingsStore.js";
+} from "./Settings/userSettingsStore.js";
 
 export interface IIdentitySaveOptions {
   /** Operations per batch round trip. Default 100, matching core. 1 is the sequential escape hatch. */

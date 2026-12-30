@@ -1,13 +1,13 @@
 import { InvalidOperationException } from "@speel/core";
-import type { BasePermissions } from "./permissionTypes.js";
-import type { GroupManager } from "./GroupManager.js";
-import type { IIdentityProvider } from "./IIdentityProvider.js";
-import type { PermissionKind } from "./PermissionKind.js";
+import type { BasePermissions } from "../Permissions/permissionTypes.js";
+import type { GroupManager } from "../Principals/GroupManager.js";
+import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
+import type { PermissionKind } from "../Permissions/PermissionKind.js";
 import type { Policy, PolicyContext } from "./PolicyBuilder.js";
-import type { PrincipalResolver } from "./PrincipalResolver.js";
-import type { ResourceResolver } from "./ResourceResolver.js";
-import type { UserRef } from "./refs.js";
-import { resourceKey, type ResourceRef } from "./resources.js";
+import type { PrincipalResolver } from "../Principals/PrincipalResolver.js";
+import type { ResourceResolver } from "../Permissions/ResourceResolver.js";
+import type { UserRef } from "../refs.js";
+import { resourceKey, type ResourceRef } from "../Permissions/resources.js";
 
 const WEB: ResourceRef = { kind: "web" };
 

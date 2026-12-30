@@ -1,28 +1,14 @@
 import { InvalidOperationException } from "@speel/core";
-import type { IIdentityProvider } from "./IIdentityProvider.js";
-import type { PermissionKind } from "./PermissionKind.js";
-import type { RoleDefinition } from "./permissionTypes.js";
-import type { PrincipalResolver } from "./PrincipalResolver.js";
-import type { RoleRef } from "./refs.js";
+import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
+import type {
+  RoleDefinition,
+  RoleDefinitionChanges,
+  RoleDefinitionCloneSpec,
+  RoleDefinitionSpec,
+} from "./roleDefinitions.js";
+import type { PrincipalResolver } from "../Principals/PrincipalResolver.js";
+import type { RoleRef } from "../refs.js";
 import type { RoleDefinitionSet } from "./RoleDefinitionSet.js";
-
-/**
- * What to change on a level: either the whole permission set or a delta, never both.
- * The union is what makes the second form a compile error; `update` re-checks at runtime,
- * because a cast can always reach past a type.
- */
-export type RoleUpdate = {
-  name?: string;
-  description?: string;
-  order?: number;
-} & (
-  | { permissions?: readonly PermissionKind[]; add?: never; remove?: never }
-  | {
-      permissions?: never;
-      add?: readonly PermissionKind[];
-      remove?: readonly PermissionKind[];
-    }
-);
 
 /**
  * The role-definition catalogue — "Read", "Contribute", "Full Control" — the ids a grant
@@ -61,11 +47,7 @@ export class RoleManager {
    */
   async create(
     name: string,
-    opts: {
-      description?: string;
-      order?: number;
-      permissions: readonly PermissionKind[];
-    },
+    opts: Omit<RoleDefinitionSpec, "name">,
   ): Promise<RoleDefinition> {
     return this.roleDefinitions.absorb(
       await this.provider.createRoleDefinitionAsync({ name, ...opts }),
@@ -81,12 +63,7 @@ export class RoleManager {
   async clone(
     source: RoleRef,
     name: string,
-    opts: {
-      description?: string;
-      order?: number;
-      add?: readonly PermissionKind[];
-      remove?: readonly PermissionKind[];
-    } = {},
+    opts: Omit<RoleDefinitionCloneSpec, "name"> = {},
   ): Promise<RoleDefinition> {
     const sourceId = await this.resolver.roleDefinitionId(source);
     return this.roleDefinitions.absorb(
@@ -95,7 +72,10 @@ export class RoleManager {
   }
 
   /** Change a level you provisioned. Returns it as it stands afterwards. */
-  async update(role: RoleRef, changes: RoleUpdate): Promise<RoleDefinition> {
+  async update(
+    role: RoleRef,
+    changes: RoleDefinitionChanges,
+  ): Promise<RoleDefinition> {
     if (
       changes.permissions !== undefined &&
       (changes.add !== undefined || changes.remove !== undefined)

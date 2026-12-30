@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { itemIn, list, resourceKey, web, item } from "../src/resources.js";
+import {
+  itemIn,
+  list,
+  resourceKey,
+  web,
+  item,
+} from "../src/Permissions/resources.js";
 
 describe("resource descriptors", () => {
   it("distinguishes the three scopes", () => {

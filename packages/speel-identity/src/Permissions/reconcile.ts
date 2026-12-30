@@ -1,14 +1,14 @@
 import { InvalidOperationException } from "@speel/core";
-import { IdentitySaveException } from "./errors.js";
+import { IdentitySaveException } from "../errors.js";
 import { asRoleAssignments } from "./securableExpand.js";
 
 import type { IEntity } from "@speel/core";
 import type { Principal, SiteUser } from "@speel/core";
-import type { RoleAssignment } from "./PermissionManager.js";
-import type { ISecurable, RoleDefinition } from "./permissionTypes.js";
+import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
+import type { RoleDefinition } from "../Roles/roleDefinitions.js";
 import type { ResourceRef } from "./resources.js";
-import type { SpeelIdentity } from "./SpeelIdentity.js";
-import type { IdentityOperation } from "./IdentityChangeQueue.js";
+import type { SpeelIdentity } from "../SpeelIdentity.js";
+import type { IdentityOperation } from "../Save/IdentityChangeQueue.js";
 
 /**
  * Roles SharePoint manages itself. Granting anyone rights to a child securable gives them
@@ -41,18 +41,18 @@ export interface SecurableReport {
   differences: SecurableDifference[];
 }
 
-export interface PlannedOperation {
+/** One step of a plan: what `applySecurables` runs, and what a confirmation dialog renders. */
+export type PlannedOperation =
   /**
-   * A `break` means "break inheritance, leaving only what this plan grants": applying it
-   * also revokes the Full Control SharePoint hands the caller on a no-copy break, unless the
-   * plan grants the caller that role (see `applySecurables`).
+   * "Break inheritance, leaving only what this plan grants": applying it also revokes the
+   * Full Control SharePoint hands the caller on a no-copy break, unless the plan grants the
+   * caller that role (see `applySecurables`).
    */
-  kind: "break" | "reset" | "revoke" | "grant";
-  /** Absent for a break and a reset. */
-  principal?: Principal;
-  /** Absent for a break and a reset. */
-  role?: string;
-}
+  | { kind: "break" }
+  | { kind: "reset" }
+  | { kind: "grant" | "revoke"; principal: Principal; role: string };
+
+type AssignmentOperation = Extract<PlannedOperation, { principal: Principal }>;
 
 export type ApplyResult =
   | { ok: true; applied: number }
@@ -174,13 +174,14 @@ export function diffSecurable(
 }
 
 /** Revokes and grants sort by principal id, then role name: ordinal, so every runtime agrees. */
-function operationOrder(a: PlannedOperation, b: PlannedOperation): number {
-  const aId = a.principal?.Id ?? Number.MAX_SAFE_INTEGER;
-  const bId = b.principal?.Id ?? Number.MAX_SAFE_INTEGER;
+function operationOrder(
+  a: AssignmentOperation,
+  b: AssignmentOperation,
+): number {
+  const aId = a.principal.Id ?? Number.MAX_SAFE_INTEGER;
+  const bId = b.principal.Id ?? Number.MAX_SAFE_INTEGER;
   if (aId !== bId) return aId - bId;
-  const aRole = a.role ?? "";
-  const bRole = b.role ?? "";
-  return aRole < bRole ? -1 : aRole > bRole ? 1 : 0;
+  return a.role < b.role ? -1 : a.role > b.role ? 1 : 0;
 }
 
 /**
@@ -213,7 +214,7 @@ export function planOperations(
       { kind: "break" },
       ...desired.assignments
         .flatMap((wanted) =>
-          wanted.roles.map((role): PlannedOperation => ({
+          wanted.roles.map((role): AssignmentOperation => ({
             kind: "grant",
             principal: wanted.member,
             role,
@@ -223,8 +224,8 @@ export function planOperations(
     ];
   }
 
-  const revokes: PlannedOperation[] = [];
-  const grants: PlannedOperation[] = [];
+  const revokes: AssignmentOperation[] = [];
+  const grants: AssignmentOperation[] = [];
   const heldByPrincipal = new Map(held.map((a) => [a.member.Id, a]));
   const wantedIds = new Set(desired.assignments.map((a) => a.member.Id));
 
@@ -351,9 +352,9 @@ export async function applySecurables(
         } else if (op.kind === "reset") {
           perms.resetInheritance();
         } else if (op.kind === "revoke") {
-          perms.revoke(op.principal as Principal, op.role as string);
+          perms.revoke(op.principal, op.role);
         } else {
-          perms.grant(op.principal as Principal, op.role as string);
+          perms.grant(op.principal, op.role);
         }
       }
     }
@@ -373,7 +374,7 @@ export async function applySecurables(
       const wantsIt = entry.plan.some(
         (op) =>
           op.kind === "grant" &&
-          op.principal?.Id === caller.Id &&
+          op.principal.Id === caller.Id &&
           op.role === role.Name,
       );
       if (!breaks || wantsIt || outcomes[i]!.failed > 0) return [];

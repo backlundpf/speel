@@ -1,7 +1,7 @@
 import type { SpecialExpand } from "@speel/core";
-import type { RoleAssignment } from "./PermissionManager.js";
-import type { RoleDefinition, SPRoleAssignment } from "./permissionTypes.js";
-import { toPrincipal } from "./mapPrincipal.js";
+import type { RoleAssignment, SPRoleAssignment } from "./permissionTypes.js";
+import { toRoleDefinition } from "../Roles/roleDefinitions.js";
+import { toPrincipal } from "../Principals/mapPrincipal.js";
 
 /** The securable snapshot's expandable name on SpeelEntity. */
 export const SECURABLE_EXPAND = "RoleAssignments";
@@ -52,17 +52,6 @@ function unwrap(v: unknown): Record<string, unknown>[] {
     return (v as { results: Record<string, unknown>[] }).results;
   }
   return [];
-}
-
-// Sets only the fields that are present — `exactOptionalPropertyTypes` forbids assigning
-// `undefined` to an optional property. (The member alongside it goes through
-// `mapPrincipal`, which is core's materialization and needs no such care.)
-function toRoleDefinition(d: Record<string, unknown>): RoleDefinition {
-  const rd: RoleDefinition = { Id: d.Id as number };
-  if (d.Name !== undefined) rd.Name = d.Name as string;
-  if (d.Description !== undefined) rd.Description = d.Description as string;
-  if (d.RoleTypeKind !== undefined) rd.RoleTypeKind = d.RoleTypeKind as number;
-  return rd;
 }
 
 /** Materialize the expanded wire payload (handles the SP `{ results: [] }` wrapper). */
