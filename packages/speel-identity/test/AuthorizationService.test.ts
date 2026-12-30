@@ -4,8 +4,8 @@ import { FakeStorageProvider } from "@speel/core/testing";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
 import { initSpeelIdentity } from "../src/initSpeelIdentity.js";
-import type { PolicyBuilder } from "../src/PolicyBuilder.js";
-import { list, web } from "../src/resources.js";
+import type { PolicyBuilder } from "../src/Authorization/PolicyBuilder.js";
+import { list, web } from "../src/Permissions/resources.js";
 
 class TestContext extends IdentityDbContext {}
 

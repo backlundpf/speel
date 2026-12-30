@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { InvalidOperationException } from "@speel/core";
-import { list, web } from "../src/resources.js";
+import { list, web } from "../src/Permissions/resources.js";
 import { build, seedGroup, seedUser, type Harness } from "./harness.js";
 
 const CONTRIBUTE = 1073741827;

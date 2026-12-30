@@ -1,4 +1,4 @@
-import type { BasePermissions } from "../permissionTypes.js";
+import type { BasePermissions } from "../Permissions/permissionTypes.js";
 import type {
   IIdentityProvider,
   IdentityBatchOperation,
@@ -6,10 +6,13 @@ import type {
   RoleDefinitionSpec,
   RoleDefinitionCloneSpec,
   RoleDefinitionChanges,
-} from "../IIdentityProvider.js";
-import type { PermissionKind } from "../PermissionKind.js";
-import { resourceKey, type ResolvedResource } from "../resources.js";
-import type { RoleAssignment } from "../PermissionManager.js";
+} from "../providers/IIdentityProvider.js";
+import type { PermissionKind } from "../Permissions/PermissionKind.js";
+import {
+  resourceKey,
+  type ResolvedResource,
+} from "../Permissions/resources.js";
+import type { RoleAssignment } from "../Permissions/PermissionManager.js";
 
 type Rec = Record<string, unknown>;
 

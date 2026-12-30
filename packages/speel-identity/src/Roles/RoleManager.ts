@@ -1,9 +1,9 @@
 import { InvalidOperationException } from "@speel/core";
-import type { IIdentityProvider } from "./IIdentityProvider.js";
-import type { PermissionKind } from "./PermissionKind.js";
-import type { RoleDefinition } from "./permissionTypes.js";
-import type { PrincipalResolver } from "./PrincipalResolver.js";
-import type { RoleRef } from "./refs.js";
+import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
+import type { PermissionKind } from "../Permissions/PermissionKind.js";
+import type { RoleDefinition } from "../Permissions/permissionTypes.js";
+import type { PrincipalResolver } from "../Principals/PrincipalResolver.js";
+import type { RoleRef } from "../refs.js";
 import type { RoleDefinitionSet } from "./RoleDefinitionSet.js";
 
 /**

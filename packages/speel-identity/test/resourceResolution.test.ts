@@ -6,8 +6,8 @@ import {
   type ModelBuilder,
 } from "@speel/core";
 import { FakeStorageProvider } from "@speel/core/testing";
-import { ResourceResolver } from "../src/ResourceResolver.js";
-import { item, itemIn, list, web } from "../src/resources.js";
+import { ResourceResolver } from "../src/Permissions/ResourceResolver.js";
+import { item, itemIn, list, web } from "../src/Permissions/resources.js";
 
 class Contract {
   Id?: number;

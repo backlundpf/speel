@@ -1,5 +1,5 @@
-import type { GroupRef, PrincipalRef, RoleRef, UserRef } from "./refs.js";
-import type { ResourceRef } from "./resources.js";
+import type { GroupRef, PrincipalRef, RoleRef, UserRef } from "../refs.js";
+import type { ResourceRef } from "../Permissions/resources.js";
 
 /**
  * Staged work, kept as raw references rather than resolved ids.

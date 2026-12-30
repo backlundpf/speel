@@ -1,12 +1,12 @@
-import { toPrincipal } from "./mapPrincipal.js";
+import { toPrincipal } from "../Principals/mapPrincipal.js";
 import { materializeSPRoleAssignments } from "./securableExpand.js";
 
 import type { IEntity } from "@speel/core";
 import type { Principal } from "@speel/core";
-import type { IIdentityProvider } from "./IIdentityProvider.js";
+import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
 import type { ISecurable } from "./permissionTypes.js";
-import type { IdentityChangeQueue } from "./IdentityChangeQueue.js";
-import type { PrincipalRef, RoleRef } from "./refs.js";
+import type { IdentityChangeQueue } from "../Save/IdentityChangeQueue.js";
+import type { PrincipalRef, RoleRef } from "../refs.js";
 import type { ResourceResolver } from "./ResourceResolver.js";
 import { item, type ResourceRef } from "./resources.js";
 

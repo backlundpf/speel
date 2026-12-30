@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { toSiteUser, toSiteGroup, toPrincipal } from "../src/mapPrincipal.js";
+import {
+  toSiteUser,
+  toSiteGroup,
+  toPrincipal,
+} from "../src/Principals/mapPrincipal.js";
 import { Principal, SiteGroup, SiteUser } from "@speel/core";
 
 describe("mapPrincipal", () => {

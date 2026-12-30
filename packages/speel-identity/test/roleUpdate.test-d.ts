@@ -1,4 +1,4 @@
-import type { RoleUpdate } from "../src/RoleManager.js";
+import type { RoleUpdate } from "../src/Roles/RoleManager.js";
 
 // A replacement set on its own.
 const replace: RoleUpdate = { permissions: ["viewListItems"] };

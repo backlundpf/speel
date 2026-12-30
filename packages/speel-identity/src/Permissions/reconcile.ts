@@ -1,5 +1,5 @@
 import { InvalidOperationException } from "@speel/core";
-import { IdentitySaveException } from "./errors.js";
+import { IdentitySaveException } from "../errors.js";
 import { asRoleAssignments } from "./securableExpand.js";
 
 import type { IEntity } from "@speel/core";
@@ -7,8 +7,8 @@ import type { Principal, SiteUser } from "@speel/core";
 import type { RoleAssignment } from "./PermissionManager.js";
 import type { ISecurable, RoleDefinition } from "./permissionTypes.js";
 import type { ResourceRef } from "./resources.js";
-import type { SpeelIdentity } from "./SpeelIdentity.js";
-import type { IdentityOperation } from "./IdentityChangeQueue.js";
+import type { SpeelIdentity } from "../SpeelIdentity.js";
+import type { IdentityOperation } from "../Save/IdentityChangeQueue.js";
 
 /**
  * Roles SharePoint manages itself. Granting anyone rights to a child securable gives them

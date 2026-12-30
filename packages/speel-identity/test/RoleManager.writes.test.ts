@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { RoleUpdate } from "../src/RoleManager.js";
+import type { RoleUpdate } from "../src/Roles/RoleManager.js";
 import { build } from "./harness.js";
 
 const CONTRIBUTE = 1073741827;

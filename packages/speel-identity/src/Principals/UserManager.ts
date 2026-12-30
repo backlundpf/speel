@@ -1,5 +1,5 @@
-import type { IIdentityProvider } from "./IIdentityProvider.js";
-import type { IdentityDbContext } from "./IdentityDbContext.js";
+import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
+import type { IdentityDbContext } from "../IdentityDbContext.js";
 import type { Principal, SiteUser } from "@speel/core";
 import { toPrincipal, toSiteUser } from "./mapPrincipal.js";
 

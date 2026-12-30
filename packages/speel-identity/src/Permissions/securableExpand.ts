@@ -1,7 +1,7 @@
 import type { SpecialExpand } from "@speel/core";
 import type { RoleAssignment } from "./PermissionManager.js";
 import type { RoleDefinition, SPRoleAssignment } from "./permissionTypes.js";
-import { toPrincipal } from "./mapPrincipal.js";
+import { toPrincipal } from "../Principals/mapPrincipal.js";
 
 /** The securable snapshot's expandable name on SpeelEntity. */
 export const SECURABLE_EXPAND = "RoleAssignments";

@@ -1,5 +1,5 @@
-import type { IIdentityProvider } from "./IIdentityProvider.js";
-import type { RoleDefinition } from "./permissionTypes.js";
+import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
+import type { RoleDefinition } from "../Permissions/permissionTypes.js";
 
 function toRoleDefinition(rec: Record<string, unknown>): RoleDefinition {
   const rd: RoleDefinition = { Id: rec.Id as number };

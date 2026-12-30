@@ -1,7 +1,7 @@
 import { InvalidOperationException } from "@speel/core";
-import type { IdentityDbContext } from "./IdentityDbContext.js";
-import type { GroupRef, PrincipalRef, RoleRef, UserRef } from "./refs.js";
-import type { RoleDefinitionSet } from "./RoleDefinitionSet.js";
+import type { IdentityDbContext } from "../IdentityDbContext.js";
+import type { GroupRef, PrincipalRef, RoleRef, UserRef } from "../refs.js";
+import type { RoleDefinitionSet } from "../Roles/RoleDefinitionSet.js";
 import type { UserManager } from "./UserManager.js";
 
 const idOf = (ref: unknown): number | undefined => {

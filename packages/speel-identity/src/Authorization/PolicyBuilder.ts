@@ -1,6 +1,9 @@
-import type { PermissionKind } from "./PermissionKind.js";
-import type { GroupRef, UserRef } from "./refs.js";
-import type { ResolvedResource, ResourceRef } from "./resources.js";
+import type { PermissionKind } from "../Permissions/PermissionKind.js";
+import type { GroupRef, UserRef } from "../refs.js";
+import type {
+  ResolvedResource,
+  ResourceRef,
+} from "../Permissions/resources.js";
 
 /** What a policy's custom predicate is handed. */
 export interface PolicyContext {

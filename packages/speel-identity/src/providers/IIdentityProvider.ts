@@ -1,6 +1,6 @@
-import type { BasePermissions } from "./permissionTypes.js";
-import type { PermissionKind } from "./PermissionKind.js";
-import type { ResolvedResource } from "./resources.js";
+import type { BasePermissions } from "../Permissions/permissionTypes.js";
+import type { PermissionKind } from "../Permissions/PermissionKind.js";
+import type { ResolvedResource } from "../Permissions/resources.js";
 
 /**
  * What SharePoint exposes and speel's storage provider does not.

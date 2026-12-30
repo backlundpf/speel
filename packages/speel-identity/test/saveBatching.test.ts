@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { SaveAbortedException } from "@speel/core";
 import { IdentitySaveException } from "../src/errors.js";
-import { itemIn } from "../src/resources.js";
+import { itemIn } from "../src/Permissions/resources.js";
 import { build, seedGroup, seedUser, type Harness } from "./harness.js";
 
 const CONTRIBUTE = 1073741827;

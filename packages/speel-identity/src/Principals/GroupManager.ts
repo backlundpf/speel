@@ -1,14 +1,14 @@
-import type { IIdentityProvider } from "./IIdentityProvider.js";
-import type { IdentityDbContext } from "./IdentityDbContext.js";
+import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
+import type { IdentityDbContext } from "../IdentityDbContext.js";
 import {
   InvalidOperationException,
   type SiteGroup,
   type SiteUser,
 } from "@speel/core";
-import type { GroupRef, PrincipalRef, UserRef } from "./refs.js";
-import { GroupOwnerNotSetException } from "./errors.js";
+import type { GroupRef, PrincipalRef, UserRef } from "../refs.js";
+import { GroupOwnerNotSetException } from "../errors.js";
 import type { PrincipalResolver } from "./PrincipalResolver.js";
-import type { IdentityChangeQueue } from "./IdentityChangeQueue.js";
+import type { IdentityChangeQueue } from "../Save/IdentityChangeQueue.js";
 import { toSiteGroup } from "./mapPrincipal.js";
 
 /** A group and everyone in it, as `allWithMembers` returns them. */

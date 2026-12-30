@@ -5,7 +5,7 @@ import { IdentityDbContext } from "../src/IdentityDbContext.js";
 import {
   asRoleAssignments,
   materializeSPRoleAssignments,
-} from "../src/securableExpand.js";
+} from "../src/Permissions/securableExpand.js";
 
 const CONTRACTS = { kind: "title", value: "Contracts" } as const;
 

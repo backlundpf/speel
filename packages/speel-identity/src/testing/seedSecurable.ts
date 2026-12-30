@@ -1,5 +1,5 @@
 import type { IListHandle } from "@speel/core";
-import type { RoleAssignment } from "../PermissionManager.js";
+import type { RoleAssignment } from "../Permissions/PermissionManager.js";
 
 /**
  * The fake-provider surface this helper needs — structurally
