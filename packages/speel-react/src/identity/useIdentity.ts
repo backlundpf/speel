@@ -1,4 +1,5 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
+import { sourceKey, type EntityCtor, type IListHandle } from "@speel/core";
 import type {
   PermissionKind,
   ResourceRef,
@@ -50,90 +51,110 @@ export function useCurrentUser(): {
  * exists. Returning `true` early would render a button that then vanishes — briefly offering
  * an action the user cannot take — so these resolve to `false` first and `ready` tells a
  * caller that wants a skeleton instead.
+ *
+ * The stored answer remembers which question it belongs to. Resetting it in the effect would
+ * be a render too late: the first render for another row would still show the previous row's.
  */
 function useAsyncDecision(
   decide: (() => Promise<boolean>) | undefined,
   deps: readonly unknown[],
 ) {
-  const [allowed, setAllowed] = useState(false);
-  const [ready, setReady] = useState(false);
+  // A new token whenever the deps change, so returning to an earlier question is a new one.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const question = useMemo(() => ({}), deps);
+  const [answer, setAnswer] = useState<{
+    question: object;
+    allowed: boolean;
+  }>();
 
   useEffect(() => {
-    if (!decide) {
-      setAllowed(false);
-      setReady(false);
-      return;
-    }
+    if (!decide) return;
     let live = true;
-    setReady(false);
-    void decide().then(
-      (result) => {
-        if (live) {
-          setAllowed(result);
-          setReady(true);
-        }
-      },
-      () => {
-        if (live) {
-          setAllowed(false);
-          setReady(true);
-        }
-      }, // an error is a denial
-    );
+    const settle = (allowed: boolean) => {
+      if (live) setAnswer({ question, allowed });
+    };
+    void decide().then(settle, () => settle(false)); // an error is a denial
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [question]);
 
-  return { allowed, ready };
+  const current = answer?.question === question ? answer : undefined;
+  return { allowed: current?.allowed ?? false, ready: current !== undefined };
 }
 
 /**
- * A dependency that is stable across renders for the same resource.
+ * Dependencies that stay equal across renders for the same resource.
  *
  * `row(Contract, 7)` builds a fresh object every render, which is exactly how a caller would
  * naturally write it — and a raw object in a dependency array would re-run the effect forever.
  * Descriptors compare by value; an entity or an entity type compares by its own reference,
  * which is stable for as long as it is the same tracked entity.
  */
-function resourceDep(resource: ResourceRef | undefined): unknown {
-  if (resource === undefined) return "";
-  return Object.getPrototypeOf(resource) === Object.prototype
-    ? JSON.stringify(resource)
-    : resource;
+function resourceDeps(
+  on: [] | [resource: ResourceRef | undefined],
+): readonly [unknown, unknown, unknown] {
+  const [resource] = on;
+  // The prototype check is what keeps an entity with a `kind` column from passing for a
+  // descriptor.
+  if (
+    resource !== undefined &&
+    Object.getPrototypeOf(resource) === Object.prototype
+  ) {
+    const { kind, source, id } = resource as {
+      kind?: unknown;
+      source?: IListHandle | EntityCtor;
+      id?: number;
+    };
+    if (kind === "root" || kind === "source" || kind === "row") {
+      return [
+        kind,
+        typeof source === "object" ? sourceKey(source) : source,
+        id,
+      ];
+    }
+  }
+  // Naming no resource asks about the root; naming one that is still undefined asks nothing.
+  return [resource, on.length, undefined];
 }
 
-/** A named policy, evaluated against the current user. */
+/**
+ * A named policy, evaluated against the current user — at its own scope, or at a resource.
+ *
+ * A resource passed as `undefined` is one still loading, and is not ready.
+ */
 export function useAuthorized(
   policy: string,
-  resource?: ResourceRef,
+  ...on: [] | [resource: ResourceRef | undefined]
 ): { allowed: boolean; ready: boolean } {
   const identity = useIdentity();
-  return useAsyncDecision(
-    identity
-      ? () =>
-          resource === undefined
-            ? identity.authorization.authorize(policy)
-            : identity.authorization.authorize(policy, resource)
-      : undefined,
-    [identity, policy, resourceDep(resource)],
-  );
+  const [resource] = on;
+  let decide: (() => Promise<boolean>) | undefined;
+  if (identity && on.length === 0) {
+    decide = () => identity.authorization.authorize(policy);
+  } else if (identity && resource !== undefined) {
+    decide = () => identity.authorization.authorize(policy, resource);
+  }
+  return useAsyncDecision(decide, [identity, policy, ...resourceDeps(on)]);
 }
 
-/** One permission at a resource — the root unless another is given. */
+/**
+ * One permission at a resource — the root unless another is given.
+ *
+ * A resource passed as `undefined` is one still loading, and is not ready.
+ */
 export function usePermission(
   kind: PermissionKind,
-  resource?: ResourceRef,
+  ...on: [] | [resource: ResourceRef | undefined]
 ): { allowed: boolean; ready: boolean } {
   const identity = useIdentity();
-  return useAsyncDecision(
-    identity
-      ? () =>
-          resource === undefined
-            ? identity.authorization.hasPermission(kind)
-            : identity.authorization.hasPermission(kind, resource)
-      : undefined,
-    [identity, kind, resourceDep(resource)],
-  );
+  const [resource] = on;
+  let decide: (() => Promise<boolean>) | undefined;
+  if (identity && on.length === 0) {
+    decide = () => identity.authorization.hasPermission(kind);
+  } else if (identity && resource !== undefined) {
+    decide = () => identity.authorization.hasPermission(kind, resource);
+  }
+  return useAsyncDecision(decide, [identity, kind, ...resourceDeps(on)]);
 }
