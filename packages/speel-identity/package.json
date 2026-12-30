@@ -1,6 +1,6 @@
 {
   "name": "@speel/identity",
-  "version": "0.1.0-beta.10",
+  "version": "0.1.0-beta.11",
   "description": "Signed-in user, groups, roles, and permissions for @speel/core, over any platform with an identity provider.",
   "keywords": [
     "identity",
@@ -47,10 +47,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "peerDependencies": {
-    "@speel/core": "^0.1.0-beta.10"
+    "@speel/core": "^0.1.0-beta.11"
   },
   "devDependencies": {
-    "@speel/core": "0.1.0-beta.10",
+    "@speel/core": "0.1.0-beta.11",
     "@swc/core": "^1.15.43",
     "typescript": "^5.4.0",
     "unplugin-swc": "^1.5.9",
