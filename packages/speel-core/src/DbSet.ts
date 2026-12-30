@@ -644,7 +644,7 @@ export class DbSet<T extends IEntity> implements IQuery<T> {
    * no folder is there. `folderPath` is list-relative and normalized like
    * {@link ensureFolderAsync}'s (the list root and `..` escapes throw
    * `InvalidOperationException`). A folder is a list item, so the id is what
-   * anything item-shaped takes — `itemIn(list, id)` permissions, for one.
+   * anything item-shaped takes — `itemIn(list, id)` from `@speel/pnpjs`, for one.
    * A read: nothing is created.
    */
   async getFolderIdAsync(folderPath: string): Promise<number | null> {

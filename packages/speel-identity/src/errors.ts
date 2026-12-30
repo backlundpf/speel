@@ -52,7 +52,7 @@ export class IdentitySaveException extends Error {
 
 /**
  * A group was created but its owner could not be set. The group EXISTS — `group` is it — so
- * the create must not be retried (SharePoint refuses the title as taken); finish with
+ * the create must not be retried (the platform would refuse the title as taken); finish with
  * `groups.setOwner(error.group, owner)`. `cause` is the owner step's own failure.
  */
 export class GroupOwnerNotSetException extends Error {

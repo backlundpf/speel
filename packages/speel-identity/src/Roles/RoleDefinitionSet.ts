@@ -6,8 +6,8 @@ import {
 } from "./roleDefinitions.js";
 
 /**
- * Read-only access to web.roleDefinitions, for resolving the id addRoleAssignment needs.
- * Role definitions are web-scoped and effectively static, so the full set is fetched once
+ * Read-only access to the site's role definitions, for resolving the id a grant needs.
+ * Role definitions are site-wide and effectively static, so the full set is fetched once
  * and cached; every lookup is served from memory. Call clearCache() to force a refetch.
  */
 export class RoleDefinitionSet {
@@ -39,7 +39,7 @@ export class RoleDefinitionSet {
     return (await this.all()).find((r) => r.Id === id) ?? null;
   }
 
-  /** All role definitions on the web, keyed by Name. (Unnamed definitions are skipped.) */
+  /** All role definitions on the site, keyed by Name. (Unnamed definitions are skipped.) */
   async getAllByNameAsync(): Promise<Map<string, RoleDefinition>> {
     const map = new Map<string, RoleDefinition>();
     for (const rd of await this.all()) {

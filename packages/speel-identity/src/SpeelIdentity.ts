@@ -186,8 +186,8 @@ function memoizeUntilRejected<T>(read: () => Promise<T>): () => Promise<T> {
 
 /**
  * The identity surface: who the user is, and — through the services hung off it — what they
- * belong to and what roles exist. A sibling of the `IdentityDbContext`, sharing its web and its
- * provider's site, but with its own lifetime.
+ * belong to and what roles exist. A sibling of the `IdentityDbContext`, sharing its provider's
+ * site, but with its own lifetime.
  *
  * Every mutation across every service stages on one queue and reaches the wire only through
  * `saveChangesAsync`. One rule for the whole package beats a rule that changes per service.
@@ -363,8 +363,8 @@ export class SpeelIdentity {
     const clientToken = newToken();
     switch (op.op) {
       case "addGroupMember": {
-        // Adding takes a login name and removing takes an id: SharePoint's own asymmetry,
-        // absorbed here rather than pushed onto the caller.
+        // Adding takes a login name and removing takes an id, because the person being added
+        // may have no user record yet. Absorbed here rather than pushed onto the caller.
         const [groupId, loginName] = await Promise.all([
           resolutions.groupId(op.group),
           resolutions.userLogin(op.user),

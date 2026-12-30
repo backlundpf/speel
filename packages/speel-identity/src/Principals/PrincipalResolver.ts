@@ -96,16 +96,15 @@ export class PrincipalResolver {
   }
 
   /**
-   * A person or a group. Site users and site groups share one id space in SharePoint, so an id
-   * or an entity needs no disambiguation; only a bare string does, and it is tried as a login
-   * before a group title.
+   * A person or a group. Site users and site groups share one id space, so an id or an entity
+   * needs no disambiguation; only a bare string does, and it is tried as a login before a group
+   * title.
    *
    * The login read goes through `principals`, not `siteUsers`, precisely because this method
-   * does not care which kind it gets. A claims security group — `Everyone except external
-   * users` and its relatives — has a login but is not a site user and is not in
-   * `web/siteGroups` either, so a `siteUsers` read correctly refuses it and the group-title
-   * fallback cannot see it. Asking the set whose whole purpose is "a user or a group" is the
-   * reading that answers.
+   * does not care which kind it gets. A directory security group has a login but need not be
+   * a site user, and it is not a site group either, so a `siteUsers` read may refuse it and the
+   * group-title fallback cannot see it. Asking the set whose whole purpose is "a user or a
+   * group" is the reading that answers.
    */
   async principalId(ref: PrincipalRef): Promise<number> {
     const direct = idOf(ref);

@@ -24,7 +24,7 @@ export interface RoleDefinitionSpec {
   permissions: readonly PermissionKind[];
 }
 
-/** A level to create from another's mask, with the difference expressed in names. */
+/** A level to create from another's permissions, with the difference expressed in names. */
 export interface RoleDefinitionCloneSpec {
   name: string;
   description?: string;

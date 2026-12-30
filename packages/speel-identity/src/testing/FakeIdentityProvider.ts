@@ -68,7 +68,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
   #currentUser: Rec = {
     Id: 1,
     Title: "Test User",
-    LoginName: "i:0#.f|membership|test@x.com",
+    LoginName: "test@x.com",
   };
   readonly #users = new Map<number, Rec>();
   readonly #groups = new Map<number, Rec>();

@@ -5,7 +5,7 @@
 Reach for settings when something should follow the _person_ rather than the browser or the
 link: a saved table arrangement, a chosen theme, which view someone starts on.
 
-It is the one thing in this package SharePoint does not already provide. The platform owns the
+It is the one thing in this package the platform does not already provide. The platform owns the
 users, the groups, and the permissions, but there is nowhere to put "this person's preferences
 for this app" — so identity ships a list for it, and the list carries item-level security so
 the server, not a query, is what keeps one user out of another's rows.
@@ -56,7 +56,7 @@ A field initializer runs on every construction path; builder registration does n
 
 **One row per key, not one blob per user.** Two features writing different settings never touch
 the same row, so they cannot clobber each other from two tabs. The key lives in the built-in
-`Title` column, because SharePoint makes it required and a parallel `Key` column would leave
+`Title` column, because a platform may require it, and a parallel `Key` column would then leave
 every row carrying a dead mandatory field.
 
 **Values are JSON**, so a setting is anything serialisable — a boolean for dark mode, or the
@@ -74,9 +74,10 @@ identity builder puts preferences in `localStorage` instead — for an app that 
 provisioned the list, or a test — and any object implementing `UserSettingsStore` will do.
 
 **It can say whether the user may write.** `canWrite()` lets a surface hide an action that would
-write settings instead of offering one that 403s. `identity.settings` answers it from the user's
-add permission on the settings list, read once per identity and shared by every caller (a failed
-read is retried); a store you supply answers for itself, or omits it to mean yes.
+write settings instead of offering one that fails. `identity.settings` answers it by asking for
+`create` on `UserSetting`, read once per identity and shared by every caller (a failed read is
+retried); a store you supply answers for itself, or omits it to mean yes. With
+`FakeIdentityProvider` the answer is no until a test seeds `create` on the settings list.
 
 **Saved table views ride on this.** `useTableViews` stores a user's views as settings when
 identity is wired, so an arrangement follows them to another machine without the app wiring
@@ -103,5 +104,5 @@ app is wired — but it does mean a preference that mysteriously fails to persis
 missing `identity` prop on `SpeelProvider`, three files away.
 
 **Settings are not a security boundary.** They are a user's own preferences, readable and
-writable by that user through the SharePoint UI like any other list item. Nothing sensitive
+writable by that user through the platform's own UI like any other list item. Nothing sensitive
 belongs here.

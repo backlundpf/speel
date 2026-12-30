@@ -9,18 +9,6 @@ import type {
 } from "../Roles/roleDefinitions.js";
 
 /**
- * What SharePoint exposes and speel's storage provider does not.
- *
- * Listing site users and groups is a read of the `IdentityDbContext`'s sets — the storage
- * provider serves those as provider sources — so this seam holds what is left: the current
- * user, provisioning a user, membership, role definitions, directory search, permissions.
- *
- * Every method returns raw records, which identity maps into its principal types.
- * Implementations normalise search results into the same shape as the rest
- * (`Id`/`Title`/`LoginName`/`Email`/`PrincipalType`), because the people-picker endpoint
- * returns something quite unlike a site-user read.
- */
-/**
  * A wire-ready mutation: every reference is already an id, login, or resolved resource,
  * and the token is how a result names the operation it answers.
  */
@@ -93,6 +81,18 @@ export type AssociatedGroupRecords = {
   [K in keyof AssociatedGroupNames]?: Record<string, unknown> | null;
 };
 
+/**
+ * What a platform's identity system offers and speel's storage provider does not.
+ *
+ * Listing site users and groups is a read of the `IdentityDbContext`'s sets — the storage
+ * provider serves those as provider sources — so this seam holds what is left: the current
+ * user, provisioning a user, membership, role definitions, directory search, permissions.
+ *
+ * Users, groups and role definitions come back as raw records, which identity maps into its
+ * own types. Implementations give every principal the same shape
+ * (`Id`/`Title`/`LoginName`/`Email`/`PrincipalType`), search results included, because a
+ * directory search often answers with something quite unlike a user record.
+ */
 export interface IIdentityProvider {
   /**
    * The role the platform leaves the current user holding when inheritance is broken without
@@ -140,7 +140,7 @@ export interface IIdentityProvider {
   getAssociatedGroupsAsync(): Promise<AssociatedGroupRecords>;
 
   /**
-   * The web's role definitions ("Read", "Contribute", …). Effectively static per web;
+   * The site's role definitions ("Read", "Contribute", …). Effectively static;
    * `RoleDefinitionSet` caches the full catalogue on first read.
    */
   getRoleDefinitionsAsync(): Promise<Record<string, unknown>[]>;
@@ -149,8 +149,8 @@ export interface IIdentityProvider {
    * Provision a permission level. Immediate rather than staged, like `createGroupAsync`:
    * the caller needs the new id, and a staged operation has nothing to hand back.
    *
-   * Permissions cross this seam as names. Composing SharePoint's 64-bit mask is the
-   * implementation's business, which is what keeps identity free of bit arithmetic.
+   * Permissions cross this seam as names. How the platform encodes them is the
+   * implementation's business.
    */
   createRoleDefinitionAsync(
     spec: RoleDefinitionSpec,
@@ -168,7 +168,7 @@ export interface IIdentityProvider {
     changes: RoleDefinitionChanges,
   ): Promise<Record<string, unknown>>;
 
-  /** Remove a level. SharePoint drops the assignments that named it. */
+  /** Remove a level. The platform drops the assignments that named it. */
   deleteRoleDefinitionAsync(id: number): Promise<void>;
 
   searchPrincipalsAsync(

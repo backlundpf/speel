@@ -48,7 +48,7 @@ export class GroupManager {
     return this.db.siteGroups.toArrayAsync();
   }
 
-  /** A group by its title — the name SharePoint shows and the one a reference carries. */
+  /** A group by its title — the name people see and the one a reference carries. */
   getByName(title: string): Promise<SiteGroup | null> {
     return this.db.siteGroups
       .where((b) => b.Title.eq(title))
@@ -103,8 +103,8 @@ export class GroupManager {
    * you just made. `users.ensure()` is the same shape — a provisioning write that returns its
    * result.
    *
-   * Not "ensure": a duplicate title is an error, not an idempotent no-op. SharePoint refuses
-   * it, and a caller that wants friendlier handling should `get()` first.
+   * Not "ensure": a duplicate title is an error, not an idempotent no-op. The platform
+   * refuses it, and a caller that wants friendlier handling should `get()` first.
    *
    * `owner` (a user or a group) is resolved before the group is created, so a bad ref fails
    * with nothing created; omitted, the creator owns it. If setting the owner then fails, the

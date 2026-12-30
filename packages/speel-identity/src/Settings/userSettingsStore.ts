@@ -15,7 +15,7 @@ export interface UserSettingsStore {
   remove(key: string): Promise<void>;
   /**
    * May the current user create and change their settings? Asked before offering an action
-   * that writes them (saving a table view), because a 403 after the click is a worse failure
+   * that writes them (saving a table view), because a refusal after the click is a worse failure
    * than not offering it. Omitted means yes.
    */
   canWrite?: () => Promise<boolean>;

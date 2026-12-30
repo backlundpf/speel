@@ -4,8 +4,8 @@ import { SpeelIdentity } from "./SpeelIdentity.js";
 
 /**
  * Build the identity surface for a context's site. The `configure` callback receives a fresh
- * `IdentityOptionsBuilder` and must select a provider — e.g.
- * `b.useProvider(useSharePointIdentity(spfxContext))`.
+ * `IdentityOptionsBuilder` and must select a provider, by passing a provider package's
+ * identity factory to `b.useProvider(…)`.
  *
  * Identity is a sibling of the data context rather than part of it: it has different
  * dependencies and a different lifetime, and anything registered on the `DbContext` builder is

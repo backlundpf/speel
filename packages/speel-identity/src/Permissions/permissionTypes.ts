@@ -3,7 +3,7 @@ import type { Principal } from "@speel/core";
 /**
  * Who holds which roles on a resource. The member is a `Principal` because a role assignment
  * names either a user or a group and the caller must be able to tell which — `PrincipalType`
- * carries that (1 = user, 8 = SharePoint group).
+ * carries that (1 = user, 8 = site group).
  */
 export interface RoleAssignment {
   member: Principal;

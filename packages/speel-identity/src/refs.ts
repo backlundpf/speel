@@ -18,10 +18,10 @@ export type GroupRef = SiteGroup | number | string;
 /**
  * Whoever a permission is granted to — a person or a group.
  *
- * SharePoint draws site users and site groups from one principal id space, so an id or an
- * entity resolves without ambiguity. A bare string is tried as a login name first and a group
- * title second; in practice they cannot collide, since logins are claims strings
- * (`i:0#.f|membership|…`) and group titles are display names.
+ * Users and groups share one principal id space, so an id or an entity resolves without
+ * ambiguity. A bare string is tried as a login name first and a group title second; in
+ * practice they do not collide, since logins are account names and group titles are display
+ * names.
  */
 export type PrincipalRef = UserRef | GroupRef;
 
