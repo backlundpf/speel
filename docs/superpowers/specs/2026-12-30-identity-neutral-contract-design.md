@@ -2,7 +2,7 @@
 
 Branch: `refactor/identity-neutral-contract`. Packages: `@speel/identity`, `@speel/pnpjs`,
 `@speel/core` (the expand seam only), `@speel/react` (hook types). One PR, one `minor`
-changeset. Status: approach picked; awaiting approval of this document.
+changeset. Status: implemented. Where the code differs, the code and the changeset win.
 
 ## Intent
 
