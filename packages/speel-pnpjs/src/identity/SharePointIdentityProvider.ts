@@ -270,11 +270,6 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   // ---- permissions -------------------------------------------------------------------
 
   /**
-   * SharePoint's securables share one interface, so every permission method below is a line
-   * on top of this. The security selector import above is what puts those methods there.
-   * Takes the SPFI to build against, because a batched scope is a different instance.
-   */
-  /**
    * A securable for READING permission state: never from the HTTP cache. PnP sends GETs with
    * `cache: "no-cache"`, so the browser revalidates by ETag — and an item's or list's ETag
    * tracks its content version, which a permission change does not bump. SharePoint answers
@@ -284,17 +279,19 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     return this.#securable(this.sp, resource).using(NoStore());
   }
 
+  /**
+   * SharePoint's securables share one interface, so every permission method below is a line
+   * on top of this. The security selector import above is what puts those methods there.
+   * Takes the SPFI to build against, because a batched scope is a different instance.
+   */
   #securable(sp: SPFI, resource: ResolvedResource) {
-    switch (resource.kind) {
-      case "web":
-        return sp.web;
-      case "list":
-        return sp.web.lists.getByTitle(resource.list);
-      case "item":
-        return sp.web.lists
-          .getByTitle(resource.list)
-          .items.getById(resource.id);
-    }
+    if (resource.kind === "root") return sp.web;
+    const { source } = resource;
+    const list =
+      source.kind === "title"
+        ? sp.web.lists.getByTitle(source.value)
+        : sp.web.lists.getById(source.value);
+    return resource.kind === "source" ? list : list.items.getById(resource.id);
   }
 
   async executeBatchAsync(

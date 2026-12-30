@@ -9,6 +9,7 @@ import { IdentityDbContext } from "../src/IdentityDbContext.js";
 import { initSpeelIdentity } from "../src/initSpeelIdentity.js";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
 import { seedSecurable } from "../src/testing/seedSecurable.js";
+import { root } from "../src/Permissions/resources.js";
 
 const CONTRACTS = { kind: "title", value: "Contracts" } as const;
 const CONTRIBUTE = 1073741827;
@@ -49,14 +50,21 @@ describe("permissions.for(entity)", () => {
     identity.permissions.for(contract).grant(7, CONTRIBUTE);
     await identity.saveChangesAsync();
 
-    expect(ids.calls).toEqual([`addRole:item:Contracts:4:7:${CONTRIBUTE}`]);
+    expect(ids.calls).toEqual([`addRole:title:Contracts:4:7:${CONTRIBUTE}`]);
+  });
+
+  it("accepts an entity type and applies against its list", async () => {
+    const { identity, ids } = build();
+    identity.permissions.for(Contract).grant(7, CONTRIBUTE);
+    await identity.saveChangesAsync();
+    expect(ids.calls).toEqual([`addRole:title:Contracts:7:${CONTRIBUTE}`]);
   });
 
   it("still accepts explicit resource refs unchanged", async () => {
     const { identity, ids } = build();
-    identity.permissions.for({ kind: "web" }).grant(7, CONTRIBUTE);
+    identity.permissions.for(root()).grant(7, CONTRIBUTE);
     await identity.saveChangesAsync();
-    expect(ids.calls).toEqual([`addRole:web:7:${CONTRIBUTE}`]);
+    expect(ids.calls).toEqual([`addRole:root:7:${CONTRIBUTE}`]);
   });
 });
 

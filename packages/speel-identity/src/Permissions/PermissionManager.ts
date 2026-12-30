@@ -1,13 +1,12 @@
 import { InvalidOperationException } from "@speel/core";
 import { loadedSecurable } from "./securableExpand.js";
 
-import type { IEntity } from "@speel/core";
 import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
 import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
 import type { IdentityChangeQueue } from "../Save/IdentityChangeQueue.js";
 import type { PrincipalRef, RoleRef } from "../refs.js";
 import type { ResourceResolver } from "./ResourceResolver.js";
-import { item, type ResourceRef } from "./resources.js";
+import type { ResourceRef } from "./resources.js";
 
 export interface BreakInheritanceOptions {
   /** Keep the assignments inherited from the parent as a starting point. Default true. */
@@ -82,7 +81,7 @@ export class ResourcePermissions {
   /**
    * The whole permission state here — unique or inheriting, and every assignment — in the
    * shape an entity's securable expand loads, so `diffSecurable`, `planOperations` and
-   * `applySecurables` take it for any resource: a web, a list, a folder by its item id. Immediate.
+   * `applySecurables` take it for any resource: the root, a source, a row. Immediate.
    * Not `async`, for the reason `assignments()` gives.
    */
   securable(): Promise<ISecurable> {
@@ -90,13 +89,6 @@ export class ResourcePermissions {
       .getSecurableAsync(this.resolver.resolve(this.resource))
       .then(loadedSecurable);
   }
-}
-
-function isResourceRef(r: ResourceRef | IEntity): r is ResourceRef {
-  const kind = (r as { kind?: unknown }).kind;
-  return (
-    kind === "web" || kind === "list" || kind === "item" || kind === "entity"
-  );
 }
 
 /** Permission changes, addressed by resource. */
@@ -108,12 +100,12 @@ export class PermissionManager {
   ) {}
 
   /**
-   * Accepts a descriptor or the entity itself — an entity is sugar for `item(entity)`,
-   * with its list and id resolved from the model at save time.
+   * Accepts a descriptor, an entity type for its source, or an entity for its row. The source
+   * and id are resolved from the model at save time, or when a read asks for them.
    */
-  for(resource: ResourceRef | IEntity): ResourcePermissions {
+  for(resource: ResourceRef): ResourcePermissions {
     return new ResourcePermissions(
-      isResourceRef(resource) ? resource : item(resource),
+      resource,
       this.provider,
       this.resolver,
       this.queue,

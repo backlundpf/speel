@@ -14,6 +14,7 @@ export { fieldSpecToUpdate } from "./schema/fieldSpecToUpdate.js";
 export { useSharePointIdentity } from "./identity/useSharePointIdentity.js";
 export type { IUseSharePointIdentityOptions } from "./identity/useSharePointIdentity.js";
 export { SharePointIdentityProvider } from "./identity/SharePointIdentityProvider.js";
+export { itemIn, list, web } from "./identity/resources.js";
 export { SYSTEM_ROLES, toSecurable } from "./identity/securable.js";
 export type {
   SharePointIdentityProviderOptions,

@@ -14,6 +14,7 @@ import {
   createEntityUserSettingsStore,
   createLocalUserSettingsStore,
 } from "../src/Settings/userSettingsStore.js";
+import { source } from "./platform.js";
 
 class AppContext extends IdentityDbContext {}
 class Thing {
@@ -103,7 +104,7 @@ describe("identity.settings", () => {
 });
 
 describe("identity.settings.canWrite", () => {
-  const SETTINGS = { kind: "list", list: USER_SETTINGS_LIST } as const;
+  const SETTINGS = source(USER_SETTINGS_LIST);
   function withPermissions() {
     const sp = new FakeStorageProvider();
     const ids = new FakeIdentityProvider();
@@ -157,6 +158,11 @@ describe("identity.settings.canWrite", () => {
     };
     await expect(identity.settings.canWrite!()).rejects.toThrow("boom");
     expect(await identity.settings.canWrite!()).toBe(true);
+  });
+
+  it("refuses to answer when the context does not map UserSetting", async () => {
+    const { identity } = build(PlainContext);
+    await expect(identity.settings.canWrite!()).rejects.toThrow(/UserSetting/);
   });
 
   it("a store passed with useSettings is used as-is", () => {

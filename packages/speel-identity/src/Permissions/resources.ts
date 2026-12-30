@@ -1,48 +1,57 @@
+import {
+  sourceKey,
+  type EntityCtor,
+  type IEntity,
+  type IListHandle,
+} from "@speel/core";
+
 /**
- * What a permission applies to. SharePoint's securables are uniform — a web, a list, an item —
- * so one descriptor covers every scope.
+ * What a permission applies to: everything the context reaches, one stored source, or one row.
  *
- * Descriptors, not handles: `item(entity)` records the entity and resolves its list and id
- * later, which is the same late-resolution rule references follow and what lets a staged
- * change refer to something the same batch is about to create.
+ * An entity type stands for its source and an entity for its row, so the usual resource is
+ * something the caller already holds. Their source and id are resolved later, which is the
+ * same late-resolution rule references follow and what lets a staged change refer to something
+ * the same batch is about to create.
  */
 export type ResourceRef =
-  | { readonly kind: "web" }
-  | { readonly kind: "list"; readonly list: string }
-  | { readonly kind: "item"; readonly list: string; readonly id: number }
-  | { readonly kind: "entity"; readonly entity: object };
+  | { readonly kind: "root" }
+  | { readonly kind: "source"; readonly source: IListHandle | EntityCtor }
+  | {
+      readonly kind: "row";
+      readonly source: IListHandle | EntityCtor;
+      readonly id: number;
+    }
+  | EntityCtor
+  | IEntity;
 
-/** What the provider sees: an entity descriptor has been resolved to a list and an id. */
-export type ResolvedResource = Exclude<ResourceRef, { kind: "entity" }>;
+/** What the provider sees: types and entities have been resolved to a source and an id. */
+export type ResolvedResource =
+  | { readonly kind: "root" }
+  | { readonly kind: "source"; readonly source: IListHandle }
+  | {
+      readonly kind: "row";
+      readonly source: IListHandle;
+      readonly id: number;
+    };
 
-/** The whole site's web — the default scope for a permission question. */
-export const web = (): ResourceRef => ({ kind: "web" });
+/** Everything: the default scope for a permission question. */
+export const root = (): ResolvedResource => ({ kind: "root" });
 
-export const list = (title: string): ResourceRef => ({
-  kind: "list",
-  list: title,
-});
-
-export const itemIn = (listTitle: string, id: number): ResourceRef => ({
-  kind: "item",
-  list: listTitle,
+/** One row, for a caller that has its id and not the entity. */
+export const row = (type: EntityCtor, id: number): ResourceRef => ({
+  kind: "row",
+  source: type,
   id,
-});
-
-/** An entity's own item scope; its list and id are resolved from the model when used. */
-export const item = (entity: object): ResourceRef => ({
-  kind: "entity",
-  entity,
 });
 
 /** Stable identity, for grouping a save's operations and for keying permission caches. */
 export function resourceKey(resource: ResolvedResource): string {
   switch (resource.kind) {
-    case "web":
-      return "web";
-    case "list":
-      return `list:${resource.list}`;
-    case "item":
-      return `item:${resource.list}:${resource.id}`;
+    case "root":
+      return "root";
+    case "source":
+      return sourceKey(resource.source);
+    case "row":
+      return `${sourceKey(resource.source)}:${resource.id}`;
   }
 }

@@ -22,11 +22,11 @@ import {
 import { PermissionManager } from "./Permissions/PermissionManager.js";
 import { PrincipalResolver } from "./Principals/PrincipalResolver.js";
 import { ResourceResolver } from "./Permissions/ResourceResolver.js";
-import { list, resourceKey } from "./Permissions/resources.js";
+import { resourceKey } from "./Permissions/resources.js";
 import { RoleDefinitionSet } from "./Roles/RoleDefinitionSet.js";
 import { RoleManager } from "./Roles/RoleManager.js";
 import { UserManager } from "./Principals/UserManager.js";
-import { USER_SETTINGS_LIST } from "./Settings/UserSetting.js";
+import { UserSetting } from "./Settings/UserSetting.js";
 import {
   createEntityUserSettingsStore,
   type UserSettingsStore,
@@ -199,7 +199,7 @@ export class SpeelIdentity {
       options.settings ??
       createEntityUserSettingsStore(db, {
         canWrite: memoizeUntilRejected(() =>
-          this.authorization.hasPermission("create", list(USER_SETTINGS_LIST)),
+          this.authorization.hasPermission("create", UserSetting),
         ),
       });
   }
@@ -283,7 +283,7 @@ export class SpeelIdentity {
     }
     const applied = appliedOps.size;
 
-    // The save has just changed what the cached masks say; serving the old answers back is
+    // The save has just changed what the cached permissions say; serving the old answers back is
     // worse than the round trip to fetch them again.
     if (applied > 0) this.authorization.clearCache();
 

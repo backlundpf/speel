@@ -92,16 +92,16 @@ function useAsyncDecision(
 /**
  * A dependency that is stable across renders for the same resource.
  *
- * `list('Contracts')` builds a fresh object every render, which is exactly how a caller would
+ * `row(Contract, 7)` builds a fresh object every render, which is exactly how a caller would
  * naturally write it — and a raw object in a dependency array would re-run the effect forever.
- * Descriptors compare by value; an entity descriptor compares by the entity's own reference,
+ * Descriptors compare by value; an entity or an entity type compares by its own reference,
  * which is stable for as long as it is the same tracked entity.
  */
 function resourceDep(resource: ResourceRef | undefined): unknown {
   if (resource === undefined) return "";
-  return resource.kind === "entity"
-    ? resource.entity
-    : JSON.stringify(resource);
+  return Object.getPrototypeOf(resource) === Object.prototype
+    ? JSON.stringify(resource)
+    : resource;
 }
 
 /** A named policy, evaluated against the current user. */
@@ -112,13 +112,16 @@ export function useAuthorized(
   const identity = useIdentity();
   return useAsyncDecision(
     identity
-      ? () => identity.authorization.authorize(policy, resource)
+      ? () =>
+          resource === undefined
+            ? identity.authorization.authorize(policy)
+            : identity.authorization.authorize(policy, resource)
       : undefined,
     [identity, policy, resourceDep(resource)],
   );
 }
 
-/** One permission at a resource — the web unless another is given. */
+/** One permission at a resource — the root unless another is given. */
 export function usePermission(
   kind: PermissionKind,
   resource?: ResourceRef,
@@ -126,7 +129,10 @@ export function usePermission(
   const identity = useIdentity();
   return useAsyncDecision(
     identity
-      ? () => identity.authorization.hasPermission(kind, resource)
+      ? () =>
+          resource === undefined
+            ? identity.authorization.hasPermission(kind)
+            : identity.authorization.hasPermission(kind, resource)
       : undefined,
     [identity, kind, resourceDep(resource)],
   );

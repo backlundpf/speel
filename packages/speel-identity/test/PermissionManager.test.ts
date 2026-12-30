@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { InvalidOperationException } from "@speel/core";
-import { list, web } from "../src/Permissions/resources.js";
 import { build, seedGroup, seedUser, type Harness } from "./harness.js";
+import { UserSetting } from "../src/Settings/UserSetting.js";
+import { root } from "../src/Permissions/resources.js";
+import { source } from "./platform.js";
 
 const CONTRIBUTE = 1073741827;
 
@@ -21,7 +23,7 @@ describe("PermissionManager", () => {
   it("stages every mutation and applies none of them until save", async () => {
     const h = ready();
     h.identity.permissions
-      .for(list("Contracts"))
+      .for(source("Contracts"))
       .breakInheritance()
       .grant("ada", "Contribute");
 
@@ -30,16 +32,16 @@ describe("PermissionManager", () => {
 
     await h.identity.saveChangesAsync();
     expect(h.ids.calls).toEqual([
-      "breakInheritance:list:Contracts:true:false",
-      `addRole:list:Contracts:7:${CONTRIBUTE}`,
+      "breakInheritance:title:Contracts:true:false",
+      `addRole:title:Contracts:7:${CONTRIBUTE}`,
     ]);
   });
 
   it("grants to a group as readily as to a person", async () => {
     const h = ready();
-    h.identity.permissions.for(web()).grant("Auditors", "Contribute");
+    h.identity.permissions.for(root()).grant("Auditors", "Contribute");
     await h.identity.saveChangesAsync();
-    expect(h.ids.calls).toEqual([`addRole:web:3:${CONTRIBUTE}`]);
+    expect(h.ids.calls).toEqual([`addRole:root:3:${CONTRIBUTE}`]);
   });
 
   it("grants to a claims security group, which no site-group listing holds", async () => {
@@ -57,9 +59,9 @@ describe("PermissionManager", () => {
       PrincipalType: 4,
     });
 
-    h.identity.permissions.for(web()).grant(claim, "Contribute");
+    h.identity.permissions.for(root()).grant(claim, "Contribute");
     await h.identity.saveChangesAsync();
-    expect(h.ids.calls).toEqual([`addRole:web:20:${CONTRIBUTE}`]);
+    expect(h.ids.calls).toEqual([`addRole:root:20:${CONTRIBUTE}`]);
   });
 
   it("still refuses a login the site has never seen", async () => {
@@ -68,7 +70,7 @@ describe("PermissionManager", () => {
     // and a permission grant that goes to nobody.
     const h = ready();
     h.identity.permissions
-      .for(web())
+      .for(root())
       .grant("c:0-.f|rolemanager|nobody", "Contribute");
     await expect(h.identity.saveChangesAsync()).rejects.toThrow(
       /No principal with login/,
@@ -77,48 +79,48 @@ describe("PermissionManager", () => {
 
   it("accepts a role by id and a principal by id", async () => {
     const h = ready();
-    h.identity.permissions.for(list("Contracts")).grant(7, CONTRIBUTE);
+    h.identity.permissions.for(source("Contracts")).grant(7, CONTRIBUTE);
     await h.identity.saveChangesAsync();
-    expect(h.ids.calls).toEqual([`addRole:list:Contracts:7:${CONTRIBUTE}`]);
+    expect(h.ids.calls).toEqual([`addRole:title:Contracts:7:${CONTRIBUTE}`]);
   });
 
   it("revokes and resets", async () => {
     const h = ready();
-    h.identity.permissions.for(list("Contracts")).revoke("ada", "Contribute");
-    h.identity.permissions.for(list("Contracts")).resetInheritance();
+    h.identity.permissions.for(source("Contracts")).revoke("ada", "Contribute");
+    h.identity.permissions.for(source("Contracts")).resetInheritance();
     await h.identity.saveChangesAsync();
     expect(h.ids.calls).toEqual([
-      `removeRole:list:Contracts:7:${CONTRIBUTE}`,
-      "resetInheritance:list:Contracts",
+      `removeRole:title:Contracts:7:${CONTRIBUTE}`,
+      "resetInheritance:title:Contracts",
     ]);
   });
 
   it("carries the inheritance options through", async () => {
     const h = ready();
     h.identity.permissions
-      .for(web())
+      .for(root())
       .breakInheritance({ copyExisting: false, clearSubscopes: true });
     await h.identity.saveChangesAsync();
-    expect(h.ids.calls).toEqual(["breakInheritance:web:false:true"]);
+    expect(h.ids.calls).toEqual(["breakInheritance:root:false:true"]);
   });
 
   it("names an unknown role rather than granting nothing quietly", async () => {
     const h = ready();
-    h.identity.permissions.for(web()).grant("ada", "Nonexistent");
+    h.identity.permissions.for(root()).grant("ada", "Nonexistent");
     const error = await h.identity.saveChangesAsync().catch((e: unknown) => e);
     expect((error as Error).message).toMatch(/Nonexistent/);
   });
 
   it("names an unknown principal", async () => {
     const h = ready();
-    h.identity.permissions.for(web()).grant("ghost", "Contribute");
+    h.identity.permissions.for(root()).grant("ghost", "Contribute");
     const error = await h.identity.saveChangesAsync().catch((e: unknown) => e);
     expect((error as Error).message).toMatch(/ghost/);
   });
 
   it("reads assignments immediately, without a save", async () => {
     const h = ready();
-    h.ids.seedRoleAssignments({ kind: "list", list: "Contracts" }, [
+    h.ids.seedRoleAssignments(source("Contracts"), [
       {
         member: {
           Id: 7,
@@ -131,7 +133,7 @@ describe("PermissionManager", () => {
     ]);
 
     const assignments = await h.identity.permissions
-      .for(list("Contracts"))
+      .for(source("Contracts"))
       .assignments();
 
     expect(assignments).toHaveLength(1);
@@ -146,7 +148,7 @@ describe("PermissionManager", () => {
     const h = ready();
     h.ids.getSecurableAsync = () =>
       Promise.resolve({ HasUniqueRoleAssignments: true });
-    const contracts = h.identity.permissions.for(list("Contracts"));
+    const contracts = h.identity.permissions.for(source("Contracts"));
 
     const refused = await contracts.assignments().catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(InvalidOperationException);
@@ -159,7 +161,7 @@ describe("PermissionManager", () => {
   it("refuses an unsaved entity as a resource", async () => {
     const h = ready();
     expect(() =>
-      h.identity.permissions.for({ kind: "entity", entity: {} }).assignments(),
+      h.identity.permissions.for(new UserSetting()).assignments(),
     ).toThrow(InvalidOperationException);
   });
 });

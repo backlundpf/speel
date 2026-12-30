@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { IdentityBatchOperation } from "@speel/identity";
 import { SharePointIdentityProvider } from "../src/identity/SharePointIdentityProvider.js";
+import { itemIn, list, web } from "../src/identity/resources.js";
 
 // A structural double in the style of SharePointIdentityProvider.permissions.test.ts:
 // securables record which scope they were addressed as, and `batched()` hands back the same
@@ -61,7 +62,7 @@ function makeFakeSp() {
   return { sp, calls };
 }
 
-const CONTRACTS = { kind: "list", list: "Contracts" } as const;
+const CONTRACTS = list("Contracts");
 
 describe("SharePointIdentityProvider.executeBatchAsync", () => {
   it("queues every op kind on one batch and correlates results by token", async () => {
@@ -84,14 +85,14 @@ describe("SharePointIdentityProvider.executeBatchAsync", () => {
       },
       {
         kind: "revoke",
-        resource: { kind: "item", list: "Contracts", id: 4 },
+        resource: itemIn("Contracts", 4),
         principalId: 7,
         roleDefinitionId: 1073741827,
         clientToken: "t3",
       },
       {
         kind: "resetInheritance",
-        resource: { kind: "web" },
+        resource: web(),
         clientToken: "t4",
       },
       {

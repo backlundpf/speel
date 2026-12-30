@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import * as React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { DbContext, ModelBuilder } from "@speel/core";
-import { initSpeelIdentity, list } from "@speel/identity";
+import { initSpeelIdentity, type ResolvedResource } from "@speel/identity";
 import { FakeIdentityProvider } from "@speel/identity/testing";
 import { SpeelProvider } from "../src/SpeelProvider.js";
 import {
@@ -14,6 +14,11 @@ import {
 import { usePeopleSearch } from "../src/context.js";
 import { fakeAdapter } from "./fakeAdapter.js";
 import { makeFakeProvider } from "./fakeProvider.js";
+
+const list = (title: string): ResolvedResource => ({
+  kind: "source",
+  source: { kind: "title", value: title },
+});
 
 class Thing {
   Id?: number;
@@ -36,7 +41,7 @@ function setup(configure: (p: FakeIdentityProvider) => void = () => undefined) {
     b
       .useProvider(ids)
       .addPolicy("Publish", (p) =>
-        p.requirePermission("create").onList("Views"),
+        p.requirePermission("create").on(list("Views")),
       ),
   );
   return { ctx, ids, identity };
@@ -83,7 +88,7 @@ describe("identity hooks", () => {
 
   it("denies while deciding, then allows", async () => {
     const { ctx, identity, ids } = setup((p) =>
-      p.seedPermissions({ kind: "list", list: "Views" }, ["create"]),
+      p.seedPermissions(list("Views"), ["create"]),
     );
     void ids;
     wrap(identity, ctx, <Authorized />);
@@ -97,7 +102,7 @@ describe("identity hooks", () => {
 
   it("settles on denied when the policy fails", async () => {
     const { ctx, identity } = setup((p) =>
-      p.seedPermissions({ kind: "list", list: "Views" }, ["read"]),
+      p.seedPermissions(list("Views"), ["read"]),
     );
     wrap(identity, ctx, <Authorized />);
     await waitFor(() =>
@@ -117,7 +122,7 @@ describe("identity hooks", () => {
 
   it("answers a bare permission at a resource built inline", async () => {
     const { ctx, identity } = setup((p) =>
-      p.seedPermissions({ kind: "list", list: "Contracts" }, ["delete"]),
+      p.seedPermissions(list("Contracts"), ["delete"]),
     );
     function Probe(): JSX.Element {
       // Deliberately inline: `list(...)` returns a fresh object per render, and a raw object in

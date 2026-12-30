@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
-import type { ResolvedResource } from "../src/Permissions/resources.js";
+import { source } from "./platform.js";
 
-const CONTRACTS: ResolvedResource = { kind: "list", list: "Contracts" };
-const OTHER: ResolvedResource = { kind: "list", list: "Other" };
+const CONTRACTS = source("Contracts");
+const OTHER = source("Other");
 
 describe("FakeIdentityProvider permissions", () => {
   it("answers from what was seeded for the resource", async () => {
@@ -34,7 +34,7 @@ describe("FakeIdentityProvider permissions", () => {
   it("records reads apart from mutations", async () => {
     const p = new FakeIdentityProvider();
     await p.getEffectivePermissionsAsync(CONTRACTS, "ada");
-    expect(p.reads).toEqual(["list:Contracts|ada"]);
+    expect(p.reads).toEqual(["title:Contracts|ada"]);
     expect(p.calls).toEqual([]);
   });
 
@@ -65,10 +65,10 @@ describe("FakeIdentityProvider permissions", () => {
       { kind: "resetInheritance", resource: CONTRACTS, clientToken: "t4" },
     ]);
     expect(p.calls).toEqual([
-      "breakInheritance:list:Contracts:true:false",
-      "addRole:list:Contracts:7:1073741827",
-      "removeRole:list:Contracts:7:1073741827",
-      "resetInheritance:list:Contracts",
+      "breakInheritance:title:Contracts:true:false",
+      "addRole:title:Contracts:7:1073741827",
+      "removeRole:title:Contracts:7:1073741827",
+      "resetInheritance:title:Contracts",
     ]);
   });
 

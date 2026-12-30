@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { SaveAbortedException } from "@speel/core";
 import { IdentitySaveException } from "../src/errors.js";
-import { itemIn } from "../src/Permissions/resources.js";
 import { build, seedGroup, seedUser, type Harness } from "./harness.js";
+import { rowIn } from "./platform.js";
 
 const CONTRIBUTE = 1073741827;
 
@@ -24,7 +24,7 @@ describe("saveChangesAsync batching", () => {
     const h = ready();
     h.identity.groups.addMember("Auditors", "ada");
     h.identity.groups.addMember("Owners", "ada");
-    h.identity.permissions.for(itemIn("Contracts", 1)).grant(7, CONTRIBUTE);
+    h.identity.permissions.for(rowIn("Contracts", 1)).grant(7, CONTRIBUTE);
     await h.identity.saveChangesAsync();
     expect(h.ids.batches).toEqual([3]);
   });
@@ -63,14 +63,16 @@ describe("saveChangesAsync batching", () => {
     };
     for (let i = 1; i <= 5; i += 1) {
       h.identity.permissions
-        .for(itemIn("Contracts", i))
+        .for(rowIn("Contracts", i))
         .grant("ada", "Contribute");
     }
     await h.identity.saveChangesAsync();
     expect(roleSpy).toHaveBeenCalledTimes(1);
     expect(principalReads).toBe(1);
     expect(h.ids.calls).toEqual(
-      [1, 2, 3, 4, 5].map((i) => `addRole:item:Contracts:${i}:7:${CONTRIBUTE}`),
+      [1, 2, 3, 4, 5].map(
+        (i) => `addRole:title:Contracts:${i}:7:${CONTRIBUTE}`,
+      ),
     );
   });
 

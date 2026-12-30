@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
 import type { IdentityBatchOperation } from "../src/providers/IIdentityProvider.js";
+import { source } from "./platform.js";
 
-const CONTRACTS = { kind: "list", list: "Contracts" } as const;
+const CONTRACTS = source("Contracts");
 
 describe("FakeIdentityProvider.executeBatchAsync", () => {
   it("applies every op kind in order and records one batch", async () => {
@@ -53,10 +54,10 @@ describe("FakeIdentityProvider.executeBatchAsync", () => {
       "t6",
     ]);
     expect(p.calls).toEqual([
-      "breakInheritance:list:Contracts:true:false",
-      "removeRole:list:Contracts:7:1073741826",
-      "addRole:list:Contracts:7:1073741827",
-      "resetInheritance:list:Contracts",
+      "breakInheritance:title:Contracts:true:false",
+      "removeRole:title:Contracts:7:1073741826",
+      "addRole:title:Contracts:7:1073741827",
+      "resetInheritance:title:Contracts",
       "addGroupMember:3:ada",
       "removeGroupMember:3:7",
     ]);

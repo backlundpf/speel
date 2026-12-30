@@ -10,7 +10,8 @@ import {
   type DesiredPermissions,
 } from "../src/Permissions/reconcile.js";
 import { FakeIdentityProvider } from "../src/testing/FakeIdentityProvider.js";
-import { itemIn, list, web } from "../src/Permissions/resources.js";
+import { root } from "../src/Permissions/resources.js";
+import { rowIn, source } from "./platform.js";
 
 class Ctx extends IdentityDbContext {}
 
@@ -52,16 +53,13 @@ const ownersOnly: DesiredPermissions = {
 describe("permissions.for(resource).securable()", () => {
   it("reads an item's unique state in the shape the diff takes", async () => {
     const { ids, identity } = build();
-    ids.seedResourceSecurable(
-      { kind: "item", list: "Projects", id: 5 },
-      {
-        unique: true,
-        assignments: [{ member: owners, roles: ["Full Control"] }],
-      },
-    );
+    ids.seedResourceSecurable(rowIn("Projects", 5), {
+      unique: true,
+      assignments: [{ member: owners, roles: ["Full Control"] }],
+    });
 
     const snap = await identity.permissions
-      .for(itemIn("Projects", 5))
+      .for(rowIn("Projects", 5))
       .securable();
 
     expect(snap.HasUniqueRoleAssignments).toBe(true);
@@ -72,16 +70,16 @@ describe("permissions.for(resource).securable()", () => {
 
   it("reads a list that inherits, and the web", async () => {
     const { identity } = build();
-    const tags = await identity.permissions.for(list("Tags")).securable();
+    const tags = await identity.permissions.for(source("Tags")).securable();
     expect(tags.HasUniqueRoleAssignments).toBe(false);
     expect(tags.RoleAssignments).toEqual([]);
-    const site = await identity.permissions.for(web()).securable();
+    const site = await identity.permissions.for(root()).securable();
     expect(site.RoleAssignments).toEqual([]);
   });
 
   it("a fresh read after applying a plan diffs as matching", async () => {
     const { ids, identity } = build();
-    const folder = itemIn("Tasks", 12);
+    const folder = rowIn("Tasks", 12);
     const desired: DesiredPermissions = {
       inherits: false,
       assignments: [
@@ -103,21 +101,18 @@ describe("permissions.for(resource).securable()", () => {
     expect(diffSecurable(after, desired, options).status).toBe("matches");
     expect(planOperations(after, desired, options)).toEqual([]);
     expect(ids.reads.filter((r) => r.startsWith("securable:"))).toEqual([
-      "securable:item:Tasks:12",
-      "securable:item:Tasks:12",
+      "securable:title:Tasks:12",
+      "securable:title:Tasks:12",
     ]);
   });
 
   it("reset makes a unique securable inherit again", async () => {
     const { ids, identity } = build();
-    const status = itemIn("ProjectStatuses", 9);
-    ids.seedResourceSecurable(
-      { kind: "item", list: "ProjectStatuses", id: 9 },
-      {
-        unique: true,
-        assignments: [{ member: owners, roles: ["Full Control"] }],
-      },
-    );
+    const status = rowIn("ProjectStatuses", 9);
+    ids.seedResourceSecurable(rowIn("ProjectStatuses", 9), {
+      unique: true,
+      assignments: [{ member: owners, roles: ["Full Control"] }],
+    });
     const inherit: DesiredPermissions = { inherits: true, assignments: [] };
     const before = await identity.permissions.for(status).securable();
     await applySecurable(

@@ -51,13 +51,7 @@ export type {
   ISecurable,
   RoleAssignment,
 } from "./Permissions/permissionTypes.js";
-export {
-  item,
-  itemIn,
-  list,
-  resourceKey,
-  web,
-} from "./Permissions/resources.js";
+export { resourceKey, root, row } from "./Permissions/resources.js";
 export type { ResolvedResource, ResourceRef } from "./Permissions/resources.js";
 export { ResourceResolver } from "./Permissions/ResourceResolver.js";
 export {

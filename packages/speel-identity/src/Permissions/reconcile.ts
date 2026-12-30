@@ -1,7 +1,6 @@
 import { InvalidOperationException } from "@speel/core";
 import { IdentitySaveException } from "../errors.js";
 
-import type { IEntity } from "@speel/core";
 import type { Principal, SiteUser } from "@speel/core";
 import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
 import type { RoleDefinition, RoleKind } from "../Roles/roleDefinitions.js";
@@ -58,8 +57,7 @@ export type ApplyResult =
 
 /** One securable and the operations that would converge it. */
 export interface SecurablePlan {
-  /** An entity is `item(entity)` sugar, exactly as on `permissions.for`. */
-  resource: ResourceRef | IEntity;
+  resource: ResourceRef;
   plan: readonly PlannedOperation[];
 }
 
@@ -403,7 +401,7 @@ export async function applySecurables(
 /** One-securable convenience over `applySecurables`. */
 export async function applySecurable(
   identity: SpeelIdentity,
-  resource: ResourceRef | IEntity,
+  resource: ResourceRef,
   plan: readonly PlannedOperation[],
 ): Promise<ApplyResult> {
   const [result] = await applySecurables(identity, [{ resource, plan }]);

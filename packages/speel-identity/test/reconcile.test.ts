@@ -406,16 +406,16 @@ describe("applySecurables", () => {
     // land after the grants. copyExisting: false rides the break.
     expect(ids.batches).toEqual([4, 2]);
     expect(ids.calls).toContain(
-      `removeRole:item:Contracts:${first.Id}:${CALLER_ID}:${FULL_CONTROL_ID}`,
+      `removeRole:title:Contracts:${first.Id}:${CALLER_ID}:${FULL_CONTROL_ID}`,
     );
     expect(ids.calls).toContain(
-      `breakInheritance:item:Contracts:${first.Id}:false:false`,
+      `breakInheritance:title:Contracts:${first.Id}:false:false`,
     );
     expect(ids.calls).toContain(
-      `addRole:item:Contracts:${first.Id}:${ada.Id}:${CONTRIBUTE_ID}`,
+      `addRole:title:Contracts:${first.Id}:${ada.Id}:${CONTRIBUTE_ID}`,
     );
     expect(ids.calls).toContain(
-      `addRole:item:Contracts:${third.Id}:${ada.Id}:${CONTRIBUTE_ID}`,
+      `addRole:title:Contracts:${third.Id}:${ada.Id}:${CONTRIBUTE_ID}`,
     );
   });
 
@@ -461,7 +461,7 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     );
 
     expect(result).toEqual({ ok: true, applied: 3 });
-    expect(ids.effective(`item:Contracts:${entity.Id}`)).toEqual([
+    expect(ids.effective(`title:Contracts:${entity.Id}`)).toEqual([
       `${ada.Id}:${CONTRIBUTE_ID}`,
     ]);
   });
@@ -483,7 +483,7 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
       ),
     );
 
-    expect(ids.effective(`item:Contracts:${entity.Id}`)).toEqual([
+    expect(ids.effective(`title:Contracts:${entity.Id}`)).toEqual([
       `${CALLER_ID}:${READ_ID}`,
     ]);
   });
@@ -507,7 +507,7 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
 
     expect(result).toEqual({ ok: true, applied: 2 });
     expect(ids.batches).toHaveLength(1);
-    expect(ids.effective(`item:Contracts:${entity.Id}`)).toEqual([
+    expect(ids.effective(`title:Contracts:${entity.Id}`)).toEqual([
       `${CALLER_ID}:${FULL_CONTROL_ID}`,
     ]);
   });
@@ -526,7 +526,7 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     expect(result.ok).toBe(false);
     expect(result.applied).toBe(1); // the break
     expect(ids.batches).toHaveLength(1);
-    expect(ids.effective(`item:Contracts:${entity.Id}`)).toEqual([
+    expect(ids.effective(`title:Contracts:${entity.Id}`)).toEqual([
       `${CALLER_ID}:${FULL_CONTROL_ID}`,
     ]);
   });
@@ -547,7 +547,7 @@ describe("applySecurables after a no-copy break (SharePoint adds the caller)", (
     ]);
     expect(ids.batches).toEqual([4, 2]);
     for (const e of [a, b]) {
-      expect(ids.effective(`item:Contracts:${e.Id}`)).toEqual([
+      expect(ids.effective(`title:Contracts:${e.Id}`)).toEqual([
         `${ada.Id}:${CONTRIBUTE_ID}`,
       ]);
     }
