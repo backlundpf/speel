@@ -2,14 +2,10 @@
 // whole compilation, on every subclass. The runtime counterpart is per-model: only a
 // context extending IdentityDbContext registers the expand that populates them.
 
-import type { SPRoleAssignment, BasePermissions } from "./permissionTypes.js";
+import type { ISecurable } from "./Permissions/permissionTypes.js";
 
 declare module "@speel/core" {
-  interface SpeelEntity {
-    readonly RoleAssignments?: SPRoleAssignment[];
-    readonly HasUniqueRoleAssignments?: boolean;
-    readonly EffectiveBasePermissions?: BasePermissions;
-  }
+  interface SpeelEntity extends ISecurable {}
 }
 
 export {};

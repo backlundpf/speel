@@ -35,7 +35,7 @@ packages/speel-core/
 
 packages/speel-pnpjs/
   README.md
-  docs/                # useSharePoint, schema provider, folder placement, person-field quirks, OData behavior, getSPFI
+  docs/                # useSharePoint, schema provider, folder placement, person-field quirks, OData behavior, getSPFI, SharePoint identity
 
 packages/speel-migrations/
   README.md

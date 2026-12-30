@@ -223,6 +223,32 @@ const PRINCIPAL_SOURCE_KEYS: readonly PrincipalSourceKey[] = [
 ];
 
 /**
+ * The provider keys an expand may name: a person column's target, and the role assignments
+ * `@speel/identity` expands. Any other is refused, as the contract asks: ignoring a misspelled
+ * key would read as a row with nothing there.
+ */
+const EXPAND_SOURCE_KEYS: readonly string[] = [
+  ...PRINCIPAL_SOURCE_KEYS,
+  "roleAssignments",
+];
+
+function assertExpandSources(
+  expand: readonly IExpandClause[] | undefined,
+): void {
+  for (const { source } of expand ?? []) {
+    if (
+      source?.kind === "provider" &&
+      !EXPAND_SOURCE_KEYS.includes(source.key)
+    ) {
+      throw new Error(
+        `FakeStorageProvider: unknown provider source '${source.key}' in an expand. ` +
+          `An expand can use: ${EXPAND_SOURCE_KEYS.join(", ")}.`,
+      );
+    }
+  }
+}
+
+/**
  * A value of a person field that names a principal — null/undefined and non-numeric
  * values name none. The same rule as @speel/pnpjs's `principalIdOf`: a `null` clear
  * is not "principal 0".
@@ -799,9 +825,9 @@ export class FakeStorageProvider
   >();
 
   /**
-   * Seed the raw payload a special-expand clause returns for one item, keyed by the
-   * clause's navColumn. Stored as given (wire shape), so the registered handler's
-   * materializer is exercised for real.
+   * Seed the payload a special-expand clause returns for one item, keyed by the clause's
+   * navColumn. Returned as given: seed what a provider would answer with, and the
+   * registered handler's materializer is exercised for real.
    */
   seedExpandPayload(
     list: IListHandle,
@@ -810,6 +836,11 @@ export class FakeStorageProvider
     payload: unknown,
   ): void {
     const k = listKey(list);
+    if (!this.store(list).has(itemId)) {
+      throw new Error(
+        `seedExpandPayload: no item ${itemId} in ${k} — add it first.`,
+      );
+    }
     let byItem = this.expandPayloads.get(k);
     if (!byItem) {
       byItem = new Map();
@@ -1019,6 +1050,7 @@ export class FakeStorageProvider
         return p ? this.projectPrincipal(key, p, fields) : null;
       });
     }
+    assertExpandSources(opts?.expand);
     const m = this.store(source);
     return ids.map((id) => {
       const item = m.get(id);
@@ -1048,6 +1080,7 @@ export class FakeStorageProvider
     if (source.kind === "provider") {
       return this.principalsPaged(source, fields, pageSize, cursor, options);
     }
+    assertExpandSources(options?.expand);
     let all = Array.from(this.store(source).values()).sort(
       (a, b) => (a.ID as number) - (b.ID as number),
     );
@@ -1082,19 +1115,12 @@ export class FakeStorageProvider
             if (i[ex.navColumn] !== undefined)
               projected[ex.navColumn] = i[ex.navColumn];
             // Not a registered join — attach any payload seeded for this clause (the
-            // special-expand path; seedExpandPayload stores the raw wire shape).
+            // special-expand path).
             const seeded = this.expandPayloads
               .get(listKey(source))
               ?.get(i.ID as number)
               ?.get(ex.navColumn);
             if (seeded !== undefined) projected[ex.navColumn] = seeded;
-            // Top-level selectPaths ride the clause: project them from the item
-            // record like any other selected field.
-            for (const path of ex.selectPaths ?? []) {
-              if (!path.includes("/") && i[path] !== undefined) {
-                projected[path] = cloneValue(i[path]);
-              }
-            }
           }
         }
         return projected;
@@ -1144,6 +1170,7 @@ export class FakeStorageProvider
     deletedIds: number[];
     newToken: string;
   }> {
+    assertExpandSources(expand);
     const k = listKey(list);
     const sinceSeq = token === "" ? -1 : Number(token);
     const store = this.store(list);

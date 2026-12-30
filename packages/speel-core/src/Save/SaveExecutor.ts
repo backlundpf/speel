@@ -29,7 +29,7 @@ export interface ISaveChangesOptions {
   maxBatchSize?: number;
   /**
    * Cooperative abort: checked before each unit of work (batch chunk, file
-   * upload, pass, permission flush). Fired requests complete and reconcile —
+   * upload, pass). Fired requests complete and reconcile —
    * abort prevents FURTHER work; there is no rollback. Rejects with
    * SaveAbortedException.
    */

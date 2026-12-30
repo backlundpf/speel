@@ -1,7 +1,7 @@
 import { InvalidOperationException } from "@speel/core";
-import type { IIdentityProvider } from "./IIdentityProvider.js";
-import { PolicyBuilder, type Policy } from "./PolicyBuilder.js";
-import type { UserSettingsStore } from "./userSettingsStore.js";
+import type { IIdentityProvider } from "./providers/IIdentityProvider.js";
+import { PolicyBuilder, type Policy } from "./Authorization/PolicyBuilder.js";
+import type { UserSettingsStore } from "./Settings/userSettingsStore.js";
 
 /** Result of `IdentityOptionsBuilder.options` — immutable. */
 export interface IIdentityOptions {
@@ -49,7 +49,7 @@ export class IdentityOptionsBuilder {
   get options(): IIdentityOptions {
     if (!this.#provider) {
       throw new InvalidOperationException(
-        "No identity provider configured. Call useProvider(useSharePointIdentity(spfxContext)).",
+        "No identity provider configured. Pass a provider package's identity factory to useProvider().",
       );
     }
     return Object.freeze({

@@ -1,5 +1,5 @@
 ---
-"@speel/identity": minor
+"@speel/identity": patch
 ---
 
-Return every failed operation, with its SharePoint error, from a failed `applySecurables` result and quote the first error in its message.
+Quote the first refused operation's own error in a failed `applySecurables` message instead of always suggesting a missing permission.

@@ -1,5 +1,9 @@
 import type { IListHandle } from "@speel/core";
-import type { RoleAssignment } from "../PermissionManager.js";
+import type {
+  ISecurable,
+  RoleAssignment,
+} from "../Permissions/permissionTypes.js";
+import { SECURABLE_EXPAND } from "../Permissions/securableExpand.js";
 
 /**
  * The fake-provider surface this helper needs — structurally
@@ -12,18 +16,12 @@ export interface SecurableSeedTarget {
     navColumn: string,
     payload: unknown,
   ): void;
-  seedItemFields(
-    list: IListHandle,
-    itemId: number,
-    fields: Record<string, unknown>,
-  ): void;
 }
 
 /**
- * State one row's permission snapshot in the library's simple shape. The helper writes the
- * raw wire payload (`Member` + `RoleDefinitionBindings`) plus `HasUniqueRoleAssignments`
- * onto the fake, so an entity read through `.expand((x) => x.RoleAssignments)` exercises
- * the real materializer and comes back as `SPRoleAssignment[]`.
+ * State one row's permission snapshot: seeds what a storage provider answers the securable
+ * expand with, so an entity read through `.expand((x) => x.RoleAssignments)` exercises the
+ * real materializer. A row with nothing seeded inherits and holds nothing.
  *
  * The item must already exist in the fake — state is seeded onto it, not created.
  */
@@ -33,19 +31,9 @@ export function seedSecurable(
   itemId: number,
   state: { unique?: boolean; assignments: readonly RoleAssignment[] },
 ): void {
-  provider.seedExpandPayload(
-    list,
-    itemId,
-    "RoleAssignments",
-    state.assignments.map((a) => ({
-      Member: a.member,
-      RoleDefinitionBindings: a.roles.map((name, i) => ({
-        Id: i + 1, // synthetic — the wire always carries binding ids; nothing keys on them
-        Name: name,
-      })),
-    })),
-  );
-  provider.seedItemFields(list, itemId, {
+  const payload: ISecurable = {
+    RoleAssignments: [...state.assignments],
     HasUniqueRoleAssignments: state.unique === true,
-  });
+  };
+  provider.seedExpandPayload(list, itemId, SECURABLE_EXPAND, payload);
 }

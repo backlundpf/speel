@@ -11,34 +11,32 @@ import "@pnp/sp/site-users/web.js";
 import "@pnp/sp/site-groups/web.js";
 import "@pnp/sp/profiles/index.js";
 import type { SPFI } from "@pnp/sp";
-import type { Queryable } from "@pnp/queryable";
 import type {
   IBasePermissions,
   IRoleDefinitionInfo,
 } from "@pnp/sp/security/index.js";
-import type { BasePermissions } from "@speel/identity";
 import type {
+  AssociatedGroupRecords,
   IIdentityProvider,
   IdentityBatchOperation,
   IdentityBatchResult,
+  ISecurable,
   PermissionKind,
   ResolvedResource,
   RoleDefinitionSpec,
   RoleDefinitionCloneSpec,
   RoleDefinitionChanges,
+  RoleKind,
 } from "@speel/identity";
-import { KIND } from "./kindMap.js";
-import { maskFor, withKinds } from "./permissionMask.js";
+import { BATCH_REQUEST_LIMIT } from "../batchLimits.js";
+import { kindsIn, maskFor, withKinds } from "./permissionMask.js";
+import { toRoleRecord } from "./roleKind.js";
+import { ROLE_ASSIGNMENT_PATHS, toSecurable } from "./securable.js";
+import { setGroupOwner } from "./groupOwner.js";
+import { NoStore } from "./noStore.js";
 import { searchDirectoryUsers, type GraphGet } from "./graphPeopleSearch.js";
 
 type Rec = Record<string, unknown>;
-
-/**
- * SharePoint caps an OData $batch at 100 sub-requests. PnPjs defaults
- * `maxRequests` to 20 and issues one sequential POST per chunk, so this must be
- * passed explicitly or a 100-op batch silently becomes 5 requests.
- */
-const BATCH_REQUEST_LIMIT = 100;
 
 /**
  * The people picker's own vocabulary — DisplayText, Key, EntityData — mapped onto the shape
@@ -78,6 +76,13 @@ function fromPickerEntity(entity: PickerEntity): Rec {
   return rec;
 }
 
+/**
+ * A group record from `web/siteGroups` or its neighbours, which omit `PrincipalType` and return
+ * nothing but SharePoint groups. Stamping it here makes a group from these reads agree with the
+ * same group read through `ctx.siteGroups`.
+ */
+const asGroup = (rec: Rec): Rec => ({ ...rec, PrincipalType: 8 });
+
 export type { GraphGet, GraphGetRequest } from "./graphPeopleSearch.js";
 
 export interface SharePointIdentityProviderOptions {
@@ -92,6 +97,8 @@ const loginKey = (rec: Rec): string | undefined =>
   typeof rec.LoginName === "string" ? rec.LoginName.toLowerCase() : undefined;
 
 export class SharePointIdentityProvider implements IIdentityProvider {
+  /** SharePoint gives the caller Full Control on a no-copy break so nobody is locked out midway. */
+  readonly callerRoleOnBreak: RoleKind = "administrator";
   readonly #graph: GraphGet | undefined;
 
   constructor(
@@ -111,11 +118,13 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   }
 
   async getUserGroupsAsync(userId: number): Promise<Rec[]> {
-    return await this.sp.web.getUserById(userId).groups();
+    return ((await this.sp.web.getUserById(userId).groups()) as Rec[]).map(
+      asGroup,
+    );
   }
 
   async getRoleDefinitionsAsync(): Promise<Rec[]> {
-    return (await this.sp.web.roleDefinitions()) as Rec[];
+    return ((await this.sp.web.roleDefinitions()) as Rec[]).map(toRoleRecord);
   }
 
   async createRoleDefinitionAsync(spec: RoleDefinitionSpec): Promise<Rec> {
@@ -123,9 +132,9 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       spec.name,
       spec.description ?? "",
       spec.order ?? 0,
-      maskFor(spec.permissions) as IBasePermissions,
+      maskFor(spec.permissions),
     );
-    return { ...(added.data as Rec) };
+    return toRoleRecord(added.data as Rec);
   }
 
   /**
@@ -138,14 +147,14 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   ): Promise<Rec> {
     const source = (await this.sp.web.roleDefinitions.getById(
       sourceId,
-    )()) as Rec & { BasePermissions: BasePermissions };
+    )()) as Rec & { BasePermissions: IBasePermissions };
     const added = await this.sp.web.roleDefinitions.add(
       spec.name,
       spec.description ?? "",
       spec.order ?? 0,
-      withKinds(source.BasePermissions, spec) as IBasePermissions,
+      withKinds(source.BasePermissions, spec),
     );
-    return { ...(added.data as Rec) };
+    return toRoleRecord(added.data as Rec);
   }
 
   async updateRoleDefinitionAsync(
@@ -162,25 +171,21 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       props.BasePermissions = maskFor(changes.permissions);
     } else if (changes.add !== undefined || changes.remove !== undefined) {
       const current = (await definition()) as Rec & {
-        BasePermissions: BasePermissions;
+        BasePermissions: IBasePermissions;
       };
       props.BasePermissions = withKinds(current.BasePermissions, changes);
     }
     await definition.update(props as Partial<IRoleDefinitionInfo>);
     // SharePoint's MERGE answers with next to nothing, so read back: the caller is handed
     // the definition as it now stands, which is what every other write here returns.
-    return { ...((await definition()) as Rec) };
+    return toRoleRecord((await definition()) as Rec);
   }
 
   async deleteRoleDefinitionAsync(id: number): Promise<void> {
     await this.sp.web.roleDefinitions.getById(id).delete();
   }
 
-  async getAssociatedGroupsAsync(): Promise<{
-    owners?: Rec | null;
-    members?: Rec | null;
-    visitors?: Rec | null;
-  }> {
+  async getAssociatedGroupsAsync(): Promise<AssociatedGroupRecords> {
     // One expanded read rather than three fetches off web.associatedOwnerGroup and friends.
     // SharePoint omits or nulls the ones the web does not have, which is what makes the
     // nullability real rather than defensive.
@@ -194,10 +199,11 @@ export class SharePointIdentityProvider implements IIdentityProvider {
       AssociatedVisitorGroup?: Rec | null;
     };
 
+    const group = (rec: Rec | null | undefined) => (rec ? asGroup(rec) : null);
     return {
-      owners: web.AssociatedOwnerGroup ?? null,
-      members: web.AssociatedMemberGroup ?? null,
-      visitors: web.AssociatedVisitorGroup ?? null,
+      owners: group(web.AssociatedOwnerGroup),
+      members: group(web.AssociatedMemberGroup),
+      visitors: group(web.AssociatedVisitorGroup),
     };
   }
 
@@ -209,20 +215,11 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     // PnP types this as ISiteGroupInfo — an interface, which gets no implicit index
     // signature, so it is not assignable to Rec. Spreading yields an anonymous object
     // type, which does. A cast would work too and would hide a genuine shape change.
-    return { ...created };
+    return asGroup({ ...created });
   }
 
-  /**
-   * SP.Group.SetUserAsOwner takes any principal id, a group's included — which is how a
-   * group comes to be owned by the site's Owners group rather than by whoever created it.
-   */
-  async setGroupOwnerAsync(
-    groupId: number,
-    ownerPrincipalId: number,
-  ): Promise<void> {
-    await this.sp.web.siteGroups
-      .getById(groupId)
-      .setUserAsOwner(ownerPrincipalId);
+  setGroupOwnerAsync(groupId: number, ownerPrincipalId: number): Promise<void> {
+    return setGroupOwner(this.sp, groupId, ownerPrincipalId);
   }
 
   /**
@@ -269,11 +266,6 @@ export class SharePointIdentityProvider implements IIdentityProvider {
   // ---- permissions -------------------------------------------------------------------
 
   /**
-   * SharePoint's securables share one interface, so every permission method below is a line
-   * on top of this. The security selector import above is what puts those methods there.
-   * Takes the SPFI to build against, because a batched scope is a different instance.
-   */
-  /**
    * A securable for READING permission state: never from the HTTP cache. PnP sends GETs with
    * `cache: "no-cache"`, so the browser revalidates by ETag — and an item's or list's ETag
    * tracks its content version, which a permission change does not bump. SharePoint answers
@@ -283,142 +275,153 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     return this.#securable(this.sp, resource).using(NoStore());
   }
 
+  /**
+   * SharePoint's securables share one interface, so every permission method below is a line
+   * on top of this. The security selector import above is what puts those methods there.
+   * Takes the SPFI to build against, because a batched scope is a different instance.
+   */
   #securable(sp: SPFI, resource: ResolvedResource) {
-    switch (resource.kind) {
-      case "web":
-        return sp.web;
-      case "list":
-        return sp.web.lists.getByTitle(resource.list);
-      case "item":
-        return sp.web.lists
-          .getByTitle(resource.list)
-          .items.getById(resource.id);
-    }
-  }
-
-  async executeBatchAsync(
-    ops: readonly IdentityBatchOperation[],
-  ): Promise<readonly IdentityBatchResult[]> {
-    if (ops.length === 0) return [];
-
-    const [sp2, execute] = this.sp.batched({
-      maxRequests: BATCH_REQUEST_LIMIT,
-    });
-    const ok = (clientToken: string): IdentityBatchResult => ({
-      kind: "success",
-      clientToken,
-    });
-    const opPromises: Promise<IdentityBatchResult>[] = ops.map((op) => {
-      switch (op.kind) {
-        case "addGroupMember":
-          return sp2.web.siteGroups
-            .getById(op.groupId)
-            .users.add(op.loginName)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "removeGroupMember":
-          return sp2.web.siteGroups
-            .getById(op.groupId)
-            .users.removeById(op.userId)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "breakInheritance":
-          return this.#securable(sp2, op.resource)
-            .breakRoleInheritance(op.copyExisting, op.clearSubscopes)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "resetInheritance":
-          return this.#securable(sp2, op.resource)
-            .resetRoleInheritance()
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "grant":
-          return this.#securable(sp2, op.resource)
-            .roleAssignments.add(op.principalId, op.roleDefinitionId)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-        case "revoke":
-          return this.#securable(sp2, op.resource)
-            .roleAssignments.remove(op.principalId, op.roleDefinitionId)
-            .then(() => ok(op.clientToken))
-            .catch((err: unknown) => this.#toFailure(op.clientToken, err));
-      }
-    });
-
-    await execute();
-    return Promise.all(opPromises);
+    if (resource.kind === "root") return sp.web;
+    const { source } = resource;
+    const list =
+      source.kind === "title"
+        ? sp.web.lists.getByTitle(source.value)
+        : sp.web.lists.getById(source.value);
+    return resource.kind === "source" ? list : list.items.getById(resource.id);
   }
 
   /**
-   * PnP throws HttpRequestError-ish objects; keep the status and the most readable message.
-   * Duplicated from SharePointProvider rather than shared — small enough that a new export
-   * across the seam is not yet worth it.
+   * One $batch per BATCH_REQUEST_LIMIT operations, each sent and judged before the next is
+   * built: PnPjs binds a request to its batch when it is invoked, so a later chunk's requests
+   * must not exist until it is known that they should be sent.
    */
-  #toFailure(clientToken: string, err: unknown): IdentityBatchResult {
-    let status: number | undefined;
-    let body = err instanceof Error ? err.message : String(err);
-    if (typeof err === "object" && err !== null) {
-      const e = err as { status?: number; message?: string };
-      if (typeof e.status === "number") status = e.status;
-      if (e.message) body = e.message;
+  async executeBatchAsync(
+    ops: readonly IdentityBatchOperation[],
+    options: { readonly signal?: AbortSignal } = {},
+  ): Promise<readonly IdentityBatchResult[]> {
+    const results: IdentityBatchResult[] = [];
+    let lost = false;
+    for (let i = 0; i < ops.length; i += BATCH_REQUEST_LIMIT) {
+      // After a lost chunk nothing more may go: if it held a break, a later grant would land
+      // on the parent.
+      if (lost || options.signal?.aborted) {
+        for (const { clientToken } of ops.slice(i)) {
+          results.push({ kind: "notSent", clientToken });
+        }
+        break;
+      }
+      const chunk = ops.slice(i, i + BATCH_REQUEST_LIMIT);
+      const [sp2, execute] = this.sp.batched({
+        maxRequests: BATCH_REQUEST_LIMIT,
+      });
+      // Both handlers go on now, because a lost chunk's promises are abandoned below.
+      const settled = chunk.map((op) =>
+        this.#send(sp2, op).then(
+          (): IdentityBatchResult => ({
+            kind: "success",
+            clientToken: op.clientToken,
+          }),
+          (err: unknown): IdentityBatchResult => ({
+            kind: "failure",
+            clientToken: op.clientToken,
+            ...errorDetail(err),
+          }),
+        ),
+      );
+      const batchErr = await execute().then(
+        () => null,
+        (err: unknown) => err ?? new Error("The batch request failed."),
+      );
+      if (batchErr === null) {
+        results.push(...(await Promise.all(settled)));
+        continue;
+      }
+      // When the $batch POST itself fails, PnPjs never settles the requests in it, so
+      // awaiting `settled` would hang.
+      lost = true;
+      const { body } = errorDetail(batchErr);
+      for (const { clientToken } of chunk) {
+        results.push({ kind: "unknown", clientToken, body });
+      }
     }
-    return status !== undefined
-      ? { kind: "failure", clientToken, status, body }
-      : { kind: "failure", clientToken, body };
+    return results;
+  }
+
+  /** Invokes its request before returning, which is what enrolls it in `sp`'s batch. */
+  async #send(sp: SPFI, op: IdentityBatchOperation): Promise<void> {
+    switch (op.kind) {
+      case "addGroupMember":
+        await sp.web.siteGroups.getById(op.groupId).users.add(op.loginName);
+        return;
+      case "removeGroupMember":
+        await sp.web.siteGroups.getById(op.groupId).users.removeById(op.userId);
+        return;
+      case "breakInheritance":
+        await this.#securable(sp, op.resource).breakRoleInheritance(
+          op.copyExisting,
+          op.resetDescendants,
+        );
+        return;
+      case "resetInheritance":
+        await this.#securable(sp, op.resource).resetRoleInheritance();
+        return;
+      case "grant":
+        await this.#securable(sp, op.resource).roleAssignments.add(
+          op.principalId,
+          op.roleDefinitionId,
+        );
+        return;
+      case "revoke":
+        await this.#securable(sp, op.resource).roleAssignments.remove(
+          op.principalId,
+          op.roleDefinitionId,
+        );
+        return;
+      default: {
+        // Falling through would resolve, and be reported as a success.
+        const unsupported: never = op;
+        throw new Error(
+          `Cannot send this operation: ${JSON.stringify(unsupported)}`,
+        );
+      }
+    }
   }
 
   async getEffectivePermissionsAsync(
     resource: ResolvedResource,
     loginName?: string,
-  ): Promise<BasePermissions> {
+  ): Promise<ReadonlySet<PermissionKind>> {
     const securable = this.#fresh(resource);
     const mask =
       loginName === undefined
         ? await securable.getCurrentUserEffectivePermissions()
         : await securable.getUserEffectivePermissions(loginName);
-    return mask;
-  }
-
-  hasPermission(mask: BasePermissions, kind: PermissionKind): boolean {
-    // PnP's own arithmetic. `hasPermissions` takes the mask explicitly and declares no `this`,
-    // so which securable it hangs off is irrelevant — sp.web is simply the one always present.
-    return this.sp.web.hasPermissions(mask as IBasePermissions, KIND[kind]);
-  }
-
-  async getRoleAssignmentsAsync(resource: ResolvedResource): Promise<Rec[]> {
-    return await this.#fresh(resource).roleAssignments.expand(
-      "Member",
-      "RoleDefinitionBindings",
-    )();
+    return kindsIn(mask);
   }
 
   /**
-   * The unique flag and every assignment with its member and role bindings, in one request —
-   * the same select/expand paths the entity securable expand uses, so the record has the
-   * shape identity's materializer already reads.
+   * The unique flag and every assignment with its member and roles, in one request — the paths
+   * an entity's `RoleAssignments` expand sends, converted by the same function.
    */
-  async getSecurableAsync(resource: ResolvedResource): Promise<Rec> {
+  async getSecurableAsync(resource: ResolvedResource): Promise<ISecurable> {
     const rec: unknown = await this.#fresh(resource)
-      .select(
-        "HasUniqueRoleAssignments",
-        "RoleAssignments/Member",
-        "RoleAssignments/RoleDefinitionBindings",
-      )
-      .expand(
-        "RoleAssignments/Member",
-        "RoleAssignments/RoleDefinitionBindings",
-      )();
-    return { ...(rec as Rec) };
+      .select("HasUniqueRoleAssignments", ...ROLE_ASSIGNMENT_PATHS)
+      .expand(...ROLE_ASSIGNMENT_PATHS)();
+    return toSecurable(rec as Rec);
   }
 }
 
-/** A request that neither reads nor writes the browser's HTTP cache. */
-function NoStore() {
-  return (instance: Queryable): Queryable => {
-    instance.on.pre(async function (url, init, result) {
-      init.cache = "no-store";
-      return [url, init, result];
-    });
-    return instance;
+/**
+ * PnP throws HttpRequestError-ish objects; keep the status and the most readable message.
+ * Duplicated from SharePointProvider rather than shared — small enough that a new export
+ * across the seam is not yet worth it.
+ */
+function errorDetail(err: unknown): { status?: number; body: string } {
+  const { status, message } = (
+    typeof err === "object" && err !== null ? err : {}
+  ) as { status?: unknown; message?: unknown };
+  return {
+    ...(typeof status === "number" ? { status } : {}),
+    body: typeof message === "string" && message ? message : String(err),
   };
 }

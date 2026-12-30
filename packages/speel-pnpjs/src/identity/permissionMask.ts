@@ -1,12 +1,24 @@
-import type { BasePermissions, PermissionKind } from "@speel/identity";
+import { hasPermissions } from "@pnp/sp/security/funcs.js";
+import type { PermissionKind } from "@speel/identity";
 import { KIND } from "./kindMap.js";
+
+/** SharePoint's 64-bit permission mask, split into two 32-bit halves. */
+interface BasePermissions {
+  High: number;
+  Low: number;
+}
+
+/** Every name the mask grants, tested with PnP's own helper. */
+export function kindsIn(mask: BasePermissions): ReadonlySet<PermissionKind> {
+  const names = Object.keys(KIND) as PermissionKind[];
+  return new Set(names.filter((kind) => hasPermissions(mask, KIND[kind])));
+}
 
 /**
  * Compose a SharePoint permission mask from speel's permission names.
  *
  * PnP exports `hasPermissions` to TEST a mask and nothing to build one, so this half of
- * the arithmetic is ours. It stays here, pure and directly tested, rather than anywhere
- * identity can see it: identity has no runtime permission vocabulary by design.
+ * the arithmetic is ours. It stays here, pure and directly tested.
  *
  * PnP's `PermissionKind` values are 1-based bit positions — 1–32 land in `Low`, 33–64 in
  * `High`. `>>> 0` keeps position 32 from coming back as a negative number, since JS

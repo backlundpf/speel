@@ -3,10 +3,14 @@ import type { PermissionKind } from "@speel/identity";
 
 /**
  * speel's vocabulary onto PnP's enum. Typed as a total Record, so a name added in
- * identity fails to compile here until it is mapped. (Moved out of the provider so
- * the mask arithmetic can share it.)
+ * identity or in the augmentation fails to compile here until it is mapped.
  */
 export const KIND: Record<PermissionKind, PnpPermissionKind> = {
+  // Identity's neutral names. At the root they answer for the web's own mask.
+  read: PnpPermissionKind.ViewListItems,
+  create: PnpPermissionKind.AddListItems,
+  update: PnpPermissionKind.EditListItems,
+  delete: PnpPermissionKind.DeleteListItems,
   viewListItems: PnpPermissionKind.ViewListItems,
   addListItems: PnpPermissionKind.AddListItems,
   editListItems: PnpPermissionKind.EditListItems,

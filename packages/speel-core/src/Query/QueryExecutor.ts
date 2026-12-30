@@ -78,7 +78,8 @@ function buildExpandOption<T extends IEntity>(
 ): readonly IExpandClause[] | undefined {
   // The target's properties and source ride each clause: the provider types the
   // expanded sub-records, and a provider-routed target tells it the inline expand
-  // is a person column. A special expand is not a navigation and gets neither.
+  // is a person column. A special expand is not a navigation: it has no properties, and
+  // brings its own source.
   const targetOf = (navName: string) =>
     state.entityType.findNavigation(navName)?.target;
   const explicit: IExpandClause[] = state.expands.map((e) => {
@@ -87,8 +88,7 @@ function buildExpandOption<T extends IEntity>(
     return {
       navColumn,
       selectFields: [...e.fields],
-      ...(e.expandPaths ? { expandPaths: [...e.expandPaths] } : {}),
-      ...(e.selectPaths ? { selectPaths: [...e.selectPaths] } : {}),
+      ...(e.source ? { source: e.source } : {}),
       ...(target
         ? { properties: target.properties, source: target.sourceHandle }
         : {}),
@@ -97,7 +97,7 @@ function buildExpandOption<T extends IEntity>(
   const implicits = collectImplicitNavExpands(state);
   if (implicits.length === 0) return explicit.length ? explicit : undefined;
   // Merge implicit single-field expands into the matching explicit clause (or add a new
-  // one), preserving any nested expandPaths/selectPaths already on the explicit clause.
+  // one).
   const byNav = new Map<string, IExpandClause>();
   for (const e of explicit) byNav.set(e.navColumn, e);
   for (const im of implicits) {

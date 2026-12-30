@@ -1,11 +1,13 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { FakeStorageProvider } from "@speel/core/testing";
-import { SpeelEntity, type ModelBuilder } from "@speel/core";
-import { IdentityDbContext } from "../src/IdentityDbContext.js";
 import {
-  asRoleAssignments,
-  materializeSPRoleAssignments,
-} from "../src/securableExpand.js";
+  InvalidOperationException,
+  Principal,
+  SpeelEntity,
+  type ModelBuilder,
+} from "@speel/core";
+import { IdentityDbContext } from "../src/IdentityDbContext.js";
+import { diffSecurable, planOperations } from "../src/Permissions/reconcile.js";
 
 const CONTRACTS = { kind: "title", value: "Contracts" } as const;
 
@@ -25,119 +27,125 @@ class Ctx extends IdentityDbContext {
   }
 }
 
-// The raw wire shape, including SharePoint's `{ results: [] }` wrapper variant.
-const RA_WIRE = [
-  {
-    Member: { Id: 7, Title: "Ada", PrincipalType: 1 },
-    RoleDefinitionBindings: [
-      { Id: 1073741827, Name: "Contribute", RoleTypeKind: 3 },
-    ],
-  },
-  {
-    Member: { Id: 3, Title: "Auditors", PrincipalType: 8 },
-    RoleDefinitionBindings: {
-      results: [{ Id: 1073741826, Name: "Read", RoleTypeKind: 2 }],
+/** What a storage provider answers the expand with, as plain data off a cache or the wire. */
+const PAYLOAD = {
+  HasUniqueRoleAssignments: true,
+  RoleAssignments: [
+    {
+      member: { Id: 7, Title: "Ada", PrincipalType: 1 },
+      roles: ["Contribute"],
     },
-  },
-];
+    {
+      member: { Id: 3, Title: "Auditors", PrincipalType: 8 },
+      roles: ["Read", "Limited Access"],
+    },
+  ],
+};
 
-async function seeded(): Promise<{
-  ctx: Ctx;
-  provider: FakeStorageProvider;
-}> {
+function build(): { ctx: Ctx; provider: FakeStorageProvider } {
   const provider = new FakeStorageProvider();
   const ctx = new Ctx({ provider });
   provider.seedRow(CONTRACTS, { Title: "C" });
-  provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", RA_WIRE);
-  provider.seedItemFields(CONTRACTS, 1, { HasUniqueRoleAssignments: true });
   return { ctx, provider };
 }
 
 describe("the securable snapshot expand", () => {
-  it("loads wire-accurate SPRoleAssignments plus the unique flag in one clause", async () => {
-    const { ctx } = await seeded();
+  it("loads the assignments and the unique flag from one provider source, in one read", async () => {
+    const { ctx, provider } = build();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", PAYLOAD);
+    const read = vi.spyOn(provider, "getItemsPagedAsync");
 
     const [row] = await ctx.contracts
       .expand((x) => x.RoleAssignments)
       .toArrayAsync();
 
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0]![4]!.expand).toEqual([
+      {
+        navColumn: "RoleAssignments",
+        selectFields: [],
+        source: { kind: "provider", key: "roleAssignments" },
+      },
+    ]);
     // Typed access with no casts — the module augmentation is what compiles this.
     expect(row!.HasUniqueRoleAssignments).toBe(true);
-    const ra = row!.RoleAssignments!;
-    expect(ra).toHaveLength(2);
-    expect(ra[0]!.Member.Title).toBe("Ada");
-    expect(ra[0]!.Member.PrincipalType).toBe(1);
-    expect(ra[0]!.RoleDefinitionBindings[0]).toMatchObject({
-      Name: "Contribute",
-      RoleTypeKind: 3,
-    });
-    // The `{ results: [] }` wrapper unwraps.
-    expect(ra[1]!.RoleDefinitionBindings[0]!.Name).toBe("Read");
+    expect(row!.RoleAssignments).toEqual(PAYLOAD.RoleAssignments);
+    expect(row!.RoleAssignments![0]!.member).toBeInstanceOf(Principal);
   });
 
   it("leaves both members untouched when the expand is not requested", async () => {
-    const { ctx } = await seeded();
+    const { ctx, provider } = build();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", PAYLOAD);
     const [row] = await ctx.contracts.toArrayAsync();
     expect(row!.RoleAssignments).toBeUndefined();
     expect(row!.HasUniqueRoleAssignments).toBeUndefined();
   });
 
-  it("reports an inheriting row's flag as false when the wire says so", async () => {
-    const provider = new FakeStorageProvider();
-    const ctx = new Ctx({ provider });
-    provider.seedRow(CONTRACTS, { Title: "C" });
-    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", []);
-    provider.seedItemFields(CONTRACTS, 1, { HasUniqueRoleAssignments: false });
-
+  it("reads a row the provider answers nothing for as inheriting, with no assignments", async () => {
+    const { ctx } = build();
     const [row] = await ctx.contracts
       .expand((x) => x.RoleAssignments)
       .toArrayAsync();
     expect(row!.HasUniqueRoleAssignments).toBe(false);
     expect(row!.RoleAssignments).toEqual([]);
   });
-});
 
-describe("materializeSPRoleAssignments", () => {
-  it("reads a member in model spelling, ID accepted for Id", () => {
-    // The member goes through the same seam as every other principal: a
-    // SP.Principal record spells Email and LoginName as the model does.
-    const [ra] = materializeSPRoleAssignments([
-      {
-        Member: {
-          ID: 7,
-          Title: "Ada",
-          Email: "ada@x.com",
-          LoginName: "i:0#.f|ada",
-        },
-        RoleDefinitionBindings: [],
-      },
-    ]);
-    expect(ra!.Member.Id).toBe(7);
-    expect(ra!.Member.Email).toBe("ada@x.com");
-    expect(ra!.Member.LoginName).toBe("i:0#.f|ada");
+  it("reads an answered row with no assignments as holding nothing", async () => {
+    const { ctx, provider } = build();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", {
+      HasUniqueRoleAssignments: true,
+      RoleAssignments: [],
+    });
+    const [row] = await ctx.contracts
+      .expand((x) => x.RoleAssignments)
+      .toArrayAsync();
+    expect(row!.HasUniqueRoleAssignments).toBe(true);
+    expect(row!.RoleAssignments).toEqual([]);
   });
-});
 
-describe("asRoleAssignments", () => {
-  it("collapses the wire shape to the library's { member, roles }", async () => {
-    const { ctx } = await seeded();
+  it("keeps assignments the provider answered without as not loaded, so the diff refuses them", async () => {
+    const { ctx, provider } = build();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", PAYLOAD);
+    await ctx.contracts.expand((x) => x.RoleAssignments).toArrayAsync();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", {
+      HasUniqueRoleAssignments: true,
+    });
+
+    // The same tracked entity: what an earlier read loaded must not stand in for this one.
     const [row] = await ctx.contracts
       .expand((x) => x.RoleAssignments)
       .toArrayAsync();
 
-    expect(asRoleAssignments(row!.RoleAssignments)).toEqual([
-      {
-        member: { Id: 7, Title: "Ada", PrincipalType: 1 },
-        roles: ["Contribute"],
-      },
-      {
-        member: { Id: 3, Title: "Auditors", PrincipalType: 8 },
-        roles: ["Read"],
-      },
-    ]);
+    expect(row!.RoleAssignments).toBeUndefined();
+    expect(() =>
+      diffSecurable(
+        row!,
+        { inherits: false, assignments: [] },
+        { ignoreRoles: [] },
+      ),
+    ).toThrow(InvalidOperationException);
   });
 
-  it("treats undefined as no assignments", () => {
-    expect(asRoleAssignments(undefined)).toEqual([]);
+  it("keeps a unique flag the provider answered without as not loaded, so the diff refuses it", async () => {
+    const { ctx, provider } = build();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", PAYLOAD);
+    await ctx.contracts.expand((x) => x.RoleAssignments).toArrayAsync();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", {
+      RoleAssignments: PAYLOAD.RoleAssignments,
+    });
+
+    const [row] = await ctx.contracts
+      .expand((x) => x.RoleAssignments)
+      .toArrayAsync();
+
+    expect(row!.RoleAssignments).toHaveLength(2);
+    expect(row!.HasUniqueRoleAssignments).toBeUndefined();
+    const inherit = { inherits: true, assignments: [] };
+    expect(() => diffSecurable(row!, inherit, { ignoreRoles: [] })).toThrow(
+      InvalidOperationException,
+    );
+    expect(() => planOperations(row!, inherit, { ignoreRoles: [] })).toThrow(
+      InvalidOperationException,
+    );
   });
 });

@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { maskFor, withKinds } from "../src/identity/permissionMask.js";
+import type { PermissionKind } from "@speel/identity";
+import { KIND } from "../src/identity/kindMap.js";
+import { kindsIn, maskFor, withKinds } from "../src/identity/permissionMask.js";
 
 // PnP's PermissionKind values are 1-based bit positions. These four pin the arithmetic
 // at the places it can go wrong: bit 0, the top of Low, the sign bit, and the High half.
@@ -43,6 +45,54 @@ describe("maskFor", () => {
     expect(() => maskFor(["managepermissions" as never])).toThrow(
       /Unknown permission kind/,
     );
+  });
+});
+
+describe("kindsIn", () => {
+  it("decodes a mask into SharePoint's names and the neutral ones", () => {
+    const kinds = kindsIn(
+      maskFor(["viewListItems", "editListItems", "enumeratePermissions"]),
+    );
+    expect([...kinds].sort()).toEqual([
+      "editListItems",
+      "enumeratePermissions",
+      "read",
+      "update",
+      "viewListItems",
+    ]);
+  });
+
+  it("round-trips every name", () => {
+    for (const kind of Object.keys(KIND) as PermissionKind[])
+      expect(kindsIn(maskFor([kind])).has(kind)).toBe(true);
+  });
+
+  // SharePoint sends the two halves as strings.
+  it("decodes a mask as the wire sends it", () => {
+    const kinds = kindsIn({ High: "0", Low: "2147483648" } as never);
+    expect([...kinds]).toEqual(["anonymousSearchAccessWebLists"]);
+  });
+});
+
+describe("neutral names", () => {
+  it("compose the same bits as SharePoint's", () => {
+    expect(maskFor(["read", "create", "update", "delete"])).toEqual(
+      maskFor([
+        "viewListItems",
+        "addListItems",
+        "editListItems",
+        "deleteListItems",
+      ]),
+    );
+  });
+
+  it("adjust a mask that was composed from SharePoint's", () => {
+    expect(
+      withKinds(maskFor(["viewListItems", "addListItems"]), {
+        add: ["update"],
+        remove: ["create"],
+      }),
+    ).toEqual(maskFor(["viewListItems", "editListItems"]));
   });
 });
 

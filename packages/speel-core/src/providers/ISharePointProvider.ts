@@ -158,14 +158,14 @@ export interface IOrderKey {
 export interface IExpandClause {
   navColumn: string; // top-level nav, e.g., 'Author' (or a special expand's name)
   selectFields: readonly string[]; // child fields → `${navColumn}/${field}` (may be empty)
-  expandPaths?: readonly string[]; // extra nested $expand segments
-  selectPaths?: readonly string[]; // extra full $select paths
   /** The target entity's properties, so expanded sub-records are typed too. */
   properties?: readonly Property[];
   /**
    * The target entity's source. A provider-routed target (a person column) tells the
    * provider to project only what its inline expand can answer, in the caller's
-   * spelling; absent, or a list, the clause is taken literally.
+   * spelling; absent, or a list, the clause is taken literally. A special expand names
+   * its own provider source: the provider reads whatever that takes and puts the answer
+   * in the record under `navColumn`. A provider must refuse a key it does not serve.
    */
   source?: ISourceHandle;
 }

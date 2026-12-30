@@ -46,11 +46,22 @@ function makeFakeSp() {
           return [{ Id: 3, Title: "Auditors" }];
         }, {}),
       }),
+      // The web lacks a visitors group: SharePoint omits it.
+      expand:
+        (...paths: string[]) =>
+        async () => {
+          calls.push(`webExpand:${paths.join(",")}`);
+          return {
+            AssociatedOwnerGroup: { Id: 3, Title: "Owners" },
+            AssociatedMemberGroup: { Id: 4, Title: "Members" },
+          };
+        },
       siteGroups: {
+        add: async (props: { Title: string }) => {
+          calls.push(`addGroup:${props.Title}`);
+          return { Id: 6, ...props };
+        },
         getById: (id: number) => ({
-          setUserAsOwner: vi.fn(async (ownerId: number) => {
-            calls.push(`setUserAsOwner:${id}:${ownerId}`);
-          }),
           users: Object.assign(async () => {
             calls.push(`groupUsers:${id}`);
             return [{ Id: 7, Title: "Ada" }];
@@ -119,18 +130,42 @@ describe("SharePointIdentityProvider", () => {
     expect(calls).toEqual(["ensureUser:i:0#.f|membership|new@x.com"]);
   });
 
-  it("sets a group's owner by principal id", async () => {
-    const { provider, calls } = build();
-    await provider.setGroupOwnerAsync(40, 3);
-    expect(calls).toEqual(["setUserAsOwner:40:3"]);
-  });
-
   it("reads a user's groups", async () => {
     const { provider, calls } = build();
     expect((await provider.getUserGroupsAsync(7)).map((g) => g.Id)).toEqual([
       3,
     ]);
     expect(calls).toEqual(["userGroups:7"]);
+  });
+
+  // web/siteGroups omits PrincipalType, yet everything it returns is a SharePoint group.
+  it("marks a user's groups as groups", async () => {
+    const { provider } = build();
+    expect(await provider.getUserGroupsAsync(7)).toEqual([
+      { Id: 3, Title: "Auditors", PrincipalType: 8 },
+    ]);
+  });
+
+  it("marks a created group as a group", async () => {
+    const { provider, calls } = build();
+    expect(await provider.createGroupAsync("New")).toEqual({
+      Id: 6,
+      Title: "New",
+      PrincipalType: 8,
+    });
+    expect(calls).toEqual(["addGroup:New"]);
+  });
+
+  it("reads all three associated groups at once, null where the web has none", async () => {
+    const { provider, calls } = build();
+    expect(await provider.getAssociatedGroupsAsync()).toEqual({
+      owners: { Id: 3, Title: "Owners", PrincipalType: 8 },
+      members: { Id: 4, Title: "Members", PrincipalType: 8 },
+      visitors: null,
+    });
+    expect(calls).toEqual([
+      "webExpand:AssociatedOwnerGroup,AssociatedMemberGroup,AssociatedVisitorGroup",
+    ]);
   });
 
   // Membership mutations now travel only through executeBatchAsync — covered by

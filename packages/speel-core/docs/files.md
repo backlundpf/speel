@@ -126,7 +126,8 @@ Folder paths are list-relative — the same shape `add(entity, { folder })` take
 normalized the same way, with `..` and the list root refused. Folders exist on
 plain lists too, not just libraries, so every folder method works on both.
 `getFolderIdAsync` returns the folder's list-item id, for anything that takes an
-item — permissions, for one — and `null` when no folder is at that path.
+item — permissions through `itemIn` ([SharePoint identity](../../speel-pnpjs/docs/identity.md)),
+for one — and `null` when no folder is at that path.
 
 `ensureFolderAsync` creates missing levels and treats an existing folder as
 success rather than a collision, leaving its contents alone — so it is safe

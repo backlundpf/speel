@@ -6,8 +6,8 @@ import {
   SiteGroupMember,
   SiteUser,
 } from "@speel/core";
-import { securableExpand } from "./securableExpand.js";
-import { UserSetting } from "./UserSetting.js";
+import { securableExpand } from "./Permissions/securableExpand.js";
+import { UserSetting } from "./Settings/UserSetting.js";
 
 /**
  * The context an app extends to get identity's own storage and its principal types.
@@ -30,7 +30,7 @@ import { UserSetting } from "./UserSetting.js";
  * same trade ASP.NET Core Identity makes with its tables.
  */
 export abstract class IdentityDbContext extends DbContext {
-  /** Users and groups alike, from the User Information List. */
+  /** Users and groups alike: everyone the site knows. */
   public principals = this.set(Principal);
   public siteUsers = this.set(SiteUser);
   public siteGroups = this.set(SiteGroup);

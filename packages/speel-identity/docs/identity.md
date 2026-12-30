@@ -4,19 +4,19 @@
 
 Reach for `@speel/identity` when your app needs to know **who is using it** and **what they
 belong to**: showing the signed-in user, branching on group membership, resolving a person
-from a directory search, or changing who is in a SharePoint group. The principal _types_ —
+from a directory search, or changing who is in a group. The principal _types_ —
 `Principal`, `SiteUser`, `SiteGroup` — are `@speel/core`'s canonical shapes (re-exported here,
 so either import works); this package owns everything that _does_ things with them.
 
-SharePoint already owns all of this. What it does not offer is a way to ask from application
-code without writing REST by hand — which is why apps end up with a `$select` of
-`EffectiveBasePermissions` and a bit-testing helper copied between projects. This package is
-the front door to what the platform already knows.
+The platform already owns all of this. This package is the front door to it, in words that do not
+depend on which platform it is: an `IIdentityProvider` does the talking. `@speel/pnpjs` ships
+SharePoint's, and [its identity page](../../speel-pnpjs/docs/identity.md) covers what SharePoint
+adds.
 
 It is a **sibling** of your `DbContext`, constructed separately and held alongside it — and
 that context extends `IdentityDbContext`, which is where the principal sets it reads are
-declared. Identity depends on things core does not have (an SPFx context, a people-picker
-endpoint), and the migrations CLI constructs contexts directly with a stub provider — anything
+declared. Identity depends on things core does not have (a signed-in user, a directory to
+search), and the migrations CLI constructs contexts directly with a stub provider — anything
 hung off the context builder would simply be absent there.
 
 For "may they do this" and for changing who can, see [permissions](permissions.md) — the same
@@ -26,7 +26,7 @@ identity object, the same staged save.
 
 ```ts
 import { initSpeelIdentity } from "@speel/identity";
-import { useSharePointIdentity } from "@speel/pnpjs";
+import { useSharePointIdentity } from "@speel/pnpjs"; // or another provider package's factory
 
 // `db` extends IdentityDbContext — the principal sets live there.
 const identity = initSpeelIdentity(db, (b) =>
@@ -43,10 +43,7 @@ if (await identity.groups.isMember("Internal Auditors")) {
 }
 
 // Change it — staged, then applied together.
-identity.groups.addMember(
-  "Internal Auditors",
-  "i:0#.f|membership|new@contoso.com",
-);
+identity.groups.addMember("Internal Auditors", newcomer); // a search hit, or a login name
 identity.groups.removeMember("Reviewers", me);
 await identity.saveChangesAsync();
 ```
@@ -77,32 +74,10 @@ to a site user, provisioning the site-user record if the person has never visite
 what you need before granting them anything.
 
 **Directory search.** `users.search(query)` is wider than the site's user list: it reaches the
-people picker, so someone who has never visited the site is still findable. Results come back
-as `Principal`, the same type a Person/Group field materializes into, so a search hit can be
-assigned straight to a field value. This is the natural implementation for `@speel/react`'s
+platform's directory, so someone who has never visited the site is still findable. Results come
+back as `Principal`, the same type a Person/Group field materializes into, so a search hit can
+be assigned straight to a field value. This is the natural implementation for `@speel/react`'s
 `peopleSearch` prop, replacing the per-app resolver.
-
-The people picker alone misses reordered or partial names. Give `useSharePointIdentity` a
-`graph` source and search also asks Microsoft Graph (Entra ID users): every typed word must
-start a word of the person's name, in any order — "John Smith", "Smith, John", "Smi Jo" — and
-a single word may also start their login or email ("smithj@…"). Picker hits keep their ranking
-first; Graph hits it missed follow, de-duplicated by login, `maxResults` capping the merge.
-`graph` is any function that performs a Graph GET and returns the JSON body, so SPFx's
-`MSGraphClientV3` adapts in one line:
-
-```ts
-const client = await this.context.msGraphClientFactory.getClient("3");
-useSharePointIdentity({
-  spfxContext: this.context,
-  graph: ({ path, query, headers }) =>
-    client.api(path).headers(headers).query(query).get(),
-});
-```
-
-It needs delegated **`User.ReadBasic.All`**: request it in `config/package-solution.json`
-(`"webApiPermissionRequests": [{ "resource": "Microsoft Graph", "scope": "User.ReadBasic.All" }]`)
-and have a tenant admin approve it under API access in the SharePoint admin center. Until
-then the Graph call fails and search quietly falls back to the picker.
 
 **Groups.** `groups.getByName(title)` and `all()` read the `siteGroups` set — the one place a
 group's `Description` and `OwnerTitle` come from. `groupsFor`, `associated` and `create` read
@@ -128,22 +103,24 @@ group is to reference the thing you just made. A duplicate title is an error, no
 no-op; `get()` first if you want to handle that yourself. `create(title, { owner })` sets the
 owner — a user or a group, such as the site's Owners — before returning; `groups.setOwner(group,
 owner)` does it later. An owner that does not resolve fails before anything is created. If
-setting the owner fails after the group exists, `create` rejects with
+the group was created but its owner did not change, `create` rejects with
 `GroupOwnerNotSetException`, whose `group` is the created group: finish with `setOwner`, since
 creating again would hit "name taken".
 
-`groups.associated()` returns the web's own Owners, Members, and Visitors groups in one read.
-Each is nullable — a web can genuinely lack one, and whether that matters is the caller's policy
-rather than this package's business.
+`groups.associated()` returns the groups a site comes with, in one read. The provider package
+names them (SharePoint's are `owners`, `members` and `visitors`), and each is nullable: a site can
+lack one, and whether that matters is the caller's policy rather than this package's business.
 
 **Membership changes.** `groups.addMember(group, user?)` and `groups.removeMember(group, user?)`
-stage a change; `saveChangesAsync()` applies it. Adding takes a login name and removing takes
-an id — SharePoint's own asymmetry, absorbed here rather than pushed onto you.
+stage a change; `saveChangesAsync()` applies it. Adding resolves the person to a login name rather
+than an id, so a search hit who has never visited the site can be added as it is.
 
-**Role definitions.** `roles.getByName('Contribute')`, `getById`, `getByType`, and
-`allByName()` resolve the web's role catalogue, which is what a permission grant needs an id
-from. These are web-scoped and effectively static, so core caches them; `roles.clearCache()`
-drops that cache.
+**Role definitions.** `roles.getByName('Contribute')`, `getById`, `getByKind`, and
+`allByName()` resolve the site's role catalogue, which is what a permission grant needs an id
+from. A role the platform defines has a `Kind`, a stable name that does not change with the
+site's language: `roles.getByKind("administrator")` finds SharePoint's Full Control on a French
+site too. A custom role has none. The catalogue is effectively static, so it is cached;
+`roles.clearCache()` drops it.
 
 **Permissive references.** Anywhere a user or group is named you may pass an entity, an id, or
 a name — and omitting a user means the current one:
@@ -151,20 +128,49 @@ a name — and omitting a user means the current one:
 ```ts
 await identity.groups.isMember("Auditors"); // me
 await identity.groups.isMember("Auditors", 42); // by id
-await identity.groups.isMember("Auditors", "i:0#.f|membership|ada@x.com");
+await identity.groups.isMember("Auditors", login); // by login name
 await identity.groups.isMember("Auditors", someUser); // SiteUser or Principal
 ```
 
-**Provider records into principal types.** `toSiteUser`, `toSiteGroup`, and `toPrincipal` type
-a record that reached this package through its provider seam rather than through a `DbSet` —
-group membership, role assignments, the current user, an ensured user. Records arrive in model
-spelling (`ID` is accepted for `Id`, since list-item reads spell it so) and values are copied as
-the provider typed them; `toSiteGroup` also supplies the `PrincipalType` that `web/siteGroups`
-never returns, so a group from here agrees with the same group read through `ctx.siteGroups`.
+**What a save reports.** `saveChangesAsync` hands every staged operation to the provider in order,
+and the provider decides how many fit in a request. When everything landed it returns `applied`;
+otherwise it throws `IdentitySaveException` with `applied`, the count known to have landed, and
+`failures`, each carrying its `operation`, `error` and `outcome`:
+
+| `outcome` | What happened                                                    | Retry?                                    |
+| --------- | ---------------------------------------------------------------- | ----------------------------------------- |
+| `failed`  | The platform refused it, or a reference did not resolve          | Fix the cause first; it did not apply     |
+| `unknown` | The request carrying it was lost, so it **may have applied**     | Read the current state first, then decide |
+| `notSent` | An earlier request was lost, so the provider stopped before this | Yes, after settling what came before it   |
+
+Nothing is re-staged after any of these: repeating an operation that may have applied is your
+decision. Keep the order when you do. A `notSent` grant behind an `unknown` break would land on the
+parent if the break never happened. `saveChangesAsync({ signal })` can be aborted between requests;
+that is a cancellation rather than an outcome, so it re-stages whatever did not land and throws
+`SaveAbortedException`, unless a request was also lost, which wins.
+
+**Provider records into principal types.** `toSiteUser`, `toSiteGroup`, and `toPrincipal` type a
+record that came from an identity provider rather than a `DbSet`. Records arrive in model spelling
+— the key is `Id`, exactly — and values are copied as given, `PrincipalType` included.
+
+**Writing a provider.** Implement `IIdentityProvider`, whose comments are the contract, and:
+
+- Add your names by augmenting `PermissionNames`, `RoleKindNames` and `AssociatedGroupNames` in
+  `@speel/identity`. All three are interfaces used for their keys.
+- Decode your own permission encoding: `getEffectivePermissionsAsync` returns names, and
+  `getSecurableAsync` returns `{ RoleAssignments, HasUniqueRoleAssignments }`.
+- Size your own requests in `executeBatchAsync`. Apply operations in order, stop after a lost
+  request, and answer every operation: one with no result is reported as `unknown`.
+- Set `callerRoleOnBreak` if breaking inheritance leaves the caller holding a role.
+- Serve the `roleAssignments` provider source from your storage provider, for
+  `.expand((x) => x.RoleAssignments)`: put that same securable shape in the record under
+  `RoleAssignments`.
 
 **Testing.** `@speel/identity/testing` ships `FakeIdentityProvider`: seed users, groups, and
-membership, then assert against its `calls` log — which is how a test proves staged work
-reached the wire, and, before a save, that it did not.
+membership, then assert against its `calls` log — which is how a test proves staged work reached
+the provider, and, before a save, that it did not. `seedAssociatedGroups` takes every name your
+provider package declares (`null` for a group the site lacks), and reading them unseeded rejects.
+`chunkSize`, `loseChunk` and `onChunk` split a save into requests, lose one, or abort during one.
 
 ## Boundaries & gotchas
 
@@ -176,14 +182,10 @@ something and hasn't. `identity.hasChanges` tells you whether anything is staged
 synchronous and lets you reference something created earlier in the same batch — but it means a
 typo in a group title surfaces at the save, not at the call that made it.
 
-**The save is not atomic, and it clears the queue either way.** SharePoint has no transaction
-spanning securables, so a failure part-way leaves earlier operations applied.
-`saveChangesAsync` applies the staged work in batches — membership changes keep their relative
-order — and throws `IdentitySaveException` carrying `applied` and `failures`. The queue is
-emptied regardless, so a blind retry cannot re-run what already landed; to retry the failures,
-re-stage them from `IdentitySaveException.failures`. The one exception is a cooperative abort
-(`saveChangesAsync({ signal })`), which re-stages whatever had not landed and throws
-`SaveAbortedException` — a cancellation, not an outcome.
+**The save is not atomic, and it clears the queue either way.** No transaction spans resources, so
+a failure part-way leaves earlier operations applied. The queue is emptied regardless, so a blind
+retry cannot re-run what already landed; re-stage from `IdentitySaveException.failures`, guided by
+each `outcome`. Only an abort puts work back on the queue.
 
 **Membership changes need permissions you may not hold.** They fail at save with an error per
 operation, which is inherent to a deferred unit of work — there is nothing to check at staging
@@ -196,16 +198,14 @@ an `instanceof` check tells them apart — but nothing stops the wrong one being
 the first place.
 
 **An absent id is not an error.** A record carrying no id materializes into a principal with
-`Id` undefined, deliberately: the people picker answers with someone who has never visited the
+`Id` undefined, deliberately: a directory search answers with someone who has never visited the
 site, and such a hit has no site-user id until `users.ensure(loginName)` provisions one. That is
 why `users.search()` results can be id-less, and why an id is worth checking before you use one
 as a key.
 
-**`siteUsers` is `web/siteusers` as served, not "people".** `ctx.siteUsers` / `users.all()`
-returns people (`PrincipalType` 1) **and** claims security groups such as "Everyone except
-external users" (`PrincipalType` 4), every row typed `SiteUser`; it never contains SharePoint
-groups (8). Filter when you mean people — `.where((u) => u.PrincipalType.eq(1))`. (Core's old
-`SiteUserSet` used to drop the 4s; the plain set does not.)
+**`siteUsers` is what the storage provider serves, not "people".** It may include directory
+security groups (`PrincipalType` 4) beside people (1), every row typed `SiteUser`. Filter when you
+mean people — `.where((u) => u.PrincipalType.eq(1))`.
 
 **Two seams, one domain.** The principal sets read through the `DbContext`'s storage provider —
 `IStorageProvider`'s provider sources, the same reads a person navigation's `.include()`

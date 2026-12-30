@@ -153,17 +153,16 @@ Extending `IdentityDbContext` (instead of plain `DbContext`) is the opt-in. With
 - `identity.users` (`me`, `ensure`, `getByLoginName`, `getByEmail`, `search`) and
   `identity.groups` (`getByName`, `members`, `isMember`, …) answer the questions, and
   `ensure` — the one operation that creates a principal — is theirs;
-- entities gain typed `RoleAssignments` / `HasUniqueRoleAssignments` /
-  `EffectiveBasePermissions` members (identity's module augmentation), and
-  `.expand((x) => x.RoleAssignments)` loads the whole securable snapshot in one clause;
+- entities gain typed `RoleAssignments` / `HasUniqueRoleAssignments` members (identity's
+  module augmentation), and `.expand((x) => x.RoleAssignments)` loads both in one clause;
 - permission **writes** stage on `identity.permissions.for(...)` and flush through
   `identity.saveChangesAsync()`; role definitions resolve through `identity.roles`.
 
 See [identity](../../speel-identity/docs/identity.md) and
 [permissions](../../speel-identity/docs/permissions.md). Under the hood identity plugs into
 core's generic _special expand_ seam (`ModelBuilder.addSpecialExpand`) — a model-registered
-expandable that owns its wire clause and materialization; core knows nothing
-permission-specific.
+expandable that names the provider source it reads and owns its materialization; core
+knows nothing permission-specific.
 
 ## Boundaries & gotchas
 
@@ -176,7 +175,7 @@ permission-specific.
   `$expand` answers `Id`, `Title`, `LoginName` and `Email` and nothing else, so after
   `.expand(e => e.Owner)` the nav's `PrincipalType` is `undefined`. Paths that do populate
   it: `.include(e => e.Owner)` (one extra request), a query on the target's set, and
-  identity's securable snapshot (`RoleAssignments/Member` carries SharePoint's own value).
+  identity's securable snapshot (each assignment's `member` carries SharePoint's own value).
 
 - **The User Information List cannot tell a security group from a SharePoint group.** A
   nav targeting `Principal` resolves against that list, which has no `PrincipalType`
