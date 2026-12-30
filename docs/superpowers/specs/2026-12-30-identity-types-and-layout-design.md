@@ -47,7 +47,8 @@ each other (the three promise memos); changes to other packages.
 - **`toRoleDefinition`** has one copy.
 - **`ResourcePermissions.assignments()`** goes through `materializeSPRoleAssignments` and
   `asRoleAssignments` instead of its own mapping. It then also reads bindings wrapped in
-  `{ results: [...] }`, as `securable()` does: the one runtime difference in this work.
+  `{ results: [...] }`, as `securable()` does: the one runtime difference for a provider that
+  returns an array, as `IIdentityProvider` requires.
 - **The `SpeelEntity` augmentation** extends `ISecurable`.
 - **`RoleAssignment`** moves from `PermissionManager.ts` to `permissionTypes.ts`: four modules
   share it.
@@ -79,6 +80,7 @@ the folders.
 
 ## Compatibility
 
-Breaking at the type level only: `RoleUpdate` is gone, and code that builds a grant or revoke
-`PlannedOperation` without a principal or role stops compiling. Code that reads plans compiles
-unchanged. Deep imports were never possible (`exports` lists `.` and `./testing`).
+Breaking at the type level only: `RoleUpdate` is gone; code that builds a grant or revoke
+`PlannedOperation` without a principal or role stops compiling; and so does code that reads
+`principal` or `role` before checking `kind`. Readers that handle `break` and `reset` first
+compile unchanged. Deep imports were never possible (`exports` lists `.` and `./testing`).

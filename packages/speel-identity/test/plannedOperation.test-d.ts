@@ -22,4 +22,10 @@ function describe(op: PlannedOperation): string {
   return `${title ?? ""} ${role}`;
 }
 
-export { grant, bare, broken, describe };
+// Reading a field without checking the kind first is an error, not `undefined`.
+function unnarrowed(op: PlannedOperation): unknown {
+  // @ts-expect-error — `role` exists only on a grant or a revoke.
+  return op.role;
+}
+
+export { grant, bare, broken, describe, unnarrowed };
