@@ -385,6 +385,13 @@ export class SharePointIdentityProvider implements IIdentityProvider {
           op.roleDefinitionId,
         );
         return;
+      default: {
+        // Falling through would resolve, and be reported as a success.
+        const unsupported: never = op;
+        throw new Error(
+          `Cannot send this operation: ${JSON.stringify(unsupported)}`,
+        );
+      }
     }
   }
 

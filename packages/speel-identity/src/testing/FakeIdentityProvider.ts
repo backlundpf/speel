@@ -58,6 +58,8 @@ export class FakeIdentityProvider implements IIdentityProvider {
    * that call.
    */
   loseChunk?: number;
+  /** Called with each chunk's 0-based index as it is sent; aborting here still completes it. */
+  onChunk?: (chunk: number) => void;
   /** Unset, as for a platform whose break adds nothing; set it to test the cleanup. */
   callerRoleOnBreak?: RoleKind;
 
@@ -204,6 +206,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
       }
       const chunk = ops.slice(results.length, results.length + this.chunkSize);
       this.batches.push(chunk.length);
+      this.onChunk?.(sent);
       lost = sent === loseChunk;
       for (const op of chunk) {
         results.push(lost ? lostResult(op) : this.#apply(op));

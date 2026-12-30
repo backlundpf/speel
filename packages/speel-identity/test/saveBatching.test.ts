@@ -22,11 +22,8 @@ function ready(): Harness {
 /** Aborts while the fake is sending its `chunk`-th request (0-based), which still completes. */
 function abortDuringChunk(h: Harness, chunk: number): AbortSignal {
   const controller = new AbortController();
-  const { batches } = h.ids;
-  const push = batches.push.bind(batches);
-  batches.push = (...sizes) => {
-    if (batches.length === chunk) controller.abort();
-    return push(...sizes);
+  h.ids.onChunk = (sent) => {
+    if (sent === chunk) controller.abort();
   };
   return controller.signal;
 }

@@ -535,6 +535,45 @@ describe("applySecurables when operations do not land", () => {
     );
   });
 
+  it("tells a refusal and a lost request apart in one result", async () => {
+    const { sp, ctx, ids, identity } = build();
+    ids.chunkSize = 1;
+    ids.loseChunk = 2;
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const execute = ids.executeBatchAsync.bind(ids);
+    vi.spyOn(ids, "executeBatchAsync").mockImplementationOnce(
+      async (ops, opts) =>
+        (await execute(ops, opts)).map((result, i) =>
+          i === 1
+            ? {
+                kind: "failure",
+                clientToken: result.clientToken,
+                status: 403,
+                body: "Denied",
+              }
+            : result,
+        ),
+    );
+
+    const result = await applySecurable(identity, entity, [
+      { kind: "break" },
+      { kind: "grant", principal: ada, role: "Contribute" },
+      { kind: "grant", principal: ada, role: "Read" },
+      { kind: "grant", principal: auditors, role: "Read" },
+    ]);
+    if (result.ok) throw new Error("expected a failure");
+    expect(ids.batches).toEqual([1, 1, 1]);
+    expect(result.applied).toBe(1);
+    expect(result.failures.map((f) => f.outcome)).toEqual([
+      "failed",
+      "unknown",
+      "notSent",
+    ]);
+    expect(result.message).toBe(
+      "1 of 4 operations applied, 1 failed. You may not have permission to change permissions on this resource. The connection failed: 1 may or may not have been applied, and 1 was not sent.",
+    );
+  });
+
   it("reports a loss in the save that revokes the caller's automatic role", async () => {
     const { sp, ctx, ids, identity } = build();
     ids.callerRoleOnBreak = "administrator";
