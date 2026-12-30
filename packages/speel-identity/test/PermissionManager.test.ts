@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { InvalidOperationException } from "@speel/core";
+import { diffSecurable } from "../src/Permissions/reconcile.js";
 import { build, seedGroup, seedUser, type Harness } from "./harness.js";
 import { UserSetting } from "../src/Settings/UserSetting.js";
 import { root } from "../src/Permissions/resources.js";
@@ -156,6 +157,21 @@ describe("PermissionManager", () => {
       /did not return the role assignments/,
     );
     expect((await contracts.securable()).RoleAssignments).toBeUndefined();
+  });
+
+  it("does not claim a resource inherits when the provider did not say", async () => {
+    const h = ready();
+    h.ids.getSecurableAsync = () => Promise.resolve({ RoleAssignments: [] });
+    const contracts = h.identity.permissions.for(source("Contracts"));
+
+    const read = await contracts.securable();
+    expect(read).toStrictEqual({ RoleAssignments: [] });
+    const inherit = { inherits: true, assignments: [] };
+    expect(() => diffSecurable(read, inherit, { ignoreRoles: [] })).toThrow(
+      InvalidOperationException,
+    );
+    // Who holds what was answered in full.
+    expect(await contracts.assignments()).toEqual([]);
   });
 
   it("refuses an unsaved entity as a resource", async () => {

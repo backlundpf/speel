@@ -89,7 +89,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
       Object.entries(groups as Record<string, Rec | null>).map(
         ([name, rec]) => [name, rec && asGroup(rec)],
       ),
-    );
+    ) as AssociatedGroupRecords;
   }
 
   seedUser(rec: Rec): void {

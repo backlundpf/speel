@@ -7,12 +7,14 @@ type Rec = Record<string, unknown>;
 
 /**
  * Roles SharePoint manages itself. Granting anyone rights to a child securable gives them
- * `Limited Access` on every ancestor, so a comparison that counted these would put nearly every
- * resource in drift, and a plan that revoked one could cut off access below. Pass them to
- * `diffSecurable` and `planOperations` as `ignoreRoles`.
+ * `Limited Access` on the ancestors, or its variant `Web-Only Limited Access` on the web, so a
+ * comparison that counted these would put nearly every resource in drift, and a plan that
+ * revoked one could cut off access below. Pass them to `diffSecurable` and `planOperations` as
+ * `ignoreRoles`.
  */
 export const SYSTEM_ROLES: readonly string[] = [
   "Limited Access",
+  "Web-Only Limited Access",
   "System.LimitedView",
   "System.LimitedEdit",
 ];
@@ -51,23 +53,28 @@ function toMember(raw: unknown): Principal {
   });
 }
 
-const toRoleAssignment = (row: Rec): RoleAssignment => ({
-  member: toMember(row.Member),
-  roles: (rowsOf(row.RoleDefinitionBindings) ?? [])
-    .map((binding) => binding.Name)
-    .filter((name): name is string => typeof name === "string"),
-});
+/** One holder and their role names; undefined unless every name was read. */
+function toRoleAssignment(row: Rec): RoleAssignment | undefined {
+  const roles = rowsOf(row.RoleDefinitionBindings)?.map((b) => b.Name);
+  return roles?.every((name) => typeof name === "string")
+    ? { member: toMember(row.Member), roles }
+    : undefined;
+}
 
 /**
  * The permission state in a record read with `RoleAssignments/Member` and
  * `RoleAssignments/RoleDefinitionBindings` expanded and `HasUniqueRoleAssignments` selected.
- * Assignments that were not expanded stay undefined, which the diff refuses: reading them as
- * "nobody holds anything" would plan on a state that was never read.
+ * Whatever the record does not fully answer stays undefined, which the diff refuses: a holder
+ * read without their roles would look like one who holds nothing, and a missing flag like a
+ * resource that inherits.
  */
 export function toSecurable(record: Record<string, unknown>): ISecurable {
-  const rows = rowsOf(record.RoleAssignments);
+  const assignments = rowsOf(record.RoleAssignments)?.map(toRoleAssignment);
+  const unique = record.HasUniqueRoleAssignments;
   return {
-    ...(rows ? { RoleAssignments: rows.map(toRoleAssignment) } : {}),
-    HasUniqueRoleAssignments: record.HasUniqueRoleAssignments === true,
+    ...(assignments?.every((a) => a !== undefined) && {
+      RoleAssignments: assignments,
+    }),
+    ...(typeof unique === "boolean" && { HasUniqueRoleAssignments: unique }),
   };
 }

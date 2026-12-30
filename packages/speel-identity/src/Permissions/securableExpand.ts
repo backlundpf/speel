@@ -35,9 +35,9 @@ export function securableExpand(): SpecialExpand {
 
 /**
  * A provider's answer, with every `member` a `Principal`. No answer at all is a securable that
- * inherits and holds nothing. An answer without `RoleAssignments` keeps them `undefined`, which
- * means not loaded: the diff refuses that, where an empty list would read as "nobody holds
- * anything".
+ * inherits and holds nothing. A member the answer lacks stays `undefined`, which means not
+ * loaded: the diff refuses that, where a default would read as "nobody holds anything" or
+ * "inherits".
  */
 export function loadedSecurable(answer: ISecurable | undefined): ISecurable {
   if (answer === undefined) {
@@ -52,6 +52,6 @@ export function loadedSecurable(answer: ISecurable | undefined): ISecurable {
         roles: [...a.roles],
       })),
     }),
-    HasUniqueRoleAssignments: unique === true,
+    ...(typeof unique === "boolean" && { HasUniqueRoleAssignments: unique }),
   };
 }

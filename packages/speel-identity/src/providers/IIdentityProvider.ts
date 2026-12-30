@@ -28,7 +28,12 @@ export type IdentityBatchOperation =
   | {
       readonly kind: "breakInheritance";
       readonly resource: ResolvedResource;
+      /** Start from a copy of the parent's assignments; when false, start from none. */
       readonly copyExisting: boolean;
+      /**
+       * Also make everything below inherit from this resource again, discarding the unique
+       * assignments there; when false, they are kept.
+       */
       readonly resetDescendants: boolean;
       readonly clientToken: string;
     }
@@ -76,9 +81,12 @@ export type IdentityBatchResult =
  */
 export interface AssociatedGroupNames {}
 
-/** Raw records for the associated groups; a key is absent or null when the site has none. */
+/**
+ * Raw records for the associated groups. Every name is present, `null` for a group the site
+ * lacks, because `groups.associated()` promises its caller the same.
+ */
 export type AssociatedGroupRecords = {
-  [K in keyof AssociatedGroupNames]?: Record<string, unknown> | null;
+  [K in keyof AssociatedGroupNames]: Record<string, unknown> | null;
 };
 
 /**
@@ -142,12 +150,19 @@ export interface IIdentityProvider {
   /**
    * The site's role definitions ("Read", "Contribute", …). Effectively static;
    * `RoleDefinitionSet` caches the full catalogue on first read.
+   *
+   * A role record, here and from every write below, carries `Id` and `Name`, `Description` when
+   * there is one, and `Kind`: your `RoleKindNames` name for a role the platform defines, left
+   * out on a custom one. Do not leave it out on a built-in. `Kind` is all that stops
+   * `roles.update` and `roles.delete` from changing the platform's own roles, and what
+   * `roles.getByKind` finds them by.
    */
   getRoleDefinitionsAsync(): Promise<Record<string, unknown>[]>;
 
   /**
-   * Provision a permission level. Immediate rather than staged, like `createGroupAsync`:
-   * the caller needs the new id, and a staged operation has nothing to hand back.
+   * Provision a permission level and return its role record. Immediate rather than staged,
+   * like `createGroupAsync`: the caller needs the new id, and a staged operation has nothing
+   * to hand back.
    *
    * Permissions cross this seam as names. How the platform encodes them is the
    * implementation's business.
@@ -156,13 +171,16 @@ export interface IIdentityProvider {
     spec: RoleDefinitionSpec,
   ): Promise<Record<string, unknown>>;
 
-  /** Create a level carrying `sourceId`'s permissions, adjusted by `add`/`remove`. */
+  /**
+   * Create a level carrying `sourceId`'s permissions, adjusted by `add`/`remove`, and return its
+   * role record. The copy is a custom role, so it has no `Kind` even when the source does.
+   */
   cloneRoleDefinitionAsync(
     sourceId: number,
     spec: RoleDefinitionCloneSpec,
   ): Promise<Record<string, unknown>>;
 
-  /** Change a level; returns it as it stands afterwards. */
+  /** Change a level; returns its role record as it stands afterwards. */
   updateRoleDefinitionAsync(
     id: number,
     changes: RoleDefinitionChanges,

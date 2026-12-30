@@ -472,7 +472,7 @@ describe("applySecurables", () => {
 });
 
 describe("applySecurables when operations do not land", () => {
-  it("reports a lost request as a connection failure, not a missing permission", async () => {
+  it("reports a lost request as uncertain, not a missing permission", async () => {
     const { sp, ctx, ids, identity } = build();
     ids.callerRoleOnBreak = "administrator";
     ids.chunkSize = 2;
@@ -505,14 +505,14 @@ describe("applySecurables when operations do not land", () => {
       "unknown",
     ]);
     expect(lost!.message).toBe(
-      "0 of 2 operations applied. The connection failed: 2 may or may not have been applied.",
+      "0 of 2 operations applied. The save did not complete: 2 may or may not have been applied.",
     );
     expect(unsent!.failures.map((f) => f.outcome)).toEqual([
       "notSent",
       "notSent",
     ]);
     expect(unsent!.message).toBe(
-      "0 of 2 operations applied. The connection failed: 2 were not sent.",
+      "0 of 2 operations applied. The save did not complete: 2 were not sent.",
     );
     expect(identity.hasChanges).toBe(false);
   });
@@ -531,7 +531,25 @@ describe("applySecurables when operations do not land", () => {
     expect(result.applied).toBe(1);
     expect(result.failures[0]!.outcome).toBe("unknown");
     expect(result.message).toBe(
-      "1 of 3 operations applied. The connection failed: 1 may or may not have been applied, and 1 was not sent.",
+      "1 of 3 operations applied. The save did not complete: 1 may or may not have been applied, and 1 was not sent.",
+    );
+  });
+
+  it("claims no lost connection when the provider returned no result", async () => {
+    const { sp, ctx, ids, identity } = build();
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const execute = ids.executeBatchAsync.bind(ids);
+    vi.spyOn(ids, "executeBatchAsync").mockImplementationOnce(
+      async (ops, opts) => (await execute(ops, opts)).slice(0, 1),
+    );
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute, options),
+    );
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.message).toBe(
+      "1 of 2 operations applied. The save did not complete: 1 may or may not have been applied.",
     );
   });
 
@@ -570,7 +588,7 @@ describe("applySecurables when operations do not land", () => {
       "notSent",
     ]);
     expect(result.message).toBe(
-      "1 of 4 operations applied, 1 failed. You may not have permission to change permissions on this resource. The connection failed: 1 may or may not have been applied, and 1 was not sent.",
+      "1 of 4 operations applied, 1 failed. You may not have permission to change permissions on this resource. The save did not complete: 1 may or may not have been applied, and 1 was not sent.",
     );
   });
 

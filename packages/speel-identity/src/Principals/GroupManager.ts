@@ -83,7 +83,7 @@ export class GroupManager {
     const found = Object.entries(
       (await this.provider.getAssociatedGroupsAsync()) as Record<
         string,
-        Record<string, unknown> | null | undefined
+        Record<string, unknown> | null
       >,
     );
     const groups = await this.fromSiteGroups(

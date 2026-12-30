@@ -79,21 +79,28 @@ const nameOf = (p: Principal): string => p.Title ?? `#${p.Id}`;
  *
  * `ISecurable`'s members are optional, so an entity read WITHOUT the securable expand would
  * otherwise diff as "inherits, holds nothing" — the worst silent default a diff engine could
- * have. A read that loaded the snapshot leaves a list, empty or not, so `undefined` reliably
- * means it was never loaded. `held` is a copy: a report hands it to the caller.
+ * have. A read that loaded the snapshot leaves a list, empty or not, and a flag, so `undefined`
+ * reliably means that part was never loaded. `held` is a copy: a report hands it to the caller.
  */
 function heldState(actual: ISecurable): {
   unique: boolean;
   held: RoleAssignment[];
 } {
-  if (actual.RoleAssignments === undefined) {
+  const { RoleAssignments: assignments, HasUniqueRoleAssignments: unique } =
+    actual;
+  if (assignments === undefined || unique === undefined) {
+    const missing =
+      assignments === undefined
+        ? "RoleAssignments"
+        : "HasUniqueRoleAssignments";
     throw new InvalidOperationException(
-      "This securable's snapshot is not loaded — read it with .expand((x) => x.RoleAssignments) first.",
+      `This securable's snapshot is not fully loaded: ${missing} is missing. ` +
+        "Read it with .expand((x) => x.RoleAssignments) or permissions.for(x).securable() first.",
     );
   }
   return {
-    unique: actual.HasUniqueRoleAssignments === true,
-    held: actual.RoleAssignments.map((a) => ({ ...a, roles: [...a.roles] })),
+    unique,
+    held: assignments.map((a) => ({ ...a, roles: [...a.roles] })),
   };
 }
 
@@ -317,8 +324,9 @@ async function saveAttributed(
 }
 
 /**
- * What to tell the person who ran the apply. Only a refusal suggests a missing permission: a
- * lost connection or an unresolved reference says nothing about what they may do.
+ * What to tell the person who ran the apply. Only a refusal suggests a missing permission: an
+ * uncertain result or an unresolved reference says nothing about what they may do. Nor does it
+ * name a cause for the uncertain ones, since a provider that returned no result is one too.
  */
 function describeFailures(
   applied: number,
@@ -346,7 +354,7 @@ function describeFailures(
     uncertain.push(`${notSent} ${notSent === 1 ? "was" : "were"} not sent`);
   }
   if (uncertain.length > 0) {
-    message += ` The connection failed: ${uncertain.join(", and ")}.`;
+    message += ` The save did not complete: ${uncertain.join(", and ")}.`;
   }
   return message;
 }

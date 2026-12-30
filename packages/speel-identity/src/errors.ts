@@ -7,7 +7,8 @@ export interface IdentityOperationFailure {
   /**
    * What is safe to retry. `failed` did not apply, and repeating it unchanged will most likely
    * fail again. `unknown` was lost with its request and may have applied. `notSent` never left,
-   * because an earlier request was lost.
+   * because an earlier request was lost; retrying a `notSent` grant after an `unknown` break can
+   * put it on the parent, so read the resource's state first.
    */
   readonly outcome: "failed" | "unknown" | "notSent";
 }

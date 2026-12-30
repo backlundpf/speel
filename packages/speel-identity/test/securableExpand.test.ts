@@ -7,7 +7,7 @@ import {
   type ModelBuilder,
 } from "@speel/core";
 import { IdentityDbContext } from "../src/IdentityDbContext.js";
-import { diffSecurable } from "../src/Permissions/reconcile.js";
+import { diffSecurable, planOperations } from "../src/Permissions/reconcile.js";
 
 const CONTRACTS = { kind: "title", value: "Contracts" } as const;
 
@@ -124,5 +124,28 @@ describe("the securable snapshot expand", () => {
         { ignoreRoles: [] },
       ),
     ).toThrow(InvalidOperationException);
+  });
+
+  it("keeps a unique flag the provider answered without as not loaded, so the diff refuses it", async () => {
+    const { ctx, provider } = build();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", PAYLOAD);
+    await ctx.contracts.expand((x) => x.RoleAssignments).toArrayAsync();
+    provider.seedExpandPayload(CONTRACTS, 1, "RoleAssignments", {
+      RoleAssignments: PAYLOAD.RoleAssignments,
+    });
+
+    const [row] = await ctx.contracts
+      .expand((x) => x.RoleAssignments)
+      .toArrayAsync();
+
+    expect(row!.RoleAssignments).toHaveLength(2);
+    expect(row!.HasUniqueRoleAssignments).toBeUndefined();
+    const inherit = { inherits: true, assignments: [] };
+    expect(() => diffSecurable(row!, inherit, { ignoreRoles: [] })).toThrow(
+      InvalidOperationException,
+    );
+    expect(() => planOperations(row!, inherit, { ignoreRoles: [] })).toThrow(
+      InvalidOperationException,
+    );
   });
 });

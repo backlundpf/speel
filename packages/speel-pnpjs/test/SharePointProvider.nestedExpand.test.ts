@@ -7,12 +7,18 @@ import { SharePointProvider } from "../src/SharePointProvider.js";
 import { SharePointIdentityProvider } from "../src/identity/SharePointIdentityProvider.js";
 import {
   initSpeelDbContext,
+  InvalidOperationException,
   SpeelEntity,
   type IExpandClause,
   type IListHandle,
   type ModelBuilder,
 } from "@speel/core";
-import { IdentityDbContext, initSpeelIdentity } from "@speel/identity";
+import {
+  diffSecurable,
+  IdentityDbContext,
+  initSpeelIdentity,
+  planOperations,
+} from "@speel/identity";
 
 const PROJECTS: IListHandle = { kind: "title", value: "Projects" };
 const FIELDS = ["Id", "Title"];
@@ -283,4 +289,47 @@ describe("@speel/identity's expand through SharePointProvider", () => {
       await identity.permissions.for(row!).securable(),
     );
   });
+
+  it.each([
+    [
+      "a holder's roles",
+      () => ({
+        ...rawRow(),
+        RoleAssignments: [{ PrincipalId: 3, Member: { Id: 3 } }],
+      }),
+    ],
+    [
+      "the unique flag",
+      () => {
+        const { HasUniqueRoleAssignments: _, ...row } = rawRow();
+        return row;
+      },
+    ],
+  ])(
+    "refuses to compare a row SharePoint answered without %s",
+    async (_name, answer) => {
+      const { sp, provider } = fakeSp(answer);
+      const ctx = initSpeelDbContext(Ctx, (b) => b.useProvider(provider));
+      const identity = initSpeelIdentity(ctx, (b) =>
+        b.useProvider(new SharePointIdentityProvider(sp as never)),
+      );
+      const row = await ctx.projects
+        .expand((x) => x.RoleAssignments)
+        .firstOrDefaultAsync();
+      const read = await identity.permissions.for(row!).securable();
+
+      const options = { ignoreRoles: [] };
+      for (const actual of [row!, read]) {
+        for (const inherits of [true, false]) {
+          const desired = { inherits, assignments: [] };
+          expect(() => diffSecurable(actual, desired, options)).toThrow(
+            InvalidOperationException,
+          );
+          expect(() => planOperations(actual, desired, options)).toThrow(
+            InvalidOperationException,
+          );
+        }
+      }
+    },
+  );
 });
