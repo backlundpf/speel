@@ -3,6 +3,7 @@ import { expect, test } from "../../fixtures/live.ts";
 import { heldAt, itemAt, listAt, whoIs } from "../../fixtures/permissions.ts";
 import type { Rest } from "../../fixtures/rest.ts";
 import { interceptBatches } from "../../helpers/batches.ts";
+import { finding } from "../../helpers/finding.ts";
 
 // PnPjs sends a request up to three times when its answer does not arrive. A lost request is
 // therefore one of which every send is lost, which is what these checks do.
@@ -240,4 +241,53 @@ test("an abort between two batches keeps the rest pending", async ({
     [100, 1],
   ]);
   expect(await uniqueRows(rest, title, ids)).toEqual(ids.slice(0, 50));
+});
+
+test("the other operations end up right when their first answer is lost", async ({
+  live,
+  rest,
+  scratch,
+}) => {
+  const { title } = await scratch.list("bulk", { unique: true });
+  const group = await scratch.group("resent");
+  const { owners, me } = await whoIs(rest);
+  const ids = await addRows(live, title, 2);
+  await breakAndGrant(live, { title, ids, owners });
+  const batches = await interceptBatches(live, (_, send) =>
+    send === 1 ? "lose the answer" : "pass",
+  );
+
+  const [revoked, reset] = ids as [number, number];
+  const told = await live.evaluate(
+    async ({ title, revoked, reset, me, groupId }) => {
+      const { itemIn } = speelLive.pnpjs;
+      const { identity } = speelLive.connect(title);
+      const save = () => speelLive.outcome(identity.saveChangesAsync());
+      identity.permissions
+        .for(itemIn(title, revoked))
+        .revoke(me, "Full Control");
+      const revoke = await save();
+      identity.permissions.for(itemIn(title, reset)).resetInheritance();
+      const resetInheritance = await save();
+      identity.groups.addMember(groupId);
+      const addMember = await save();
+      const joined = await identity.groups.isMember(groupId);
+      identity.groups.removeMember(groupId);
+      const removeMember = await save();
+      return { revoke, resetInheritance, addMember, removeMember, joined };
+    },
+    { title, revoked, reset, me, groupId: group.id },
+  );
+
+  finding("what the app is told when a first answer is lost", told);
+  expect(batches.map((b) => b.sends)).toEqual([2, 2, 2, 2]);
+  expect((await heldAt(rest, itemAt(title, revoked))).roles).toEqual({
+    [owners]: ["Full Control"],
+  });
+  expect((await heldAt(rest, itemAt(title, reset))).unique).toBe(false);
+  expect(told.joined).toBe(true);
+  const members = await rest.get<{ value: unknown[] }>(
+    `web/sitegroups/getById(${group.id})/users?$select=Id`,
+  );
+  expect(members.value).toEqual([]);
 });

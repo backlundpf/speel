@@ -100,6 +100,13 @@ const openTasks = await ctx.tasks
   b.useSharePoint({ spInstance: myConfiguredSpfi });
   ```
 
+- **A save can be sent twice.** When SharePoint's answer is lost on the way back, PnPjs sends the
+  same request again, up to three times in all, and SharePoint applies it again. An update ends up
+  right. An insert can leave a second copy of the row while the save reports success, and a delete
+  that worked can be reported as failed. This needs a connection that drops at the wrong moment, so
+  an ordinary app need do nothing. One that cannot tolerate a repeat should read back after saving
+  and look for it.
+
 - **`@pnp/*` peers must be hoisted.** SPFx bundles `@pnp/sp` as a shared
   singleton; ensure `@pnp/sp`, `@pnp/queryable`, and `@pnp/logging` resolve to
   the same instance across your project.
