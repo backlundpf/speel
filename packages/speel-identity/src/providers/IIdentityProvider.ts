@@ -5,6 +5,7 @@ import type {
   RoleDefinitionChanges,
   RoleDefinitionCloneSpec,
   RoleDefinitionSpec,
+  RoleKind,
 } from "../Roles/roleDefinitions.js";
 
 /**
@@ -40,7 +41,7 @@ export type IdentityBatchOperation =
       readonly kind: "breakInheritance";
       readonly resource: ResolvedResource;
       readonly copyExisting: boolean;
-      readonly clearSubscopes: boolean;
+      readonly resetDescendants: boolean;
       readonly clientToken: string;
     }
   | {
@@ -85,6 +86,13 @@ export type AssociatedGroupRecords = {
 };
 
 export interface IIdentityProvider {
+  /**
+   * The role the platform leaves the current user holding when inheritance is broken without
+   * a copy. `applySecurables` revokes it unless the plan grants it. Leave unset when a break
+   * adds nothing.
+   */
+  readonly callerRoleOnBreak?: RoleKind;
+
   getCurrentUserAsync(): Promise<Record<string, unknown>>;
 
   /**

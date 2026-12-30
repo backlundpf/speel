@@ -75,6 +75,12 @@ function build() {
   return { provider: new SharePointIdentityProvider(sp as never), calls };
 }
 
+describe("SharePointIdentityProvider.callerRoleOnBreak", () => {
+  it("says SharePoint leaves the caller an administrator after a break", () => {
+    expect(build().provider.callerRoleOnBreak).toBe("administrator");
+  });
+});
+
 describe("SharePointIdentityProvider permissions", () => {
   it("addresses the web, a list, and an item as securables", async () => {
     const { provider, calls } = build();

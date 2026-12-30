@@ -5,14 +5,18 @@ import type { IIdentityProvider } from "../providers/IIdentityProvider.js";
 import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
 import type { IdentityChangeQueue } from "../Save/IdentityChangeQueue.js";
 import type { PrincipalRef, RoleRef } from "../refs.js";
+import type { RoleKind } from "../Roles/roleDefinitions.js";
 import type { ResourceResolver } from "./ResourceResolver.js";
 import type { ResourceRef } from "./resources.js";
 
 export interface BreakInheritanceOptions {
   /** Keep the assignments inherited from the parent as a starting point. Default true. */
   copyExisting?: boolean;
-  /** Also break inheritance on everything below this. Default false. */
-  clearSubscopes?: boolean;
+  /**
+   * Also make everything below this inherit from it again, discarding the unique assignments
+   * there. When false, whatever already has unique assignments keeps them. Default false.
+   */
+  resetDescendants?: boolean;
 }
 
 /**
@@ -39,7 +43,7 @@ export class ResourcePermissions {
       op: "breakInheritance",
       resource: this.resource,
       copyExisting: opts.copyExisting ?? true,
-      clearSubscopes: opts.clearSubscopes ?? false,
+      resetDescendants: opts.resetDescendants ?? false,
     });
     return this;
   }
@@ -98,6 +102,11 @@ export class PermissionManager {
     private readonly resolver: ResourceResolver,
     private readonly queue: IdentityChangeQueue,
   ) {}
+
+  /** @internal What `applySecurables` revokes after a break; the provider states it. */
+  get callerRoleOnBreak(): RoleKind | undefined {
+    return this.provider.callerRoleOnBreak;
+  }
 
   /**
    * Accepts a descriptor, an entity type for its source, or an entity for its row. The source

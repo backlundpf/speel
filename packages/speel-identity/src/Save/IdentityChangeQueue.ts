@@ -25,7 +25,7 @@ export type IdentityOperation =
       readonly op: "breakInheritance";
       readonly resource: ResourceRef;
       readonly copyExisting: boolean;
-      readonly clearSubscopes: boolean;
+      readonly resetDescendants: boolean;
     }
   | { readonly op: "resetInheritance"; readonly resource: ResourceRef }
   | {

@@ -45,7 +45,7 @@ describe("FakeIdentityProvider permissions", () => {
         kind: "breakInheritance",
         resource: CONTRACTS,
         copyExisting: true,
-        clearSubscopes: false,
+        resetDescendants: false,
         clientToken: "t1",
       },
       {

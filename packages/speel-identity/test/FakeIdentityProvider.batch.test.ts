@@ -15,7 +15,7 @@ describe("FakeIdentityProvider.executeBatchAsync", () => {
         kind: "breakInheritance",
         resource: CONTRACTS,
         copyExisting: true,
-        clearSubscopes: false,
+        resetDescendants: false,
         clientToken: "t1",
       },
       {

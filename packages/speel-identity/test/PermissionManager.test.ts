@@ -99,7 +99,7 @@ describe("PermissionManager", () => {
     const h = ready();
     h.identity.permissions
       .for(root())
-      .breakInheritance({ copyExisting: false, clearSubscopes: true });
+      .breakInheritance({ copyExisting: false, resetDescendants: true });
     await h.identity.saveChangesAsync();
     expect(h.ids.calls).toEqual(["breakInheritance:root:false:true"]);
   });

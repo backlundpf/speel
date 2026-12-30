@@ -27,6 +27,7 @@ import type {
   RoleDefinitionSpec,
   RoleDefinitionCloneSpec,
   RoleDefinitionChanges,
+  RoleKind,
 } from "@speel/identity";
 import { kindsIn, maskFor, withKinds } from "./permissionMask.js";
 import { toRoleRecord } from "./roleKind.js";
@@ -101,6 +102,8 @@ const loginKey = (rec: Rec): string | undefined =>
   typeof rec.LoginName === "string" ? rec.LoginName.toLowerCase() : undefined;
 
 export class SharePointIdentityProvider implements IIdentityProvider {
+  /** SharePoint gives the caller Full Control on a no-copy break so nobody is locked out midway. */
+  readonly callerRoleOnBreak: RoleKind = "administrator";
   readonly #graph: GraphGet | undefined;
 
   constructor(
@@ -329,7 +332,7 @@ export class SharePointIdentityProvider implements IIdentityProvider {
             .catch((err: unknown) => this.#toFailure(op.clientToken, err));
         case "breakInheritance":
           return this.#securable(sp2, op.resource)
-            .breakRoleInheritance(op.copyExisting, op.clearSubscopes)
+            .breakRoleInheritance(op.copyExisting, op.resetDescendants)
             .then(() => ok(op.clientToken))
             .catch((err: unknown) => this.#toFailure(op.clientToken, err));
         case "resetInheritance":

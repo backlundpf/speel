@@ -340,7 +340,7 @@ export class SpeelIdentity {
           kind: "breakInheritance",
           resource: this.#resources.resolve(op.resource),
           copyExisting: op.copyExisting,
-          clearSubscopes: op.clearSubscopes,
+          resetDescendants: op.resetDescendants,
           clientToken,
         };
       case "resetInheritance":

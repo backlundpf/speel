@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   initSpeelDbContext,
   InvalidOperationException,
@@ -75,6 +75,11 @@ class SharePointLikeFake extends FakeIdentityProvider {
   readonly held = new Map<string, Map<number, Set<number>>>();
   /** Grants to these principals fail regardless, to model a part-applied securable. */
   readonly failGrantsTo = new Set<number>();
+
+  constructor() {
+    super();
+    this.callerRoleOnBreak = "administrator";
+  }
 
   override executeBatchAsync(
     ops: readonly IdentityBatchOperation[],
@@ -380,6 +385,7 @@ describe("applySecurables", () => {
     const first = await seededContract(sp, ctx, { assignments: [] });
     const third = await seededContract(sp, ctx, { assignments: [] });
     const unsaved = new Contract(); // no Id → its operations fail resolution
+    ids.callerRoleOnBreak = "administrator";
 
     const results = await applySecurables(identity, [
       {
@@ -443,7 +449,25 @@ describe("applySecurables", () => {
       entity,
       planOperations(entity, wantAdaContribute, options),
     );
-    expect(result).toEqual({ ok: true, applied: 3 });
+    expect(result).toEqual({ ok: true, applied: 2 });
+  });
+
+  it("saves once after a break when the provider names no role the caller is left with", async () => {
+    const { sp, ctx, ids, identity } = build();
+    const entity = await seededContract(sp, ctx, { assignments: [] });
+    const currentUser = vi.spyOn(ids, "getCurrentUserAsync");
+    const byKind = vi.spyOn(identity.roles, "getByKind");
+
+    const result = await applySecurable(
+      identity,
+      entity,
+      planOperations(entity, wantAdaContribute, options),
+    );
+
+    expect(result).toEqual({ ok: true, applied: 2 });
+    expect(ids.batches).toHaveLength(1);
+    expect(currentUser).not.toHaveBeenCalled();
+    expect(byKind).not.toHaveBeenCalled();
   });
 });
 

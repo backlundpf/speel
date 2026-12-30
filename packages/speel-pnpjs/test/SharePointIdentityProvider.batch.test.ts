@@ -73,7 +73,7 @@ describe("SharePointIdentityProvider.executeBatchAsync", () => {
         kind: "breakInheritance",
         resource: CONTRACTS,
         copyExisting: true,
-        clearSubscopes: false,
+        resetDescendants: true,
         clientToken: "t1",
       },
       {
@@ -113,7 +113,7 @@ describe("SharePointIdentityProvider.executeBatchAsync", () => {
       "t6:success",
     ]);
     expect(calls).toEqual([
-      "break:list:Contracts:true:false",
+      "break:list:Contracts:true:true",
       "addRole:list:Contracts:7:1073741827",
       "removeRole:item:Contracts:4:7:1073741827",
       "reset:web",

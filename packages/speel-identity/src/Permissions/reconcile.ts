@@ -3,7 +3,7 @@ import { IdentitySaveException } from "../errors.js";
 
 import type { Principal, SiteUser } from "@speel/core";
 import type { ISecurable, RoleAssignment } from "./permissionTypes.js";
-import type { RoleDefinition, RoleKind } from "../Roles/roleDefinitions.js";
+import type { RoleDefinition } from "../Roles/roleDefinitions.js";
 import type { ResourceRef } from "./resources.js";
 import type { SpeelIdentity } from "../SpeelIdentity.js";
 import type { IdentityOperation } from "../Save/IdentityChangeQueue.js";
@@ -42,7 +42,7 @@ export interface SecurableReport {
 export type PlannedOperation =
   /**
    * "Break inheritance, leaving only what this plan grants": applying it also revokes the
-   * Full Control SharePoint hands the caller on a no-copy break, unless the plan grants the
+   * role the platform leaves the caller with on a no-copy break, unless the plan grants the
    * caller that role (see `applySecurables`).
    */
   | { kind: "break" }
@@ -188,8 +188,8 @@ function operationOrder(
  * An INHERITING securable plans a break plus the whole desired set: what its snapshot shows
  * is the parent's, and it dies with the break (`copyExisting: false`) — revoking any of it
  * would target assignments that no longer exist, and skipping a grant because inheritance
- * already provided the role would lose that access the moment the break lands. The caller's
- * automatic Full Control from the break is not planned here — the plan is pure and does not
+ * already provided the role would lose that access the moment the break lands. Removing any
+ * role the break leaves the caller with is not planned here — the plan is pure and does not
  * know who the caller is — but the `break` op carries it: applying it removes that assignment.
  *
  * An already-UNIQUE securable reconciles by set difference: revokes before grants, and a
@@ -250,36 +250,41 @@ export function planOperations(
   return [...revokes.sort(operationOrder), ...grants.sort(operationOrder)];
 }
 
-/** Who SharePoint hands Full Control to on a no-copy break, and the role it hands them. */
+/** Who a no-copy break leaves holding a role, and that role. */
 interface AutomaticAssignment {
   caller: SiteUser;
   role: RoleDefinition;
 }
 
 /**
- * Resolved once per apply, and only when some plan breaks — BEFORE anything is sent, so a
- * site that cannot answer refuses the whole apply instead of half-applying it.
+ * Resolved once per apply, and only when the provider names such a role and some plan breaks
+ * — BEFORE anything is sent, so a site that cannot answer refuses the whole apply instead of
+ * half-applying it.
  */
 async function automaticAssignment(
   identity: SpeelIdentity,
   batch: readonly SecurablePlan[],
 ): Promise<AutomaticAssignment | undefined> {
-  if (!batch.some((e) => e.plan.some((op) => op.kind === "break"))) {
+  const kind = identity.permissions.callerRoleOnBreak;
+  if (
+    kind === undefined ||
+    !batch.some((e) => e.plan.some((op) => op.kind === "break"))
+  ) {
     return undefined;
   }
   const [caller, role] = await Promise.all([
     identity.users.me(),
-    // By kind rather than by name, because the name is localised ("Contrôle total", …).
-    identity.roles.getByKind("administrator" as RoleKind),
+    // By kind rather than by name, because the name can be localised.
+    identity.roles.getByKind(kind),
   ]);
   if (caller.Id === undefined) {
     throw new InvalidOperationException(
-      "The current user has no Id, so the Full Control SharePoint gives them on a break cannot be revoked.",
+      "The current user has no Id, so the role a break leaves them holding cannot be revoked.",
     );
   }
   if (role === null) {
     throw new InvalidOperationException(
-      "This site has no Full Control role definition, so the assignment SharePoint gives the caller on a break cannot be revoked.",
+      `This site has no role definition of kind '${kind}', so the role a break leaves the caller holding cannot be revoked.`,
     );
   }
   return { caller, role };
@@ -305,18 +310,19 @@ async function saveAttributed(
 
 /**
  * Stage every securable's plan on the one queue and save once — plus, when any plan breaks
- * inheritance, one more save for what SharePoint did on its own.
+ * inheritance and the provider names a `callerRoleOnBreak`, one more save for what the
+ * platform did on its own.
  *
  * The queue already batches across resources ($batch chunks of up to 100), keeps each
  * resource's operations grouped and phase-ordered, and attributes failures per operation —
  * which is what makes one save honest per securable: the result array aligns with the
  * input, a securable with any failed operation reports `ok: false` with its partial count,
  * and its batchmates are unaffected. The save is still not atomic ACROSS securables;
- * SharePoint has no such transaction.
+ * there is no such transaction.
  *
- * A no-copy break is not the empty slate the plan assumes: SharePoint gives the CALLER an
- * explicit Full Control assignment, so nobody is locked out mid-way. Unless the plan grants
- * the caller that role, it is revoked — in a second save, because the queue orders revokes
+ * A no-copy break may not be the empty slate the plan assumes: a platform can give the CALLER
+ * an explicit assignment, so nobody is locked out mid-way. Unless the plan grants the caller
+ * that role, it is revoked — in a second save, because the queue orders revokes
  * before grants, and a caller whose only rights on the securable were that assignment could
  * grant nothing after losing it. A securable whose own operations did not all land keeps the
  * caller's assignment: the result already reports the failure, and leaving the caller able

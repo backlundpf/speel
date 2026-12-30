@@ -13,6 +13,7 @@ import type {
   RoleDefinitionChanges,
   RoleDefinitionCloneSpec,
   RoleDefinitionSpec,
+  RoleKind,
 } from "../Roles/roleDefinitions.js";
 import type { PermissionKind } from "../Permissions/PermissionKind.js";
 import { toPrincipal } from "../Principals/mapPrincipal.js";
@@ -41,6 +42,8 @@ export class FakeIdentityProvider implements IIdentityProvider {
   readonly reads: string[] = [];
   /** Op count per executeBatchAsync call, so tests can assert chunking without disturbing `calls`. */
   readonly batches: number[] = [];
+  /** Unset, as for a platform whose break adds nothing; set it to test the cleanup. */
+  callerRoleOnBreak?: RoleKind;
 
   readonly #granted = new Map<string, Set<PermissionKind>>();
   readonly #assignments = new Map<string, RoleAssignment[]>();
@@ -207,7 +210,7 @@ export class FakeIdentityProvider implements IIdentityProvider {
         return { kind: "success", clientToken };
       case "breakInheritance":
         this.calls.push(
-          `breakInheritance:${resourceKey(op.resource)}:${op.copyExisting}:${op.clearSubscopes}`,
+          `breakInheritance:${resourceKey(op.resource)}:${op.copyExisting}:${op.resetDescendants}`,
         );
         return { kind: "success", clientToken };
       case "resetInheritance":
