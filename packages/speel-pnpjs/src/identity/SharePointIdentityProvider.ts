@@ -11,7 +11,6 @@ import "@pnp/sp/site-users/web.js";
 import "@pnp/sp/site-groups/web.js";
 import "@pnp/sp/profiles/index.js";
 import type { SPFI } from "@pnp/sp";
-import type { Queryable } from "@pnp/queryable";
 import type {
   IBasePermissions,
   IRoleDefinitionInfo,
@@ -33,6 +32,8 @@ import { BATCH_REQUEST_LIMIT } from "../batchLimits.js";
 import { kindsIn, maskFor, withKinds } from "./permissionMask.js";
 import { toRoleRecord } from "./roleKind.js";
 import { ROLE_ASSIGNMENT_PATHS, toSecurable } from "./securable.js";
+import { setGroupOwner } from "./groupOwner.js";
+import { NoStore } from "./noStore.js";
 import { searchDirectoryUsers, type GraphGet } from "./graphPeopleSearch.js";
 
 type Rec = Record<string, unknown>;
@@ -217,17 +218,8 @@ export class SharePointIdentityProvider implements IIdentityProvider {
     return asGroup({ ...created });
   }
 
-  /**
-   * SP.Group.SetUserAsOwner takes any principal id, a group's included — which is how a
-   * group comes to be owned by the site's Owners group rather than by whoever created it.
-   */
-  async setGroupOwnerAsync(
-    groupId: number,
-    ownerPrincipalId: number,
-  ): Promise<void> {
-    await this.sp.web.siteGroups
-      .getById(groupId)
-      .setUserAsOwner(ownerPrincipalId);
+  setGroupOwnerAsync(groupId: number, ownerPrincipalId: number): Promise<void> {
+    return setGroupOwner(this.sp, groupId, ownerPrincipalId);
   }
 
   /**
@@ -431,16 +423,5 @@ function errorDetail(err: unknown): { status?: number; body: string } {
   return {
     ...(typeof status === "number" ? { status } : {}),
     body: typeof message === "string" && message ? message : String(err),
-  };
-}
-
-/** A request that neither reads nor writes the browser's HTTP cache. */
-function NoStore() {
-  return (instance: Queryable): Queryable => {
-    instance.on.pre(async function (url, init, result) {
-      init.cache = "no-store";
-      return [url, init, result];
-    });
-    return instance;
   };
 }
