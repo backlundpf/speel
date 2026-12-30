@@ -4,6 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import path from "node:path";
 import { config as loadDotenv } from "dotenv";
+import { refusedArgument } from "./helpers/args.ts";
 import { loadConfig } from "./helpers/env.ts";
 import { redactLines, secretsOf, type Secret } from "./helpers/redact.ts";
 
@@ -52,6 +53,12 @@ async function runPlaywright(secrets: readonly Secret[]): Promise<number> {
 }
 
 try {
+  const refused = refusedArgument(process.argv.slice(2));
+  if (refused !== null) {
+    throw new Error(
+      `${refused} is not allowed here: see "What it prints and keeps" in test/live/README.md.`,
+    );
+  }
   const secrets = readSecrets();
   build();
   process.exitCode = await runPlaywright(secrets);

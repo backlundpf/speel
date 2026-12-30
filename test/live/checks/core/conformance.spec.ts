@@ -19,12 +19,11 @@ test("SharePointProvider passes the provider conformance suite", async ({
     await rest.post(`web/lists/getByTitle('${lists.tags}')/items`, { Title });
   }
 
-  const { names, results } = await live.evaluate(
+  const results = await live.evaluate(
     (lists) => speelLive.runConformance(lists),
     lists,
   );
 
-  expect(new Set(names).size).toBe(CASES);
-  expect(results.map((result) => result.name)).toEqual(names);
+  expect(new Set(results.map(({ name }) => name)).size).toBe(CASES);
   expect(results.filter((result) => !result.ok)).toEqual([]);
 });

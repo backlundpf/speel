@@ -9,7 +9,7 @@ import {
   runConformance,
   type ConformanceLists,
 } from "./conformance.ts";
-import { forbiddenWrite } from "../helpers/guard.ts";
+import { guardFetch } from "../helpers/guardFetch.ts";
 
 /** What stock SharePoint pages publish, and all that PnPjs's `SPFx` behavior reads. */
 interface PageContextInfo {
@@ -129,15 +129,5 @@ declare global {
   var speelLive: Live;
 }
 
-const send = globalThis.fetch;
-globalThis.fetch = async (input, init) => {
-  const url = input instanceof Request ? input.url : String(input);
-  const method =
-    init?.method ?? (input instanceof Request ? input.method : "GET");
-  const body = typeof init?.body === "string" ? init.body : undefined;
-  const reason = forbiddenWrite(url, method, body);
-  if (reason !== null) throw new Error(reason);
-  return send(input, init);
-};
-
+guardFetch(globalThis);
 globalThis.speelLive = live;

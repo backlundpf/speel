@@ -72,11 +72,12 @@ test("a new group gains and loses a member", async ({
       type: group.PrincipalType,
       before,
       after: await identity.groups.isMember(group),
-      mine: (await identity.groups.groupsFor()).map((g) => g.Title),
+      inMine: (await identity.groups.groupsFor()).some(
+        (g) => g.Title === title,
+      ),
     };
   }, title);
-  expect(seen).toMatchObject({ type: 8, after: true });
-  expect(seen.mine).toContain(title);
+  expect(seen).toMatchObject({ type: 8, after: true, inMine: true });
 
   const members = () =>
     rest

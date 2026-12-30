@@ -29,11 +29,15 @@ export const test = signedIn.extend<TestFixtures, WorkerFixtures>({
   scratch: [
     async ({ rest }, use) => {
       const scratch = new Scratch(rest);
-      await scratch.sweep();
+      // An old leftover that will not go is no reason not to run. The last sweep reports it.
+      await scratch
+        .sweep()
+        .catch((error: Error) => console.log(`  ${error.message}`));
       await use(scratch);
       await scratch.sweep();
     },
-    { scope: "worker", timeout: 180_000 },
+    // Long, because a throttled site can ask for minutes of waiting.
+    { scope: "worker", timeout: 900_000 },
   ],
   live: async ({ page, config }, use) => {
     await page.goto(config.siteUrl + LANDING, {

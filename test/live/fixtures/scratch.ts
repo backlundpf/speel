@@ -82,20 +82,37 @@ export class Scratch {
 
   /**
    * Deletes everything any run has left on the site, going by title alone, so that it also covers
-   * a run that was killed and one that failed halfway through making something.
+   * a run that was killed and one that failed halfway through making something. One thing that
+   * will not go does not keep the rest: everything is tried, up to three times.
    */
   async sweep(): Promise<void> {
-    const found = await this.#found();
-    for (const { title } of found.lists)
-      await this.rest.delete(listPath(title));
-    for (const { id } of found.groups) {
-      await this.rest.post(`web/sitegroups/removebyid(${id})`);
+    let errors: string[] = [];
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const { lists, groups } = await this.#found();
+      if (lists.length + groups.length === 0) return;
+      errors = [];
+      const attemptTo = async (
+        title: string,
+        remove: () => Promise<unknown>,
+      ) => {
+        await remove().catch((error: Error) =>
+          errors.push(`${title}: ${error.message}`),
+        );
+      };
+      for (const { title } of lists) {
+        await attemptTo(title, () => this.rest.delete(listPath(title)));
+      }
+      for (const { id, title } of groups) {
+        await attemptTo(title, () =>
+          this.rest.post(`web/sitegroups/removebyid(${id})`),
+        );
+      }
     }
-    const left = await this.#found();
-    const names = [...left.lists, ...left.groups].map(({ title }) => title);
-    if (names.length > 0) {
+    const { lists, groups } = await this.#found();
+    const left = [...lists, ...groups].map(({ title }) => title);
+    if (left.length > 0) {
       throw new Error(
-        `Still on the site after cleaning up: ${names.join(", ")}`,
+        `Still on the site after cleaning up: ${left.join(", ")}\n${errors.join("\n")}`,
       );
     }
   }

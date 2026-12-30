@@ -37,6 +37,17 @@ describe("redact", () => {
     expect(redact("Email 'bo.b+x@fabrikam.co.uk'", secrets)).toBe(
       "Email '<email>'",
     );
+    expect(redact("user=bo%40fabrikam.com&x=1", secrets)).toBe(
+      "user=<email>&x=1",
+    );
+  });
+
+  it("removes session cookies and digests from a logged request", () => {
+    const log =
+      "Call log:\n  - → GET https://x\n    -   cookie: FedAuth=abc; rtFa=def\n  X-RequestDigest: 0x12,30 Dec\n  set-cookie: a=b\n  accept: */*";
+    expect(redact(log, secrets)).toBe(
+      "Call log:\n  - → GET https://x\n    -   cookie: <removed>\n  X-RequestDigest: <removed>\n  set-cookie: <removed>\n  accept: */*",
+    );
   });
 
   it("leaves other text alone", () => {

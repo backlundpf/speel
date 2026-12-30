@@ -147,8 +147,8 @@ assigns at the web. `System.LimitedView` and `System.LimitedEdit` are the same k
 Speel gives them no special treatment, which means:
 
 - **Reads include them.** They appear in an assignment's `roles` beside the ones people granted.
-- **A grant of one goes through.** Speel sends it like any other and SharePoint accepts it, so
-  nothing stops an app from granting Limited Access by mistake.
+- **Limited Access can be granted.** Speel sends that grant like any other and SharePoint accepts
+  it on an item, so nothing stops an app from making it by mistake.
 - **They outlast what caused them.** Deleting the shared item leaves Limited Access on the list and
   the web. For a group, it goes when the group is deleted.
 - **A comparison has to skip them.** Pass `{ ignoreRoles: SYSTEM_ROLES }` to `diffSecurable` and
@@ -171,10 +171,11 @@ aborted save stops before its next request. What to do with each outcome is on
 Breaking inheritance without copying makes SharePoint give the caller Full Control, so nobody is
 locked out midway. `applySecurables` finds that role by its kind and revokes it once the grants
 have landed, unless the plan grants it to the caller. A plain `breakInheritance({ copyExisting:
-false })` leaves it in place.
+false })` leaves it in place. Either way, breaking an item leaves the caller Limited Access on the
+list above it.
 
-`resetDescendants` works only when the list or web was inheriting until then. On one that already
-has permissions of its own, SharePoint accepts the break and changes nothing below it.
+On a list, `resetDescendants` works only when the list was inheriting until then. On one that already
+has permissions of its own, SharePoint accepts the break and leaves its items as they are.
 
 ### People search
 

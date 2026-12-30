@@ -34,7 +34,11 @@ const literal = (text: string): string =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Anybody's address: SharePoint's errors and the site's users bring in other people's. */
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const EMAIL = /[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/gi;
+
+/** Headers that are as good as the password while the session lasts, as Playwright logs them. */
+const SESSION_HEADER =
+  /^([\s-]*(?:cookie|set-cookie|x-requestdigest|authorization): ).*$/gim;
 
 export function redact(text: string, secrets: readonly Secret[]): string {
   return secrets
@@ -43,7 +47,8 @@ export function redact(text: string, secrets: readonly Secret[]): string {
         out.replace(new RegExp(literal(value), "gi"), () => label),
       text,
     )
-    .replace(EMAIL, "<email>");
+    .replace(EMAIL, "<email>")
+    .replace(SESSION_HEADER, "$1<removed>");
 }
 
 /** Colour codes. A test failure's diff puts them in the middle of the text it compares. */

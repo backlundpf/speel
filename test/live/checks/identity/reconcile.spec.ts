@@ -1,15 +1,21 @@
 import { expect, test } from "../../fixtures/live.ts";
-import { heldAt, itemAt, whoIs } from "../../fixtures/permissions.ts";
+import { heldAt, itemAt, listAt, whoIs } from "../../fixtures/permissions.ts";
+import { finding } from "../../helpers/finding.ts";
 
 test("applySecurables leaves an inheriting item with exactly the plan", async ({
   live,
   rest,
   scratch,
 }) => {
-  const list = await scratch.list("permissions", { unique: true });
+  const list = await scratch.list("reconcile", { unique: true });
   const group = await scratch.group("readers");
   const [id] = await scratch.rows(list, "reconciled");
   const { owners, me } = await whoIs(rest);
+  const callerAbove = async () => ({
+    list: (await heldAt(rest, listAt(list.title))).roles[me] ?? null,
+    web: (await heldAt(rest, "web")).roles[me] ?? null,
+  });
+  const above = { before: await callerAbove() };
 
   const seen = await live.evaluate(
     async ({ title, id, owners, readers }) => {
@@ -44,6 +50,10 @@ test("applySecurables leaves an inheriting item with exactly the plan", async ({
     { title: list.title, id: id!, owners, readers: group.id },
   );
 
+  finding("what the caller holds above the item, before and after", {
+    ...above,
+    after: await callerAbove(),
+  });
   expect(seen.wasUnique).toBe(false);
   expect(seen.plan).toEqual(["break", "grant", "grant"]);
   // The three planned, and the revoke of what the break gave the caller.

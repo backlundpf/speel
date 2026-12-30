@@ -29,6 +29,9 @@ test("speel reads, writes and batches from inside a SharePoint page", async ({
 });
 
 test("the page refuses to change permissions on the web", async ({ live }) => {
+  // SharePoint's scripts put their own `fetch` in place within seconds of the page
+  // opening. Wait for that, since the guard has to hold afterwards too.
+  await live.waitForTimeout(5_000);
   // Blocked here as well, so that a broken guard fails this check instead of changing the site.
   const escaped: string[] = [];
   await live.route(/\/\$batch$/i, (route) => {
@@ -40,6 +43,10 @@ test("the page refuses to change permissions on the web", async ({ live }) => {
     identity.permissions.for(speelLive.pnpjs.web()).resetInheritance();
     return speelLive.outcome(identity.saveChangesAsync());
   }, "unused");
-  expect(result).toMatchObject({ ok: false, applied: 0 });
+  expect(result).toMatchObject({
+    ok: false,
+    applied: 0,
+    failures: [{ message: expect.stringContaining("Refused to change") }],
+  });
   expect(escaped).toEqual([]);
 });

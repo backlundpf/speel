@@ -21,7 +21,8 @@ test("expanding RoleAssignments is one request, and agrees with securable() and 
 
   const requests: string[] = [];
   live.on("request", (request) => {
-    if (/\/_api\//i.test(request.url())) requests.push(request.url());
+    const url = decodeURIComponent(request.url());
+    if (/\/_api\/(?!contextinfo)/i.test(url)) requests.push(url);
   });
   const expand = () =>
     live.evaluate(
@@ -38,8 +39,8 @@ test("expanding RoleAssignments is one request, and agrees with securable() and 
       { title: list.title, ids: [inheriting!, unique!] },
     );
   const expanded = await expand();
-  const toList = requests.filter((url) => url.includes(list.title));
-  expect(toList).toHaveLength(1);
+  // Counting every request, so that one more in a $batch would show.
+  expect(requests).toEqual([expect.stringContaining(list.title)]);
 
   for (const id of [inheriting!, unique!]) {
     const own = await live.evaluate(

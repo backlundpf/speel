@@ -21,7 +21,7 @@ its helpers (`npm run test:live:unit`).
 ## Running
 
 ```bash
-npm run test:live                              # everything, about four minutes
+npm run test:live                              # everything, about three minutes
 npm run test:live -- checks/identity/roles     # one file
 npm run test:live -- -g "conformance"          # by name
 ```
@@ -39,16 +39,21 @@ It creates lists and groups titled `SpeelLive-<time>-…` and deletes them when 
 failure, past the recycle bin. A run that was killed is cleaned up by the next one. By hand, delete
 every list and group whose title starts with `SpeelLive-`.
 
-It never changes the web's own permissions, a permission level, or a list it did not create: a
-guard in the page and in the REST client refuses such a request (`helpers/guard.ts`). Sharing a
-scratch item makes SharePoint itself give the scratch group Limited Access on the web, which goes
-when the group does.
+It changes no permission of the web itself, no permission level, and nothing on a list it did not
+create. `helpers/guard.ts` refuses a request that would do the first two, or that names somebody
+else's list by its title, in the page and in the REST client. It does not recognise a list named by
+its id, or a group, so a new check has to be careful with those.
+
+One trace stays. Breaking an item's permissions makes SharePoint give the signed-in account Limited
+Access on the web, and that outlasts the item. An owner can do everything anyway, so it changes
+nothing for the account. The scratch groups get the same, and lose it when they are deleted.
 
 ## What it prints and keeps
 
 Start it with `npm run test:live` only. That removes the site, the account, the secrets and every
 email address from the output. Playwright's HTML and JSON reports and its traces stay off, because
-they would record the password as it is typed. `test-results/` may hold screenshots and page
+they would record the password as it is typed, and the runner refuses the options that turn them on
+or that add workers. `test-results/` may hold screenshots and page
 snapshots that show the site. Git ignores it, and it should not be shared.
 
 ## Adding a check

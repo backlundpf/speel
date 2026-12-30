@@ -6,6 +6,7 @@ import {
   type APIRequestContext,
   type Browser,
 } from "@playwright/test";
+import { withoutCallLog } from "../helpers/callLog.ts";
 import { loadConfig, type LiveConfig, type Role } from "../helpers/env.ts";
 import { MicrosoftSignInPage } from "../pages/microsoftSignIn.page.ts";
 
@@ -19,10 +20,12 @@ async function isSignedIn(
   request: APIRequestContext,
   siteUrl: string,
 ): Promise<boolean> {
-  const response = await request.get(`${siteUrl}/_api/web/currentuser`, {
-    headers: { Accept: "application/json;odata=nometadata" },
-    maxRedirects: 0,
-  });
+  const response = await withoutCallLog("Asking who is signed in", () =>
+    request.get(`${siteUrl}/_api/web/currentuser`, {
+      headers: { Accept: "application/json;odata=nometadata" },
+      maxRedirects: 0,
+    }),
+  );
   return response.status() === 200;
 }
 

@@ -1,4 +1,5 @@
 import type { APIRequestContext, APIResponse } from "@playwright/test";
+import { withoutCallLog } from "../helpers/callLog.ts";
 import { forbiddenWrite } from "../helpers/guard.ts";
 
 const MAX_WAITS = 5;
@@ -64,17 +65,18 @@ export class Rest {
       ...(method === "DELETE" && { "IF-MATCH": "*" }),
       ...(body && { "Content-Type": "application/json;odata=nometadata" }),
     };
-    return this.#waitingOutThrottling(() =>
+    return this.#waitingOutThrottling(`${method} ${path}`, () =>
       this.request.fetch(url, { method, headers, ...(body && { data: body }) }),
     );
   }
 
   /** Teardown must not leave lists behind because SharePoint was busy. */
   async #waitingOutThrottling(
+    what: string,
     send: () => Promise<APIResponse>,
   ): Promise<APIResponse> {
     for (let waits = 0; ; waits++) {
-      const response = await send();
+      const response = await withoutCallLog(what, send);
       if (![429, 503].includes(response.status()) || waits === MAX_WAITS) {
         return response;
       }
@@ -85,7 +87,7 @@ export class Rest {
 
   async #getDigest(): Promise<string> {
     if (this.#digest === undefined || this.#digest.expires < Date.now()) {
-      const response = await this.#waitingOutThrottling(() =>
+      const response = await this.#waitingOutThrottling("contextinfo", () =>
         this.request.post(`${this.siteUrl}/_api/contextinfo`, {
           headers: { Accept: "application/json;odata=nometadata" },
         }),

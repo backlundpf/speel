@@ -75,8 +75,10 @@ export class MicrosoftSignInPage {
     await expect(nextButton).toBeEnabled({ timeout: 5_000 });
     await nextButton.click();
 
-    await page.waitForLoadState("domcontentloaded");
-    await this.checkForLoginErrors();
+    const error = page.locator("#usernameError, [role=alert]");
+    if (await this.wasRejected(usernameField, error)) {
+      throw new Error("Microsoft did not accept the username.");
+    }
   }
 
   private async enterPassword(password: string): Promise<void> {
@@ -112,8 +114,10 @@ export class MicrosoftSignInPage {
     await expect(signInButton).toBeEnabled({ timeout: 5_000 });
     await signInButton.click();
 
-    await page.waitForLoadState("domcontentloaded");
-    await this.checkForLoginErrors();
+    const error = page.locator("#passwordError, [role=alert]");
+    if (await this.wasRejected(passwordField, error)) {
+      throw new Error("Microsoft did not accept the password.");
+    }
   }
 
   private async handleAccountSecurePrompt(): Promise<void> {
@@ -389,41 +393,17 @@ export class MicrosoftSignInPage {
       .or(page.locator('input[inputmode="numeric"]'));
   }
 
-  private async enterTotpCodeWithRetry(
-    user: Account,
-    maxRetries = 2,
-  ): Promise<void> {
-    const page = this.page;
-
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+  private async enterTotpCodeWithRetry(user: Account): Promise<void> {
+    const error = this.page
+      .locator("#idSpan_SAOTCC_Error_OTC, [role=alert]")
+      .or(this.page.getByText(/(?:incorrect|invalid|wrong).*code/i));
+    for (let attempt = 1; ; attempt++) {
       await this.enterTotpCode(user);
-
-      const invalidCodeIndicators = [
-        page.getByText(/incorrect.*code/i),
-        page.getByText(/invalid.*code/i),
-        page.getByText(/wrong.*code/i),
-        page.getByText(/try again/i),
-        page.locator('[role="alert"]'),
-      ];
-
-      let hasError = false;
-      for (const indicator of invalidCodeIndicators) {
-        if (await indicator.isVisible({ timeout: 2_000 }).catch(() => false)) {
-          hasError = true;
-          break;
-        }
-      }
-
-      if (!hasError) {
-        return;
-      }
-
-      if (attempt === maxRetries) {
-        throw new Error("MFA verification code was rejected after retries.");
-      }
-
-      // Wait out the current 30s TOTP window so the retry uses a fresh code.
-      await page.waitForTimeout(5_000);
+      const field = this.page.locator('input[name="otc"]');
+      if (!(await this.wasRejected(field, error))) return;
+      if (attempt === 2) throw new Error("The code was refused twice.");
+      // A code can be used once, so wait for the next 30-second window to get another.
+      await this.page.waitForTimeout(31_000 - (Date.now() % 30_000));
     }
   }
 
@@ -503,23 +483,21 @@ export class MicrosoftSignInPage {
     );
   }
 
-  private async checkForLoginErrors(): Promise<void> {
-    const page = this.page;
-
-    const errorIndicators = [
-      page.getByText(/incorrect.*password/i),
-      page.getByText(/account.*locked/i),
-      page.getByText(/account.*disabled/i),
-      page.getByText(/Your account or password is incorrect/i),
-      page.locator("#passwordError"),
-      page.locator('[role="alert"]'),
-    ];
-
-    for (const indicator of errorIndicators) {
-      if (await indicator.isVisible({ timeout: 2_000 }).catch(() => false)) {
-        const errorText = await indicator.textContent();
-        throw new Error(`Login error detected: ${errorText}`);
-      }
-    }
+  /**
+   * Whether Microsoft turned down what was just submitted from `field`: either it shows an error,
+   * or the field goes away. Neither within the wait counts as accepted; a later step will tell.
+   */
+  private async wasRejected(field: Locator, error: Locator): Promise<boolean> {
+    const timeout = 10_000;
+    return Promise.race([
+      error
+        .first()
+        .waitFor({ state: "visible", timeout })
+        .then(() => true),
+      field
+        .first()
+        .waitFor({ state: "hidden", timeout })
+        .then(() => false),
+    ]).catch(() => false);
   }
 }

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { withoutCallLog } from "./callLog.ts";
 
 /** What happens to one send of a `$batch`. */
 export type Fate =
@@ -61,7 +62,9 @@ export async function interceptBatches(
         headers: { "Retry-After": String(fate.retryAfter) },
       });
     }
-    const response = await route.fetch({ timeout: 90_000 });
+    const response = await withoutCallLog("$batch", () =>
+      route.fetch({ timeout: 90_000 }),
+    );
     if (!response.ok()) {
       throw new Error(`SharePoint answered ${response.status()} to a $batch.`);
     }

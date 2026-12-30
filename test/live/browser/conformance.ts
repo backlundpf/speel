@@ -237,10 +237,11 @@ function harness(
 export async function runConformance(
   context: SpfxContext,
   lists: ConformanceLists,
-): Promise<{ names: string[]; results: CaseResult[] }> {
-  const cases = providerConformanceCases(harness(context, lists));
+): Promise<CaseResult[]> {
   const results: CaseResult[] = [];
-  for (const { name, run } of cases) {
+  for (const { name, run } of providerConformanceCases(
+    harness(context, lists),
+  )) {
     try {
       await run();
       results.push({ name, ok: true });
@@ -249,5 +250,5 @@ export async function runConformance(
       results.push({ name, ok: false, error: `${kind}: ${message}` });
     }
   }
-  return { names: cases.map(({ name }) => name), results };
+  return results;
 }
